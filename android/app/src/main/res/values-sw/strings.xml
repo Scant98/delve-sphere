@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">DELVE POS</string>
+
+    <!-- Login -->
+    <string name="login_title">Ingia</string>
+    <string name="field_business_code">Msimbo wa biashara</string>
+    <string name="field_username">Jina la mtumiaji</string>
+    <string name="pin_delete">Futa tarakimu ya mwisho</string>
+    <string name="field_pin">PIN (tarakimu 4–8)</string>
+    <string name="pin_show">Onyesha</string>
+    <string name="pin_hide">Ficha</string>
+    <string name="action_sign_in">Ingia</string>
+    <string name="signing_in">Inaingia…</string>
+    <string name="advanced">Mipangilio ya kina</string>
+    <string name="field_server_url">Anwani ya seva</string>
+    <string name="err_fields_required">Weka msimbo wa biashara, jina lako la mtumiaji na PIN ya tarakimu 4 hadi 8.</string>
+    <string name="err_invalid_credentials">Msimbo wa biashara, jina la mtumiaji au PIN si sahihi.</string>
+    <string name="err_rate_limited">Majaribio mengi mno. Subiri dakika 15, kisha ujaribu tena.</string>
+    <string name="err_offline">Seva haipatikani. Angalia mtandao wa intaneti na anwani ya seva, kisha ujaribu tena.</string>
+    <string name="err_invalid_url">Anwani ya seva lazima ianze na https://</string>
+    <string name="err_server">Hitilafu ya seva: %1$s</string>
+    <string name="session_expired">Kikao chako kimeisha. Ingia tena; mabadiliko ambayo hayajatumwa yamehifadhiwa.</string>
+    <string name="unsynced_title">Mabadiliko yasiyotumwa kwenye kifaa hiki</string>
+    <string name="unsynced_body">Mabadiliko %1$d ya mtumiaji mwingine hayajafika kwenye seva. Kuyaondoa kunapoteza kazi hiyo.</string>
+    <string name="action_discard_and_sign_in">Ondoa na uingie</string>
+    <string name="action_cancel">Ghairi</string>
+
+    <!-- Shell -->
+    <string name="conn_live">Mtandaoni</string>
+    <string name="conn_connecting">Inaunganisha…</string>
+    <string name="conn_offline">Nje ya mtandao</string>
+    <string name="conn_offline_pending">Nje ya mtandao · %1$d zinasubiri</string>
+    <string name="conn_syncing">Inatuma %1$d</string>
+    <string name="failed_banner">Mabadiliko %1$d hayakutumwa na yamekataliwa na seva.</string>
+    <string name="action_discard">Ondoa</string>
+    <string name="action_logout">Toka</string>
+    <string name="action_back">Rudi</string>
+    <string name="logout_confirm_title">Toka?</string>
+    <string name="logout_confirm_pending">Mabadiliko %1$d bado hayajatumwa. Yatabaki kwenye kifaa hiki na kutumwa utakapoingia tena.</string>
+    <string name="signed_in_as">%1$s · %2$s</string>
+    <string name="loading_business">Inapakia taarifa za biashara…</string>
+    <string name="modules_title">Chagua sehemu ya kazi</string>
+    <string name="no_modules">Hakuna sehemu ya kazi kwa jukumu hili.</string>
+
+    <string name="module_waiter">Mhudumu</string>
+    <string name="module_counter">Kaunta</string>
+    <string name="module_kitchen">Jikoni</string>
+    <string name="module_waiter_desc">Meza na oda</string>
+    <string name="module_counter_desc">Bili, malipo na mauzo ya haraka</string>
+    <string name="module_kitchen_desc">Oda za kuandaa</string>
+
+    <string name="role_owner">Mmiliki</string>
+    <string name="role_manager">Meneja</string>
+    <string name="role_cashier">Keshia</string>
+    <string name="role_waiter">Mhudumu</string>
+    <string name="role_kitchen">Jikoni</string>
+
+
+    <!-- Theme (per device, SPEC section 9) -->
+    <string name="theme_title">Mwonekano</string>
+    <string name="theme_carbon">Carbon</string>
+    <string name="theme_carbon_desc">Giza, chaguo-msingi la chapa</string>
+    <string name="theme_deep">Deep Teal</string>
+    <string name="theme_deep_desc">Giza, rangi ya kijani-bluu</string>
+    <string name="theme_steel">Steel</string>
+    <string name="theme_steel_desc">Giza, kijivu</string>
+    <string name="theme_mist">Mist</string>
+    <string name="theme_mist_desc">Mwanga, kwa sehemu zenye mwanga mwingi</string>
+    <string name="theme_system">Mfumo</string>
+    <string name="theme_system_desc">Hufuata simu: Mist mchana, Carbon kwenye hali ya giza</string>
+</resources>

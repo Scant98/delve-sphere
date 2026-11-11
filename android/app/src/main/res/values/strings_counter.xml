@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tab_to_pay">To pay</string>
+    <string name="tab_new_sale">New sale</string>
+    <string name="tab_today">Today</string>
+    <plurals name="summary_today">
+        <item quantity="one">Today: %1$d sale</item>
+        <item quantity="other">Today: %1$d sales</item>
+    </plurals>
+    <string name="counter_nothing_to_pay">No orders are waiting for payment.</string>
+    <string name="counter_nothing_today">No sales yet today.</string>
+    <string name="counter_select_order">Select an order</string>
+    <string name="back_to_orders">Back to orders</string>
+    <string name="balance_short">Balance %1$s</string>
+    <string name="action_charge">Charge %1$s</string>
+    <string name="action_pay">Pay %1$s</string>
+    <string name="action_void_order">Void order</string>
+    <string name="void_order_title">Void this order?</string>
+    <string name="void_reason_label">Reason (required)</string>
+    <string name="void_reason_shown">Voided. Reason: %1$s</string>
+
+    <!-- Pay sheet -->
+    <string name="pay_balance_due">Balance to pay</string>
+    <string name="pay_already_paid">Already paid</string>
+    <string name="pay_method">Payment method</string>
+    <string name="pay_amount">Amount</string>
+    <string name="pay_cash_received">Cash received</string>
+    <string name="pay_exact">Exact</string>
+    <string name="pay_reference">Transaction reference (required)</string>
+    <string name="pay_reference_required">Type the transaction ID from the customer phone or the card slip.</string>
+    <string name="pay_change">Change: %1$s</string>
+    <string name="pay_remaining_after">Remaining after this payment: %1$s</string>
+    <string name="pay_settles">This payment settles the bill.</string>
+    <string name="pay_err_overpay">Mobile money and card cannot be more than the balance.</string>
+    <string name="pay_err_reference">Enter the transaction reference.</string>
+    <string name="pay_err_amount">Enter an amount.</string>
+    <string name="pay_confirm">Confirm</string>
+    <string name="pay_success_title">Paid in full</string>
+
+    <!-- Receipt (also the shared text) -->
+    <string name="receipt_no_label">Receipt no. %1$s</string>
+    <string name="receipt_pending">pending</string>
+    <string name="receipt_receipt">Receipt</string>
+    <string name="receipt_order">Order</string>
+    <string name="receipt_table">Table</string>
+    <string name="receipt_customer">Customer</string>
+    <string name="receipt_served_by">Served by</string>
+    <string name="receipt_tin">TIN</string>
+    <string name="receipt_vrn">VRN</string>
+    <string name="receipt_tel">Tel</string>
+    <string name="receipt_paid">Paid</string>
+    <string name="receipt_change">Change</string>
+    <string name="receipt_balance">Balance due</string>
+    <string name="receipt_not_fiscal">Not a TRA fiscal receipt</string>
+    <string name="receipt_share_subject">Receipt - %1$s</string>
+    <string name="action_share_receipt">Share receipt</string>
+</resources>

@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">DELVE POS</string>
+
+    <!-- Login -->
+    <string name="login_title">Sign in</string>
+    <string name="field_business_code">Business code</string>
+    <string name="field_username">Username</string>
+    <string name="pin_delete">Delete last digit</string>
+    <string name="field_pin">PIN (4–8 digits)</string>
+    <string name="pin_show">Show</string>
+    <string name="pin_hide">Hide</string>
+    <string name="action_sign_in">Sign in</string>
+    <string name="signing_in">Signing in…</string>
+    <string name="advanced">Advanced</string>
+    <string name="field_server_url">Server address</string>
+    <string name="err_fields_required">Enter the business code, your username and a PIN of 4 to 8 digits.</string>
+    <string name="err_invalid_credentials">Wrong business code, username or PIN.</string>
+    <string name="err_rate_limited">Too many attempts. Wait 15 minutes, then try again.</string>
+    <string name="err_offline">Cannot reach the server. Check the internet connection and the server address, then try again.</string>
+    <string name="err_invalid_url">The server address must start with https://</string>
+    <string name="err_server">Server error: %1$s</string>
+    <string name="session_expired">Your session ended. Sign in again; changes not yet sent are kept.</string>
+    <string name="unsynced_title">Unsent changes on this device</string>
+    <string name="unsynced_body">%1$d change(s) from another user have not reached the server. Discarding them loses that work.</string>
+    <string name="action_discard_and_sign_in">Discard and sign in</string>
+    <string name="action_cancel">Cancel</string>
+
+    <!-- Shell -->
+    <string name="conn_live">Live</string>
+    <string name="conn_connecting">Connecting…</string>
+    <string name="conn_offline">Offline</string>
+    <string name="conn_offline_pending">Offline · %1$d waiting</string>
+    <string name="conn_syncing">Syncing %1$d</string>
+    <string name="failed_banner">%1$d change(s) could not be sent and were rejected by the server.</string>
+    <string name="action_discard">Discard</string>
+    <string name="action_logout">Sign out</string>
+    <string name="action_back">Back</string>
+    <string name="logout_confirm_title">Sign out?</string>
+    <string name="logout_confirm_pending">%1$d change(s) are not sent yet. They stay on this device and are sent when you sign in again.</string>
+    <string name="signed_in_as">%1$s · %2$s</string>
+    <string name="loading_business">Loading business data…</string>
+    <string name="modules_title">Choose a module</string>
+    <string name="no_modules">No module is available for this role.</string>
+
+    <string name="module_waiter">Waiter</string>
+    <string name="module_counter">Counter</string>
+    <string name="module_kitchen">Kitchen</string>
+    <string name="module_waiter_desc">Tables and orders</string>
+    <string name="module_counter_desc">Bills, payments and quick sales</string>
+    <string name="module_kitchen_desc">Orders to prepare</string>
+
+    <string name="role_owner">Owner</string>
+    <string name="role_manager">Manager</string>
+    <string name="role_cashier">Cashier</string>
+    <string name="role_waiter">Waiter</string>
+    <string name="role_kitchen">Kitchen</string>
+
+
+    <!-- Theme (per device, SPEC section 9) -->
+    <string name="theme_title">Theme</string>
+    <string name="theme_carbon">Carbon</string>
+    <string name="theme_carbon_desc">Dark brand default</string>
+    <string name="theme_deep">Deep Teal</string>
+    <string name="theme_deep_desc">Dark, teal surfaces</string>
+    <string name="theme_steel">Steel</string>
+    <string name="theme_steel_desc">Dark, neutral grey</string>
+    <string name="theme_mist">Mist</string>
+    <string name="theme_mist_desc">Light, for bright rooms and daylight</string>
+    <string name="theme_system">System</string>
+    <string name="theme_system_desc">Follows the device: Mist by day, Carbon in dark mode</string>
+</resources>

@@ -1,0 +1,44 @@
+// Mirrors SPEC.md §4. Shared by server and UI. Do not diverge from the spec.
+export type Vertical = "restaurant" | "retail";
+export type Module = "waiter" | "counter" | "kitchen";
+export type Role = "owner" | "manager" | "cashier" | "waiter" | "kitchen";
+export type OrderType = "dine_in" | "takeaway" | "counter";
+export type OrderStatus = "open" | "billing" | "paid" | "void";
+export type ItemStatus = "draft" | "new" | "preparing" | "ready" | "served";
+export const PAYMENT_METHODS = ["cash", "mpesa", "tigopesa", "airtelmoney", "halopesa", "card"] as const;
+export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
+
+export interface Business {
+  id: string; code: string; name: string; vertical: Vertical; currency: "TZS";
+  timezone: "Africa/Dar_es_Salaam"; vatRatePercent: number;
+  tin?: string; vrn?: string; address?: string; phone?: string; receiptFooter?: string;
+  modules: Module[];
+  paymentMethods: PaymentMethod[];   // enabled channels, display order; never empty
+}
+export interface Staff { id: string; name: string; username: string; role: Role; active: boolean }
+export interface Category { id: string; name: string; sort: number }
+export interface Product { id: string; categoryId: string; name: string; price: number; available: boolean; needsPrep: boolean }
+export interface Table { id: string; name: string; seats: number; zone?: string; active: boolean }
+export interface OrderItem {
+  id: string; productId: string; name: string; unitPrice: number; qty: number; note?: string;
+  status: ItemStatus; voided: boolean; sentAt?: number;
+}
+export interface Payment { id: string; method: PaymentMethod; amount: number; reference?: string; staffId: string; createdAt: number }
+export interface Order {
+  id: string; number: number; type: OrderType; tableId?: string; staffId: string; staffName?: string;
+  customerName?: string; note?: string; status: OrderStatus; items: OrderItem[]; payments: Payment[];
+  total: number; vat: number; paid: number; createdAt: number; updatedAt: number;
+  closedAt?: number; receiptNo?: number; voidReason?: string;
+}
+export type Entity = "order" | "product" | "category" | "table" | "staff" | "business";
+export type OrderAction =
+  | "created" | "items_added" | "item_updated" | "sent" | "item_status" | "billing" | "payment" | "paid" | "voided";
+export interface ChangeEvent {
+  seq: number; type: `${Entity}.upserted` | `${Entity}.deleted`; entity: Entity; id: string;
+  action?: OrderAction; data: unknown | null; at: number;
+}
+export interface Snapshot {
+  seq: number; serverTime: number; business: Business; staff: Staff[]; categories: Category[];
+  products: Product[]; tables: Table[]; orders: Order[];
+}
+export interface ApiError { error: string; message: string }

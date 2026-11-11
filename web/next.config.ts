@@ -1,0 +1,43 @@
+import type { NextConfig } from "next";
+
+const prod = process.env.NODE_ENV === "production";
+
+// Pages need inline scripts/styles (Next bootstrap, no nonce setup); API responses get a locked-down policy.
+const pageCsp = [
+  "default-src 'self'", "script-src 'self' 'unsafe-inline'", "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob:", "font-src 'self' data:", "connect-src 'self'", "object-src 'none'",
+  "base-uri 'self'", "form-action 'self'", "frame-ancestors 'none'",
+].join("; ");
+
+const common = [
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  { key: "X-Frame-Options", value: "DENY" },
+  { key: "Referrer-Policy", value: "same-origin" },
+  { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=()" },
+  { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
+  ...(prod ? [{ key: "Strict-Transport-Security", value: "max-age=15552000" }] : []),
+];
+
+const nextConfig: NextConfig = {
+  // Test runs use their own distDir so they never fight the dev server's lock.
+  distDir: process.env.NEXT_DIST_DIR || ".next",
+  poweredByHeader: false,
+  // Dev only: LAN hosts (phones, the Android app) allowed to reach dev resources/HMR. Comma-separated, e.g. 192.168.1.20
+  allowedDevOrigins: process.env.DEV_ORIGINS?.split(",").map((s) => s.trim()).filter(Boolean),
+  async headers() {
+    return [
+      { source: "/api/:path*", headers: [...common, { key: "Content-Security-Policy", value: "default-src 'none'; frame-ancestors 'none'" }] },
+      { source: "/((?!api/).*)", headers: [...common, ...(prod ? [{ key: "Content-Security-Policy", value: pageCsp }] : [])] },
+    ];
+  },
+  turbopack: {
+    rules: {
+      "*.css": {
+        loaders: ["@tailwindcss/turbopack"],
+        as: "*.css",
+      },
+    },
+  },
+};
+
+export default nextConfig;

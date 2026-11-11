@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Command errors (CommandRejected codes) -->
+    <string name="err_cmd_invalid">Hairuhusiwi au taarifa si sahihi.</string>
+    <string name="err_cmd_not_found">Oda, bidhaa au kipengee hakipatikani. Huenda kimeondolewa.</string>
+    <string name="err_cmd_order_closed">Oda hii imeshafungwa (imelipwa au imefutwa).</string>
+    <string name="err_cmd_overpay">Kiasi kinazidi salio. Ni pesa taslimu tu zinaweza kuzidi (chenji).</string>
+    <string name="err_cmd_forbidden">Huruhusiwi kufanya hili.</string>
+    <string name="err_cmd_nothing_to_send">Hakuna kipya cha kutuma jikoni.</string>
+    <string name="err_cmd_product_unavailable">Bidhaa hii haipatikani kwa sasa.</string>
+    <string name="err_cmd_has_payments">Oda hii ina malipo tayari, haiwezi kufutwa.</string>
+    <string name="err_cmd_empty_order">Oda ni tupu. Ongeza bidhaa kwanza.</string>
+    <string name="err_cmd_unauthorized">Kikao chako kimeisha. Ingia tena.</string>
+    <string name="err_cmd_generic">Hitilafu imetokea. Jaribu tena.</string>
+
+    <!-- Shared actions -->
+    <string name="action_save">Hifadhi</string>
+    <string name="action_close">Funga</string>
+    <string name="action_done">Imekamilika</string>
+    <string name="action_clear">Futa</string>
+    <string name="action_remove">Ondoa</string>
+    <string name="action_void">Futa bidhaa</string>
+    <string name="back_to_menu">Rudi kwenye menyu</string>
+
+    <!-- Time -->
+    <string name="elapsed_now">Sasa hivi</string>
+    <string name="elapsed_min">dak %1$d</string>
+    <string name="elapsed_h_min">saa %1$d dak %2$02d</string>
+
+    <!-- Order vocabulary -->
+    <string name="takeaway">Kuchukua</string>
+    <string name="counter_sale">Mauzo ya kaunta</string>
+    <string name="order_short">#%1$s</string>
+    <string name="order_new">Mpya</string>
+    <string name="table_title">Meza %1$s</string>
+    <string name="table_free">Wazi</string>
+    <string name="table_occupied">Ina wateja</string>
+    <string name="table_billing">Bili</string>
+    <string name="status_open">Wazi</string>
+    <string name="status_paid">Imelipwa</string>
+    <string name="status_void">Imefutwa</string>
+    <string name="pending_sync">Imehifadhiwa kwenye simu, haijatumwa bado</string>
+    <string name="total">Jumla</string>
+    <string name="vat_incl">VAT %1$d%% (pamoja)</string>
+
+    <!-- Item status -->
+    <string name="item_status_draft">Haijatumwa</string>
+    <string name="item_status_new">Imetumwa</string>
+    <string name="item_status_preparing">Inaandaliwa</string>
+    <string name="item_status_ready">Tayari</string>
+    <string name="item_status_served">Imehudumiwa</string>
+
+    <!-- Product picker -->
+    <string name="search_products">Tafuta bidhaa</string>
+    <string name="category_all">Zote</string>
+    <string name="menu_empty">Menyu ni tupu. Ongeza bidhaa kwenye ofisi ya nyuma.</string>
+    <string name="products_none_found">Hakuna bidhaa inayolingana.</string>
+    <string name="product_unavailable">Haipatikani</string>
+    <string name="product_needs_prep">Jikoni</string>
+
+    <!-- Order lines -->
+    <string name="cart_empty">Gusa bidhaa ili kuziweka kwenye oda.</string>
+    <string name="section_draft">Bado hazijatumwa</string>
+    <string name="section_draft_hint">Unaweza kubadilisha au kuondoa hizi.</string>
+    <string name="section_sent">Zilizotumwa jikoni</string>
+    <string name="sent_locked_hint">Bidhaa zilizotumwa zimefungwa. Mwombe meneja aghairi.</string>
+    <string name="item_locked">Imefungwa: tayari imetumwa</string>
+    <string name="note_label">Maelezo</string>
+    <string name="note_add">Ongeza maelezo</string>
+    <string name="note_prefix">Maelezo: %1$s</string>
+    <string name="void_item_title">Futa %1$s?</string>
+    <string name="void_item_text">Bidhaa inaondolewa kwenye bili. Haiwezi kurudishwa.</string>
+    <string name="remove_item_text">Bidhaa inaondolewa kwenye oda.</string>
+    <string name="qty_decrease">Punguza idadi</string>
+    <string name="qty_increase">Ongeza idadi</string>
+    <string name="action_mark_served">Imehudumiwa</string>
+    <string name="action_serve_all">Zote zimehudumiwa</string>
+    <plurals name="view_order">
+        <item quantity="one">Tazama oda · bidhaa %1$d</item>
+        <item quantity="other">Tazama oda · bidhaa %1$d</item>
+    </plurals>
+    <plurals name="ready_to_serve_n">
+        <item quantity="one">Bidhaa %1$d tayari kuhudumiwa</item>
+        <item quantity="other">Bidhaa %1$d tayari kuhudumiwa</item>
+    </plurals>
+
+    <!-- Payment methods -->
+    <string name="method_cash">Pesa taslimu</string>
+    <string name="method_mpesa">M-Pesa</string>
+    <string name="method_tigopesa">Tigo Pesa / Mixx by Yas</string>
+    <string name="method_airtelmoney">Airtel Money</string>
+    <string name="method_halopesa">HaloPesa</string>
+    <string name="method_card">Kadi</string>
+    <string name="err_cmd_method_disabled">Njia hii ya malipo imezimwa kwa biashara hii. Chagua nyingine.</string>
+    <string name="paid_by">Imelipwa kwa</string>
+</resources>

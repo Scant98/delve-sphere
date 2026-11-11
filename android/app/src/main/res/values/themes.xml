@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Splash/window background before Compose draws: Abyss. -->
+    <style name="Theme.DelvePos" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/delve_abyss</item>
+        <item name="android:statusBarColor">@color/delve_abyss</item>
+        <item name="android:navigationBarColor">@color/delve_abyss</item>
+    </style>
+</resources>

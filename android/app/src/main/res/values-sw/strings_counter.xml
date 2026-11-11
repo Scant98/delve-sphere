@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tab_to_pay">Za kulipa</string>
+    <string name="tab_new_sale">Mauzo mapya</string>
+    <string name="tab_today">Leo</string>
+    <plurals name="summary_today">
+        <item quantity="one">Leo: mauzo %1$d</item>
+        <item quantity="other">Leo: mauzo %1$d</item>
+    </plurals>
+    <string name="counter_nothing_to_pay">Hakuna oda zinazosubiri malipo.</string>
+    <string name="counter_nothing_today">Hakuna mauzo bado leo.</string>
+    <string name="counter_select_order">Chagua oda</string>
+    <string name="back_to_orders">Rudi kwenye oda</string>
+    <string name="balance_short">Salio %1$s</string>
+    <string name="action_charge">Lipisha %1$s</string>
+    <string name="action_pay">Lipa %1$s</string>
+    <string name="action_void_order">Futa oda</string>
+    <string name="void_order_title">Futa oda hii?</string>
+    <string name="void_reason_label">Sababu (lazima)</string>
+    <string name="void_reason_shown">Imefutwa. Sababu: %1$s</string>
+
+    <!-- Pay sheet -->
+    <string name="pay_balance_due">Salio la kulipa</string>
+    <string name="pay_already_paid">Kilicholipwa</string>
+    <string name="pay_method">Njia ya malipo</string>
+    <string name="pay_amount">Kiasi</string>
+    <string name="pay_cash_received">Pesa taslimu zilizopokelewa</string>
+    <string name="pay_exact">Kiasi kamili</string>
+    <string name="pay_reference">Namba ya muamala (lazima)</string>
+    <string name="pay_reference_required">Andika namba ya muamala kutoka kwenye simu ya mteja au risiti ya kadi.</string>
+    <string name="pay_change">Chenji: %1$s</string>
+    <string name="pay_remaining_after">Itabaki baada ya malipo haya: %1$s</string>
+    <string name="pay_settles">Malipo haya yanamaliza bili.</string>
+    <string name="pay_err_overpay">Pesa za simu na kadi haziwezi kuzidi salio.</string>
+    <string name="pay_err_reference">Weka namba ya muamala.</string>
+    <string name="pay_err_amount">Weka kiasi.</string>
+    <string name="pay_confirm">Thibitisha</string>
+    <string name="pay_success_title">Imelipwa yote</string>
+
+    <!-- Receipt (also the shared text) -->
+    <string name="receipt_no_label">Risiti namba %1$s</string>
+    <string name="receipt_pending">inasubiri</string>
+    <string name="receipt_receipt">Risiti</string>
+    <string name="receipt_order">Oda</string>
+    <string name="receipt_table">Meza</string>
+    <string name="receipt_customer">Mteja</string>
+    <string name="receipt_served_by">Alihudumia</string>
+    <string name="receipt_tin">TIN</string>
+    <string name="receipt_vrn">VRN</string>
+    <string name="receipt_tel">Simu</string>
+    <string name="receipt_paid">Imelipwa</string>
+    <string name="receipt_change">Chenji</string>
+    <string name="receipt_balance">Salio linalodaiwa</string>
+    <string name="receipt_not_fiscal">Si risiti ya kodi ya TRA</string>
+    <string name="receipt_share_subject">Risiti - %1$s</string>
+    <string name="action_share_receipt">Tuma risiti</string>
+</resources>

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="kitchen_col_new">New</string>
+    <string name="kitchen_col_preparing">Preparing</string>
+    <string name="kitchen_col_ready">Ready</string>
+    <string name="kitchen_empty_new">No new orders. New tickets appear here by themselves.</string>
+    <string name="kitchen_empty_preparing">Nothing is being prepared.</string>
+    <string name="kitchen_empty_ready">Nothing is waiting for the waiter.</string>
+    <string name="ticket_new">NEW</string>
+    <string name="ticket_order_note">Order note: %1$s</string>
+    <string name="ticket_item_note">%1$s</string>
+    <string name="ticket_waiting_waiter">Ready. Waiting for the waiter.</string>
+    <string name="action_start">Start</string>
+    <string name="action_ready">Ready</string>
+    <string name="action_start_all">Start all</string>
+    <string name="action_all_ready">All ready</string>
+</resources>

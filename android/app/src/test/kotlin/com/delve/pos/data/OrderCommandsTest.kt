@@ -1,0 +1,138 @@
+package com.delve.pos.data
+
+import com.delve.pos.FakeStore
+import com.delve.pos.Fixtures
+import com.delve.pos.data.sync.EntityKind
+import com.delve.pos.domain.ItemStatus
+import com.delve.pos.domain.NewItem
+import com.delve.pos.domain.Op
+import com.delve.pos.domain.OrderStatus
+import com.delve.pos.domain.OrderType
+import com.delve.pos.domain.PaymentMethod
+import com.delve.pos.domain.PosJson
+import com.delve.pos.domain.Role
+import com.delve.pos.domain.Session
+import com.delve.pos.domain.Staff
+import com.delve.pos.domain.Product
+import com.delve.pos.domain.Business
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
+import org.junit.Before
+import org.junit.Test
+import java.util.concurrent.atomic.AtomicInteger
+
+class OrderCommandsTest {
+    private lateinit var store: FakeStore
+    private var role = Role.Waiter
+    private val ids = AtomicInteger()
+    private val kicks = AtomicInteger()
+    private lateinit var cmd: OrderCommands
+
+    @Before fun setUp() {
+        store = FakeStore()
+        runBlocking {
+            store.putEntity(EntityKind.Business, "b1", PosJson.encodeToString(Business.serializer(), Fixtures.business))
+            listOf(Fixtures.chips, Fixtures.soda, Fixtures.soda.copy(id = "p-off", available = false)).forEach {
+                store.putEntity(EntityKind.Product, it.id, PosJson.encodeToString(Product.serializer(), it))
+            }
+        }
+        cmd = OrderCommands(store, { Session("t", Staff("s1", "W", "w", role), "b1", "DEMO") }, now = { 1_000L + ids.get() },
+            newId = { "id-${ids.incrementAndGet()}" }, onEnqueued = { kicks.incrementAndGet() })
+    }
+
+    private fun <T> rejected(code: String, block: suspend () -> T) {
+        try { runBlocking { block() }; fail("expected CommandRejected($code)") } catch (e: CommandRejected) { assertEquals(code, e.code) }
+    }
+
+    @Test fun `createOrder applies locally with totals, queues one outbox row and wakes the flusher`() = runBlocking {
+        val o = cmd.createOrder(OrderType.DineIn, "t1", null, null, listOf(NewItem("p-chips", 2), NewItem("p-soda", 1, "baridi")))
+        assertEquals(17_500L, o.total); assertEquals(store.orders[o.id]!!.order, o)
+        val e = store.outbox.values.single()
+        assertEquals("/orders", e.path); assertEquals(o.id, e.orderId); assertTrue(e.body.contains("\"id\":\"${o.id}\""))
+        assertTrue(e.body.contains("baridi")); assertEquals(1, kicks.get())
+        // client-generated ids on the order and on each item, snapshot of name/price taken locally
+        assertTrue(o.items.all { it.id.startsWith("id-") }); assertEquals("Chips Kuku", o.items[0].name)
+    }
+
+    @Test fun `each command gets a fresh payment id, replays reuse the stored one`() = runBlocking {
+        role = Role.Cashier
+        val o = cmd.createOrder(OrderType.Counter, null, null, null, listOf(NewItem("p-chips")))
+        cmd.pay(o.id, PaymentMethod.Cash, 3_000); cmd.pay(o.id, PaymentMethod.Cash, 3_000)
+        val bodies = store.outbox.values.filter { it.path.endsWith("/payments") }.map { it.body }
+        assertEquals(2, bodies.toSet().size) // two distinct payments...
+        assertEquals(6_000L, store.orders[o.id]!!.order.paid) // ...and the stored bodies never change on retry (they are rows)
+    }
+
+    @Test fun `full cash payment closes the order locally`() = runBlocking {
+        role = Role.Cashier
+        val o = cmd.createOrder(OrderType.Counter, null, null, null, listOf(NewItem("p-chips")))
+        cmd.pay(o.id, PaymentMethod.Cash, 10_000)
+        val local = store.orders[o.id]!!.order
+        assertEquals(OrderStatus.Paid, local.status); assertEquals(2_000L, local.paid - local.total)
+    }
+
+    @Test fun `validation mirrors the server`() {
+        rejected("invalid") { cmd.createOrder(OrderType.DineIn, null, null, null, emptyList()) }
+        rejected("not_found") { cmd.createOrder(OrderType.Counter, null, null, null, listOf(NewItem("nope"))) }
+        rejected("product_unavailable") { cmd.createOrder(OrderType.Counter, null, null, null, listOf(NewItem("p-off"))) }
+        rejected("invalid") { cmd.createOrder(OrderType.Counter, null, null, null, listOf(NewItem("p-chips", 0))) }
+        rejected("not_found") { cmd.requestBill("ghost") }
+        assertTrue(store.outbox.isEmpty()) // nothing queued by rejected commands
+    }
+
+    @Test fun `waiters cannot pay or void, non cash cannot overpay, closed orders reject`() = runBlocking {
+        val o = cmd.createOrder(OrderType.Counter, null, null, null, listOf(NewItem("p-chips")))
+        rejected("forbidden") { cmd.pay(o.id, PaymentMethod.Cash, 8_000) }
+        rejected("forbidden") { cmd.voidOrder(o.id) }
+        role = Role.Cashier
+        rejected("overpay") { cmd.pay(o.id, PaymentMethod.MPesa, 9_000, "TX") }
+        cmd.pay(o.id, PaymentMethod.MPesa, 8_000, "TX1")
+        rejected("order_closed") { cmd.addItems(o.id, listOf(NewItem("p-soda"))) }
+        rejected("order_closed") { cmd.pay(o.id, PaymentMethod.Cash, 1) }
+    }
+
+    @Test fun `a payment channel the business switched off is rejected locally`() = runBlocking {
+        store.putEntity(EntityKind.Business, "b1", PosJson.encodeToString(Business.serializer(), Fixtures.business.copy(paymentMethods = listOf("cash", "mpesa"))))
+        role = Role.Cashier
+        val o = cmd.createOrder(OrderType.Counter, null, null, null, listOf(NewItem("p-chips")))
+        rejected("method_disabled") { cmd.pay(o.id, PaymentMethod.Card, 8_000, "SLIP") }
+        cmd.pay(o.id, PaymentMethod.MPesa, 8_000, "TX1")
+        assertEquals(OrderStatus.Paid, store.orders[o.id]!!.order.status)
+    }
+
+    @Test fun `send, bill and item status flow`() = runBlocking {
+        val o = cmd.createOrder(OrderType.DineIn, "t1", null, null, listOf(NewItem("p-chips"), NewItem("p-soda")))
+        cmd.sendToKitchen(o.id)
+        var items = store.orders[o.id]!!.order.items
+        assertEquals(ItemStatus.New, items[0].status); assertEquals(ItemStatus.Served, items[1].status) // drinks skip the kitchen
+        rejected("nothing_to_send") { cmd.sendToKitchen(o.id) }
+        rejected("forbidden") { cmd.setItemStatus(o.id, items[0].id, ItemStatus.Ready) } // waiter can't mark ready
+        role = Role.Kitchen
+        cmd.setItemStatus(o.id, items[0].id, ItemStatus.Preparing)
+        cmd.setItemStatus(o.id, items[0].id, ItemStatus.Ready)
+        rejected("invalid") { cmd.setItemStatus(o.id, items[0].id, ItemStatus.Preparing) } // no going back
+        role = Role.Waiter
+        cmd.requestBill(o.id)
+        assertEquals(OrderStatus.Billing, store.orders[o.id]!!.order.status)
+        items = store.orders[o.id]!!.order.items
+        assertEquals(ItemStatus.Ready, items[0].status)
+    }
+
+    @Test fun `waiters may only edit drafts, managers anything not served`() = runBlocking {
+        val o = cmd.createOrder(OrderType.DineIn, "t1", null, null, listOf(NewItem("p-chips")))
+        val itemId = o.items.single().id
+        cmd.updateItem(o.id, itemId, qty = 3); assertEquals(24_000L, store.orders[o.id]!!.order.total)
+        cmd.sendToKitchen(o.id)
+        rejected("forbidden") { cmd.voidItem(o.id, itemId) }
+        role = Role.Manager
+        cmd.voidItem(o.id, itemId); assertEquals(0L, store.orders[o.id]!!.order.total)
+    }
+
+    @Test fun `queued ops decode back to the same command (basis of rebase)`() = runBlocking {
+        val o = cmd.createOrder(OrderType.Counter, null, "Asha", null, listOf(NewItem("p-chips")))
+        val op = PosJson.decodeFromString(Op.serializer(), store.outbox.values.single().op)
+        assertTrue(op is Op.CreateOrder && op.customerName == "Asha" && op.orderId == o.id)
+    }
+}

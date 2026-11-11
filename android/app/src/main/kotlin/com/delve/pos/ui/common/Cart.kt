@@ -1,0 +1,62 @@
+package com.delve.pos.ui.common
+
+import com.delve.pos.domain.ItemStatus
+import com.delve.pos.domain.Money
+import com.delve.pos.domain.Order
+import com.delve.pos.domain.OrderItem
+import com.delve.pos.domain.Product
+import kotlinx.serialization.Serializable
+
+/** A not-yet-submitted line (new order / quick sale). [key] is local only; the repository assigns the real item id. */
+@Serializable
+data class CartLine(val key: String, val productId: String, val qty: Int = 1, val note: String? = null)
+
+/** One row as the UI shows it, whether it comes from the local cart or from an order's items. */
+data class LineUi(
+    val key: String, val productId: String, val name: String, val unitPrice: Long, val qty: Int,
+    val note: String?, val status: ItemStatus,
+) {
+    val lineTotal get() = Money.lineTotal(unitPrice, qty)
+    val isDraft get() = status == ItemStatus.Draft
+}
+
+data class Totals(val total: Long, val vat: Long)
+
+/** Pure cart math (SPEC section 3 via [Money]); immutable, so it is trivially testable and safe to keep in saved state. */
+object Cart {
+    /** Adds one unit; merges into an existing line of the same product that has no note. */
+    fun add(lines: List<CartLine>, productId: String, newKey: () -> String): List<CartLine> {
+        val i = lines.indexOfFirst { it.productId == productId && it.note == null }
+        return if (i >= 0) lines.mapIndexed { j, l -> if (j == i) l.copy(qty = l.qty + 1) else l } else lines + CartLine(newKey(), productId)
+    }
+
+    /** qty < 1 removes the line. */
+    fun setQty(lines: List<CartLine>, key: String, qty: Int): List<CartLine> =
+        if (qty < 1) lines.filter { it.key != key } else lines.map { if (it.key == key) it.copy(qty = qty.coerceAtMost(MAX_QTY)) else it }
+
+    fun setNote(lines: List<CartLine>, key: String, note: String?): List<CartLine> =
+        lines.map { if (it.key == key) it.copy(note = note?.trim()?.ifEmpty { null }) else it }
+
+    fun remove(lines: List<CartLine>, key: String): List<CartLine> = lines.filter { it.key != key }
+
+    fun itemCount(lines: List<CartLine>): Int = lines.sumOf { it.qty }
+
+    /** Lines whose product is unknown are dropped (menu changed under us); prices come from the current catalog. */
+    fun toUi(lines: List<CartLine>, products: Map<String, Product>): List<LineUi> = lines.mapNotNull { l ->
+        products[l.productId]?.let { LineUi(l.key, it.id, it.name, it.price, l.qty, l.note, ItemStatus.Draft) }
+    }
+
+    fun totals(lines: List<LineUi>, vatRatePercent: Int): Totals {
+        val total = lines.sumOf { it.lineTotal }
+        return Totals(total, Money.vat(total, vatRatePercent))
+    }
+
+    const val MAX_QTY = 999
+}
+
+/** Order items as UI rows (voided items are hidden). */
+fun Order.toLines(): List<LineUi> = items.filter { !it.voided }.map { it.toUi() }
+
+fun OrderItem.toUi() = LineUi(id, productId, name, unitPrice, qty, note?.ifBlank { null }, status)
+
+val Order.totals get() = Totals(total, vat)

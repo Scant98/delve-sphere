@@ -1,0 +1,166 @@
+# DELVE POS API (v1)
+
+Contract: `/SPEC.md` (binding). This file is the practical guide: how to run it, call it, and what the server decided where the spec was silent.
+
+## Run
+
+```bash
+cd web
+cp .env.example .env.local        # set PROVISION_KEY (long random value in production)
+npm run seed                      # dev only: DEMO (restaurant) + DUKA (retail), logins in SPEC §8
+npm run dev                       # or: npm run build && npm start
+npm test                          # money vectors + full integration suite against the real server (next dev)
+npm run test:start                # same suite against a production build (`next start`)
+npm run provision -- --name "Mama Lishe" --vertical restaurant --owner-name Asha --username asha --pin 123456 --sample
+```
+
+Requires **Node >= 24** (built-in `node:sqlite`, native TypeScript stripping for scripts/tests). Data lives in `DATA_DIR` (default `./data`): `delve.db` + WAL files. **Back this directory up.** Single Node process only.
+
+## Conventions
+
+JSON, camelCase, epoch-ms times, integer TZS. Errors: `{ "error": "<code>", "message": "..." }`.
+
+| Status | Codes |
+|---|---|
+| 400 `invalid` | malformed JSON / schema violation (zod) |
+| 401 `unauthorized` | no/expired token, bad login |
+| 403 `forbidden` | role not allowed, bad provision key |
+| 404 `not_found` | unknown id **or an id that belongs to another business** |
+| 409 | `order_closed` `overpay` `empty_order` `nothing_to_send` `product_unavailable` `invalid_transition` `has_payments` `not_paid` `id_conflict` `username_taken` `last_owner` `self_delete` |
+| 410 `gone` | event cursor outside retention (or ahead of the server) -> re-fetch `/snapshot` |
+| 413 | body > 256 KB |
+| 422 `invalid` | well-formed but not allowed (retail `dine_in`, unknown table/product, SSRF-rejected webhook URL, report range > 93 days) |
+| 429 `rate_limited` | login failures (has `Retry-After`), too many SSE streams |
+
+Success statuses: creating calls (`POST /orders`, `/orders/:id/items`, `/orders/:id/payments`, catalog `PUT`) return **201 when something was created, 200 on an idempotent replay** (same body, no side effects). Everything else is 200. List endpoints (`GET /orders`, `GET /webhooks`, `.../deliveries`) return bare JSON arrays. `DELETE`s return `{"ok":true}`.
+
+**Idempotency**: clients generate UUIDs for orders, order items and payments. Re-sending an id that already exists *in the same business/order* returns the current resource (200) even if the order was meanwhile paid, so an offline outbox can safely replay. The same id used elsewhere (other order or other business) is `409 id_conflict`. Sending an item/payment status equal to the current one is a no-op 200 as well.
+
+**Auth**: `Authorization: Bearer <token>` or the `delve_session` cookie (HttpOnly, SameSite=Lax, `Secure` in production unless `COOKIE_SECURE=0`). Cookie-authenticated writes with a foreign `Origin` are rejected. Tokens are 30 days, stored hashed.
+
+## Main flow (curl)
+
+```bash
+B=http://localhost:3000/api/v1
+uuid() { cat /proc/sys/kernel/random/uuid; }
+
+# 0. (once) provision a business — or `npm run seed`
+curl -s $B/businesses -H "x-provision-key: $PROVISION_KEY" -H 'content-type: application/json' \
+  -d '{"name":"Mama Lishe","vertical":"restaurant","owner":{"name":"Asha","username":"asha","pin":"123456"},"sampleData":true}'
+#   -> {"business":{"code":"K7M2QX",...},"token":"..."}
+
+# 1. login (PIN 4-8 digits; 5 failures / 15 min per business+user -> 429)
+TOKEN=$(curl -s $B/auth/login -H 'content-type: application/json' \
+  -d '{"businessCode":"DEMO","username":"waiter1","pin":"444444"}' | jq -r .token)
+AUTH="authorization: Bearer $TOKEN"
+
+# 2. everything the app needs, plus the cursor for the change stream
+curl -s $B/snapshot -H "$AUTH" | jq '{seq, products: (.products|length), tables: (.tables|length)}'
+
+# 3. open a dine-in order with two items (client-generated ids)
+ORDER=$(uuid); TABLE=$(curl -s $B/snapshot -H "$AUTH" | jq -r '.tables[0].id'); PROD=$(curl -s $B/snapshot -H "$AUTH" | jq -r '.products[] | select(.name=="Pilau").id')
+curl -s $B/orders -H "$AUTH" -H 'content-type: application/json' \
+  -d "{\"id\":\"$ORDER\",\"type\":\"dine_in\",\"tableId\":\"$TABLE\",\"items\":[{\"id\":\"$(uuid)\",\"productId\":\"$PROD\",\"qty\":2}]}"
+
+# 4. send to kitchen, bill
+curl -s -XPOST $B/orders/$ORDER/send -H "$AUTH"
+curl -s -XPOST $B/orders/$ORDER/bill -H "$AUTH"
+
+# 5. cashier takes a split payment (cash + M-Pesa); the last one closes the order and assigns receiptNo
+CASH=$(curl -s $B/auth/login -H 'content-type: application/json' -d '{"businessCode":"DEMO","username":"cashier","pin":"333333"}' | jq -r .token)
+curl -s $B/orders/$ORDER/payments -H "authorization: Bearer $CASH" -H 'content-type: application/json' \
+  -d "{\"id\":\"$(uuid)\",\"method\":\"cash\",\"amount\":5000}"
+curl -s $B/orders/$ORDER/payments -H "authorization: Bearer $CASH" -H 'content-type: application/json' \
+  -d "{\"id\":\"$(uuid)\",\"method\":\"mpesa\",\"amount\":7000,\"reference\":\"QGH7K2\"}"   # -> status "paid"
+
+# 6. receipt JSON, daily report (manager/owner)
+curl -s $B/orders/$ORDER/receipt -H "$AUTH" | jq
+MGR=$(curl -s $B/auth/login -H 'content-type: application/json' -d '{"businessCode":"DEMO","username":"manager","pin":"222222"}' | jq -r .token)
+curl -s "$B/reports/summary?from=2026-11-01&to=2026-11-07" -H "authorization: Bearer $MGR" | jq
+
+# 7. live changes (SSE). Resume with Last-Event-ID (EventSource does this itself); JSON catch-up:
+SEQ=$(curl -s $B/snapshot -H "$AUTH" | jq .seq)
+curl -N "$B/events?since=$SEQ" -H "$AUTH"
+curl -s "$B/events?since=$SEQ&format=json" -H "$AUTH"      # {"events":[...],"seq":N}  (max 500 per call; 410 => re-snapshot)
+```
+
+## Realtime notes
+
+- `GET /events` emits `id: <seq>` / `event: change` / `data: <ChangeEvent>`, `retry: 3000`, and a `: ping` comment every 15 s. The cursor is `Last-Event-ID` if present, else `?since=`, else "from now". A stream is closed server-side when its session is logged out/deactivated (checked each heartbeat). Max 20 concurrent streams per user.
+- Events are appended in the same SQLite transaction as the mutation; streams are woken after commit and always *read from the table*, so a missed wake-up can never lose an event. Writes made by another process (CLI) reach streams within ~2 s.
+- Staff records are only streamed to owner/manager (and to the staff member concerned), mirroring `/snapshot`.
+- Snapshot `seq` is read in the same read transaction as the data: `snapshot + events(since: seq)` always reproduces the live state.
+
+## Webhooks
+
+```bash
+curl -s $B/webhooks -H "authorization: Bearer $MGR" -H 'content-type: application/json' \
+  -d '{"url":"https://example.com/delve","events":["order.upserted:paid"]}'
+# -> {"id":"...","url":"...","events":[...],"active":true,"secret":"<64 hex, shown ONCE>"}
+curl -s $B/webhooks/<id>/deliveries -H "authorization: Bearer $MGR"   # last 50: status pending|delivered|failed, attempts, lastStatus, lastError
+```
+
+`events` entries: `*`, `<entity>.<upserted|deleted>` or `<type>:<action>` (e.g. `order.upserted:paid`). Delivery is **at-least-once**: deduplicate on `id` (`evt_<seq>`), order by `seq`. Requests: `POST`, JSON body `{id, seq, type, action, businessId, at, data}`, headers `X-Delve-Event`, `X-Delve-Timestamp` (ms), `X-Delve-Signature: sha256=<hex>`, `X-Delve-Delivery`, `User-Agent: DELVE-POS/1`. Any 2xx = delivered; otherwise retried after 5 s, 30 s, 2 m, 10 m, 1 h, 6 h, then `failed`. 5 s timeout, redirects are not followed (a 3xx counts as a failure). Retries resend the identical body. Pending deliveries are stored in SQLite and resume after a restart.
+
+Signature = `HMAC-SHA256(secret, "<timestamp>.<raw request body>")`, hex. Verify against the **raw bytes**, compare in constant time, and reject old timestamps (replay protection).
+
+Node:
+
+```js
+import { createHmac, timingSafeEqual } from "node:crypto";
+
+export function verifyDelve(secret, rawBody /* Buffer|string */, headers, toleranceMs = 5 * 60_000) {
+  const ts = headers["x-delve-timestamp"], sig = headers["x-delve-signature"] ?? "";
+  if (!ts || Math.abs(Date.now() - Number(ts)) > toleranceMs) return false;
+  const want = "sha256=" + createHmac("sha256", secret).update(`${ts}.`).update(rawBody).digest("hex");
+  return sig.length === want.length && timingSafeEqual(Buffer.from(sig), Buffer.from(want));
+}
+```
+
+Python:
+
+```python
+import hashlib, hmac, time
+
+def verify_delve(secret: str, raw_body: bytes, headers: dict, tolerance_s: int = 300) -> bool:
+    ts = headers.get("X-Delve-Timestamp", "")
+    sig = headers.get("X-Delve-Signature", "")
+    if not ts.isdigit() or abs(time.time() * 1000 - int(ts)) > tolerance_s * 1000:
+        return False
+    want = "sha256=" + hmac.new(secret.encode(), ts.encode() + b"." + raw_body, hashlib.sha256).hexdigest()
+    return hmac.compare_digest(sig, want)
+```
+
+**SSRF guard**: URLs must be `https` (plain `http` only when `NODE_ENV != production` or `ALLOW_INSECURE_WEBHOOKS=1`), without credentials. The host is resolved and rejected if *any* address is loopback, private, link-local (incl. `169.254.169.254`), CGNAT, multicast, reserved, or an IPv6 equivalent/mapped form. The same check runs again at delivery time on the address actually connected to (DNS-rebinding safe). `ALLOW_PRIVATE_WEBHOOKS=1` disables it for LAN/dev receivers.
+
+## Decisions where the spec was silent
+
+- **Roles**: send/bill/add-items/create-order: waiter, cashier, manager, owner. Payments: cashier, manager, owner. Item status `served`: waiter, cashier, manager, owner; `preparing`/`ready`: kitchen, manager, owner.
+- **Reports**: `byMethod` is net of change (change is always handed back in cash), so `sum(byMethod) == gross`. `from`/`to` accept `YYYY-MM-DD` (EAT day, `to` inclusive) or epoch ms; default today.
+- **Payment channels**: `business.paymentMethods` lists the enabled methods (default all six, always in the canonical order `cash, mpesa, tigopesa, airtelmoney, halopesa, card`, never empty). `PATCH /business {paymentMethods:[…]}` (1–6 unique ids, owner/manager) changes it and emits `business.upserted`. A payment with a disabled method is `409 method_disabled`; replaying an already-recorded payment id still returns 200, and existing payments keep their method.
+- **Order history** `GET /orders?from=&to=` filters on `createdAt`; `status` may be comma separated; `method=<id>` keeps only orders that have a payment by that method (unknown id → 422). `GET /orders/:id` is business-scoped (not waiter-scoped), because the snapshot already exposes every open order to every role.
+- **Staff**: `DELETE /staff/:id` deactivates and emits `staff.upserted` with `active:false` (so clients can show/reactivate it). Managers can only manage cashier/waiter/kitchen accounts; only owners create/edit owners and managers; nobody can demote/deactivate themselves or the last owner. Changing a PIN or deactivating revokes that user's sessions.
+- **Catalog `DELETE`** archives; archiving a category archives its products. `PUT` on an archived id un-archives it. Product/table `PUT` is full replacement (omitted booleans reset to their defaults).
+- **Items**: editing/voiding items that would push `total` below what is already paid is `409 has_payments`. Voided drafts stay `draft`.
+- **VAT** is computed on read from `total` and the business rate; a paid order freezes its rate at payment time, so later rate changes never alter a receipt.
+- `tableId` on a non-`dine_in` order is ignored (not an error) so an offline client can never lose an order over it.
+- Login IP rate limiting needs `TRUST_PROXY=1` (client IP = `X-Real-IP` or last `X-Forwarded-For`, set by your reverse proxy). Without it only the per-user limit applies. `LOGIN_IP_LIMIT` (default 5) can be raised for restaurants where all staff share one NAT address.
+
+## Platform admin
+
+For DELVE staff, not tenants: the console at `/admin` and the API under `/api/v1/admin`. Disabled (403) unless env `ADMIN_KEY` is set.
+
+Auth is separate from tenant auth: `POST /admin/login {key}` sets the cookie `delve_admin` (httpOnly, `SameSite=Strict`, 12 h; the token is stored hashed in `admin_sessions`). There is no bearer form; tenant tokens are never accepted here and the admin cookie is never accepted by tenant routes. Writes must be same-origin. 20 failed logins in 15 minutes lock login for everyone until the window passes (`429`, `Retry-After`); signed-in sessions keep working.
+
+| Endpoint | Result |
+|---|---|
+| `POST /admin/login {key}` · `POST /admin/logout` | `{ok:true}` + cookie |
+| `GET /admin/overview` | `{serverTime, totals:{businesses, suspended, staff, online, openOrders, ordersToday, grossToday}, businesses:[{id, code, name, vertical, suspended, createdAt, staff, online, openOrders, ordersToday, grossToday, gross30d, lastActivityAt?}]}` sorted by name |
+| `GET /admin/businesses/:id` | `{business, staff:[{id, name, username, role, active, lastSeenAt?, online}], byDay (14), byMethod (30 d), recentOrders (20)}` |
+| `POST /admin/businesses` | same body and result as `POST /businesses`, no provision key |
+| `PATCH /admin/businesses/:id {suspended}` | the overview row |
+| `POST /admin/businesses/:id/staff/:staffId/pin {pin}` | `{ok:true}`; revokes that user's sessions and clears their login lockout |
+
+- `staff` counts active accounts. `online` = active staff seen in the last 2 minutes (`lastSeenAt` is written at most once a minute, on authenticated requests and SSE heartbeats). A login alone does not count as seen.
+- "Today" is the EAT day; `gross30d`/`byMethod` cover today and the 29 days before it; orders and gross count `paid` orders by `closedAt`. `byMethod` is net of change, like reports.
+- **Suspending** keeps all data and sessions. Login answers `403 suspended` only after correct credentials (a wrong PIN still gets `401`), every tenant route answers `403 suspended`, open event streams end at their next heartbeat (≤ 15 s). Reactivating restores existing sessions.

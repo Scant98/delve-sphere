@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Command errors (CommandRejected codes) -->
+    <string name="err_cmd_invalid">That is not allowed or the details are not valid.</string>
+    <string name="err_cmd_not_found">Order, item or product not found. It may have been removed.</string>
+    <string name="err_cmd_order_closed">This order is already closed (paid or void).</string>
+    <string name="err_cmd_overpay">The amount is more than the balance. Only cash can be more (change).</string>
+    <string name="err_cmd_forbidden">You are not allowed to do this.</string>
+    <string name="err_cmd_nothing_to_send">Nothing new to send to the kitchen.</string>
+    <string name="err_cmd_product_unavailable">This product is not available right now.</string>
+    <string name="err_cmd_has_payments">This order already has payments, so it cannot be voided.</string>
+    <string name="err_cmd_empty_order">The order is empty. Add items first.</string>
+    <string name="err_cmd_unauthorized">Your session ended. Sign in again.</string>
+    <string name="err_cmd_generic">Something went wrong. Try again.</string>
+
+    <!-- Shared actions -->
+    <string name="action_save">Save</string>
+    <string name="action_close">Close</string>
+    <string name="action_done">Done</string>
+    <string name="action_clear">Clear</string>
+    <string name="action_remove">Remove</string>
+    <string name="action_void">Void item</string>
+    <string name="back_to_menu">Back to menu</string>
+
+    <!-- Time -->
+    <string name="elapsed_now">Just now</string>
+    <string name="elapsed_min">%1$d min</string>
+    <string name="elapsed_h_min">%1$d h %2$02d min</string>
+
+    <!-- Order vocabulary -->
+    <string name="takeaway">Takeaway</string>
+    <string name="counter_sale">Counter sale</string>
+    <string name="order_short">#%1$s</string>
+    <string name="order_new">New</string>
+    <string name="table_title">Table %1$s</string>
+    <string name="table_free">Free</string>
+    <string name="table_occupied">Occupied</string>
+    <string name="table_billing">Billing</string>
+    <string name="status_open">Open</string>
+    <string name="status_paid">Paid</string>
+    <string name="status_void">Void</string>
+    <string name="pending_sync">Saved on this device, not synced yet</string>
+    <string name="total">Total</string>
+    <string name="vat_incl">VAT %1$d%% (incl.)</string>
+
+    <!-- Item status -->
+    <string name="item_status_draft">Not sent</string>
+    <string name="item_status_new">Sent</string>
+    <string name="item_status_preparing">Preparing</string>
+    <string name="item_status_ready">Ready</string>
+    <string name="item_status_served">Served</string>
+
+    <!-- Product picker -->
+    <string name="search_products">Search products</string>
+    <string name="category_all">All</string>
+    <string name="menu_empty">The menu is empty. Add products in the back office.</string>
+    <string name="products_none_found">No product matches.</string>
+    <string name="product_unavailable">Unavailable</string>
+    <string name="product_needs_prep">Kitchen</string>
+
+    <!-- Order lines -->
+    <string name="cart_empty">Tap products to add them to the order.</string>
+    <string name="section_draft">Not sent yet</string>
+    <string name="section_draft_hint">You can change or remove these.</string>
+    <string name="section_sent">Sent to kitchen</string>
+    <string name="sent_locked_hint">Sent items are locked. Ask a manager to cancel one.</string>
+    <string name="item_locked">Locked: already sent</string>
+    <string name="note_label">Note</string>
+    <string name="note_add">Add note</string>
+    <string name="note_prefix">Note: %1$s</string>
+    <string name="void_item_title">Void %1$s?</string>
+    <string name="void_item_text">The item is taken off the bill. This cannot be undone.</string>
+    <string name="remove_item_text">The item is removed from the order.</string>
+    <string name="qty_decrease">Decrease quantity</string>
+    <string name="qty_increase">Increase quantity</string>
+    <string name="action_mark_served">Mark served</string>
+    <string name="action_serve_all">Mark all served</string>
+    <plurals name="view_order">
+        <item quantity="one">View order · %1$d item</item>
+        <item quantity="other">View order · %1$d items</item>
+    </plurals>
+    <plurals name="ready_to_serve_n">
+        <item quantity="one">%1$d item ready to serve</item>
+        <item quantity="other">%1$d items ready to serve</item>
+    </plurals>
+
+    <!-- Payment methods -->
+    <string name="method_cash">Cash</string>
+    <string name="method_mpesa">M-Pesa</string>
+    <string name="method_tigopesa">Tigo Pesa / Mixx by Yas</string>
+    <string name="method_airtelmoney">Airtel Money</string>
+    <string name="method_halopesa">HaloPesa</string>
+    <string name="method_card">Card</string>
+    <string name="err_cmd_method_disabled">This payment method is switched off for this business. Choose another one.</string>
+    <string name="paid_by">Paid by</string>
+</resources>

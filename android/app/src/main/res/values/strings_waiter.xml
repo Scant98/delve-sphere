@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="floor_title">Tables</string>
+    <string name="floor_no_tables">No tables yet. Ask a manager to add tables in the back office. You can still take takeaway orders.</string>
+    <string name="floor_ready_banner">Ready to serve: %1$s</string>
+    <string name="zone_other">Other tables</string>
+    <string name="zone_takeaway">Takeaway</string>
+    <string name="action_new_takeaway">Takeaway</string>
+    <string name="badge_ready">Ready %1$d</string>
+    <plurals name="seats">
+        <item quantity="one">%1$d seat</item>
+        <item quantity="other">%1$d seats</item>
+    </plurals>
+    <plurals name="checks">
+        <item quantity="one">%1$d check</item>
+        <item quantity="other">%1$d checks</item>
+    </plurals>
+    <string name="table_checks_title">Table %1$s: open checks</string>
+    <string name="action_another_check">Add another check</string>
+
+    <string name="back_to_tables">Back to tables</string>
+    <string name="order_not_found">This order was not found. It may have been removed.</string>
+    <string name="customer_name_optional">Customer name (optional)</string>
+    <string name="action_send_kitchen">Send to kitchen</string>
+    <string name="action_request_bill">Request bill</string>
+    <string name="sent_to_kitchen">Sent to kitchen</string>
+    <string name="bill_requested">Bill requested. The cashier can take payment.</string>
+    <string name="bill_waiting">Bill requested. Waiting for the cashier.</string>
+    <string name="send_before_bill">Send the new items before requesting the bill.</string>
+    <string name="confirm_bill_title">Request the bill?</string>
+    <string name="confirm_bill_text">%1$s moves to the cashier for payment.</string>
+    <string name="order_is_paid">This order is paid.</string>
+    <string name="order_is_void">This order was voided.</string>
+    <string name="discard_cart_title">Leave this order?</string>
+    <string name="discard_cart_text">Items not sent yet will be lost.</string>
+</resources>

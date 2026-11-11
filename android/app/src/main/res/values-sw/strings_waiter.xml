@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="floor_title">Meza</string>
+    <string name="floor_no_tables">Hakuna meza bado. Mwombe meneja aongeze meza kwenye ofisi ya nyuma. Bado unaweza kuchukua oda za kuchukua.</string>
+    <string name="floor_ready_banner">Tayari kuhudumiwa: %1$s</string>
+    <string name="zone_other">Meza nyingine</string>
+    <string name="zone_takeaway">Kuchukua</string>
+    <string name="action_new_takeaway">Kuchukua</string>
+    <string name="badge_ready">Tayari %1$d</string>
+    <plurals name="seats">
+        <item quantity="one">kiti %1$d</item>
+        <item quantity="other">viti %1$d</item>
+    </plurals>
+    <plurals name="checks">
+        <item quantity="one">bili %1$d</item>
+        <item quantity="other">bili %1$d</item>
+    </plurals>
+    <string name="table_checks_title">Meza %1$s: bili zilizo wazi</string>
+    <string name="action_another_check">Ongeza bili nyingine</string>
+
+    <string name="back_to_tables">Rudi kwenye meza</string>
+    <string name="order_not_found">Oda hii haipatikani. Huenda imeondolewa.</string>
+    <string name="customer_name_optional">Jina la mteja (si lazima)</string>
+    <string name="action_send_kitchen">Tuma jikoni</string>
+    <string name="action_request_bill">Omba bili</string>
+    <string name="sent_to_kitchen">Imetumwa jikoni</string>
+    <string name="bill_requested">Bili imeombwa. Keshia anaweza kupokea malipo.</string>
+    <string name="bill_waiting">Bili imeombwa. Inasubiri keshia.</string>
+    <string name="send_before_bill">Tuma bidhaa mpya kabla ya kuomba bili.</string>
+    <string name="confirm_bill_title">Omba bili?</string>
+    <string name="confirm_bill_text">%1$s inapelekwa kwa keshia kwa malipo.</string>
+    <string name="order_is_paid">Oda hii imelipwa.</string>
+    <string name="order_is_void">Oda hii imefutwa.</string>
+    <string name="discard_cart_title">Kuacha oda hii?</string>
+    <string name="discard_cart_text">Bidhaa ambazo hazijatumwa zitapotea.</string>
+</resources>

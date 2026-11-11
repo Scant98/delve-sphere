@@ -1,0 +1,55 @@
+{
+    "id": "eed357d5-4257-4296-9cfd-965d17df399b",
+    "number": 1,
+    "type": "dine_in",
+    "tableId": "18969226-766d-4b94-a514-a4317a645615",
+    "staffId": "a4fc11f1-2679-4951-af36-a72b76116db4",
+    "status": "paid",
+    "items": [
+        {
+            "id": "777ca57d-f605-47ed-b3b2-afb7d05a3b38",
+            "productId": "63578778-9157-476a-b224-f2faeeea3008",
+            "name": "Chips Kuku",
+            "unitPrice": 8000,
+            "qty": 2,
+            "note": "no pili pili",
+            "status": "served",
+            "voided": false,
+            "sentAt": 1794058640895
+        },
+        {
+            "id": "2ca8831e-ec2f-4db9-bf6d-a702eaa9f884",
+            "productId": "cbbb1749-c019-4b1f-a954-597cdf4bbc63",
+            "name": "Soda",
+            "unitPrice": 1500,
+            "qty": 1,
+            "status": "served",
+            "voided": false,
+            "sentAt": 1794058640895
+        }
+    ],
+    "payments": [
+        {
+            "id": "bd16919c-4ae7-40c5-9be9-ee84f3ddc7f5",
+            "method": "mpesa",
+            "amount": 10000,
+            "reference": "QJK3P9X2",
+            "staffId": "07b8d734-fdc3-41d6-80fd-e1655adab9ec",
+            "createdAt": 1794058877655
+        },
+        {
+            "id": "80a1e722-d5f8-4358-b049-c40b62b54800",
+            "method": "cash",
+            "amount": 10000,
+            "staffId": "07b8d734-fdc3-41d6-80fd-e1655adab9ec",
+            "createdAt": 1794058890698
+        }
+    ],
+    "total": 17500,
+    "vat": 2669,
+    "paid": 20000,
+    "createdAt": 1794058639853,
+    "updatedAt": 1794058890698,
+    "closedAt": 1794058890698,
+    "receiptNo": 1
+}

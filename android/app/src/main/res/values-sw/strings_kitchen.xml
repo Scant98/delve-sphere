@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="kitchen_col_new">Mpya</string>
+    <string name="kitchen_col_preparing">Inaandaliwa</string>
+    <string name="kitchen_col_ready">Tayari</string>
+    <string name="kitchen_empty_new">Hakuna oda mpya. Oda mpya zitaonekana hapa zenyewe.</string>
+    <string name="kitchen_empty_preparing">Hakuna kinachoandaliwa.</string>
+    <string name="kitchen_empty_ready">Hakuna kinachosubiri mhudumu.</string>
+    <string name="ticket_new">MPYA</string>
+    <string name="ticket_order_note">Maelezo ya oda: %1$s</string>
+    <string name="ticket_item_note">%1$s</string>
+    <string name="ticket_waiting_waiter">Tayari. Inasubiri mhudumu.</string>
+    <string name="action_start">Anza</string>
+    <string name="action_ready">Tayari</string>
+    <string name="action_start_all">Anza zote</string>
+    <string name="action_all_ready">Zote tayari</string>
+</resources>

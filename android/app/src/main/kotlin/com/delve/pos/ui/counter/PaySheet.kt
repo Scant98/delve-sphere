@@ -1,0 +1,201 @@
+package com.delve.pos.ui.counter
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import com.delve.pos.R
+import com.delve.pos.domain.Business
+import com.delve.pos.domain.Money
+import com.delve.pos.domain.Order
+import com.delve.pos.domain.OrderStatus
+import com.delve.pos.domain.PaymentMethod
+import com.delve.pos.domain.balance
+import com.delve.pos.domain.change
+import com.delve.pos.ui.common.BusyButton
+import com.delve.pos.ui.common.Pill
+import com.delve.pos.ui.common.TouchTarget
+
+/**
+ * Take payments on [order] until the balance is 0 (split payments: each Confirm records one payment and the sheet stays open
+ * for the rest). When the order is paid the sheet turns into the receipt / share view.
+ */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+fun PaySheet(
+    business: Business, order: Order, title: String, tableName: String?, staffName: String?, busy: Boolean,
+    onPay: (PaymentMethod, Long, String?) -> Unit, onDismiss: () -> Unit,
+) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), sheetMaxWidth = 640.dp) {
+        Column(Modifier.fillMaxWidth().imePadding().padding(horizontal = 16.dp).padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (order.status == OrderStatus.Paid) PaidBody(business, order, tableName, staffName, onDone = onDismiss)
+            else PayBody(order, business.enabledMethods, title, busy, onPay, onDismiss)
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ColumnScope.PayBody(order: Order, methods: List<PaymentMethod>, title: String, busy: Boolean, onPay: (PaymentMethod, Long, String?) -> Unit, onDismiss: () -> Unit) {
+    val c = MaterialTheme.colorScheme
+    val balance = order.balance
+    var methodId by rememberSaveable { mutableStateOf(methods.first().id) }
+    var amountText by rememberSaveable(order.id) { mutableStateOf(PayMath.defaultAmount(balance)) }
+    var reference by rememberSaveable { mutableStateOf("") }
+    // Only the business's enabled channels, in its order; a channel disabled while the sheet is open falls back to the first.
+    val method = methods.firstOrNull { it.id == methodId } ?: methods.first()
+    // A payment was recorded: the balance changed, so the form restarts at the new balance.
+    var seenPayments by rememberSaveable(order.id) { mutableIntStateOf(order.payments.size) }
+    LaunchedEffect(order.payments.size) {
+        if (order.payments.size != seenPayments) { seenPayments = order.payments.size; amountText = PayMath.defaultAmount(order.balance); reference = "" }
+    }
+
+    val amount = PayMath.parse(amountText)
+    val check = PayMath.check(method, amount, reference, balance)
+
+    Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+        if (order.number > 0) Pill(stringResource(R.string.order_short, order.number.toString()), c.secondaryContainer, c.onSecondaryContainer)
+    }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
+        Column {
+            Text(stringResource(R.string.pay_balance_due), style = MaterialTheme.typography.labelLarge, color = c.onSurfaceVariant)
+            Text(Money.format(balance), style = MaterialTheme.typography.headlineMedium, color = c.primary)
+        }
+        if (order.paid > 0) Column(horizontalAlignment = Alignment.End) {
+            Text(stringResource(R.string.pay_already_paid), style = MaterialTheme.typography.labelLarge, color = c.onSurfaceVariant)
+            Text(Money.format(order.paid), style = MaterialTheme.typography.titleMedium)
+        }
+    }
+    order.payments.forEach {
+        Text(
+            "✓ ${stringResource(it.method.labelRes())}${it.reference?.let { r -> " ($r)" } ?: ""} · ${Money.format(it.amount)}",
+            style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant,
+        )
+    }
+
+    Text(stringResource(R.string.pay_method), style = MaterialTheme.typography.titleSmall)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        methods.forEach { m ->
+            FilterChip(
+                selected = m == method, onClick = { methodId = m.id; if (!m.isCash && amount > balance) amountText = PayMath.defaultAmount(balance) },
+                label = { Text(stringResource(m.labelRes()), style = MaterialTheme.typography.titleSmall) }, modifier = Modifier.heightIn(min = 52.dp),
+                colors = FilterChipDefaults.filterChipColors(selectedContainerColor = c.primaryContainer, selectedLabelColor = c.onPrimaryContainer),
+            )
+        }
+    }
+
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(stringResource(if (method.isCash) R.string.pay_cash_received else R.string.pay_amount), style = MaterialTheme.typography.labelLarge, color = c.onSurfaceVariant)
+        Text(Money.format(amount), style = MaterialTheme.typography.displaySmall, color = if (check is PayCheck.Valid) c.onSurface else c.onSurfaceVariant)
+    }
+
+    if (method.isCash) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        FilledTonalButton(onClick = { amountText = PayMath.defaultAmount(balance) }, modifier = Modifier.heightIn(min = TouchTarget)) { Text(stringResource(R.string.pay_exact)) }
+        PayMath.QUICK_CASH.forEach { q ->
+            FilledTonalButton(onClick = { amountText = q.toString() }, modifier = Modifier.heightIn(min = TouchTarget)) { Text(Money.format(q).removePrefix("TZS ")) }
+        }
+    }
+
+    Keypad(onDigits = { amountText = PayMath.append(amountText, it) }, onBackspace = { amountText = PayMath.backspace(amountText) })
+
+    if (!method.isCash) OutlinedTextField(
+        value = reference, onValueChange = { reference = it.take(60) }, singleLine = true,
+        label = { Text(stringResource(R.string.pay_reference)) }, modifier = Modifier.fillMaxWidth(),
+        isError = reference.isBlank() && amount > 0,
+        supportingText = { if (reference.isBlank()) Text(stringResource(R.string.pay_reference_required)) },
+    )
+
+    }
+    // Pinned footer: live result of this payment (change for cash, what remains otherwise) and Confirm stay visible while the keypad scrolls.
+    when (check) {
+        is PayCheck.Valid -> when {
+            check.change > 0 -> Text(stringResource(R.string.pay_change, Money.format(check.change)), style = MaterialTheme.typography.headlineSmall, color = c.primary)
+            check.remaining > 0 -> Text(stringResource(R.string.pay_remaining_after, Money.format(check.remaining)), style = MaterialTheme.typography.titleMedium, color = c.tertiary)
+            else -> Text(stringResource(R.string.pay_settles), style = MaterialTheme.typography.titleMedium, color = c.primary)
+        }
+        is PayCheck.Invalid -> if (check.error != PayError.ReferenceRequired && (amount > 0 || amountText.isNotEmpty())) Text(
+            stringResource(when (check.error) { PayError.Overpay -> R.string.pay_err_overpay; PayError.ReferenceRequired -> R.string.pay_err_reference; PayError.AmountRequired -> R.string.pay_err_amount }),
+            style = MaterialTheme.typography.bodyMedium, color = c.error,
+        )
+    }
+
+    BusyButton(
+        text = stringResource(R.string.pay_confirm) + if (check is PayCheck.Valid) " " + Money.format(check.amount) else "",
+        onClick = { if (check is PayCheck.Valid) onPay(method, check.amount, reference.ifBlank { null }) },
+        enabled = check is PayCheck.Valid, busy = busy, modifier = Modifier.fillMaxWidth(),
+    )
+    TextButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth().heightIn(min = TouchTarget)) { Text(stringResource(R.string.action_close)) }
+}
+
+@Composable
+private fun Keypad(onDigits: (String) -> Unit, onBackspace: () -> Unit) {
+    val rows = listOf(listOf("1", "2", "3"), listOf("4", "5", "6"), listOf("7", "8", "9"), listOf("00", "0", "⌫"))
+    Column(Modifier.widthIn(max = 420.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        rows.forEach { row ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                row.forEach { key ->
+                    val label = if (key == "⌫") stringResource(R.string.pin_delete) else key
+                    FilledTonalButton(
+                        onClick = { if (key == "⌫") onBackspace() else onDigits(key) },
+                        modifier = Modifier.weight(1f).heightIn(min = 56.dp).semantics { contentDescription = label },
+                        shape = MaterialTheme.shapes.medium,
+                    ) { Box { Text(key, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center) } }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ColumnScope.PaidBody(business: Business, order: Order, tableName: String?, staffName: String?, onDone: () -> Unit) {
+    val c = MaterialTheme.colorScheme
+    Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(stringResource(R.string.pay_success_title), style = MaterialTheme.typography.headlineSmall, color = c.primary)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(stringResource(R.string.total), style = MaterialTheme.typography.titleMedium)
+            Text(Money.format(order.total), style = MaterialTheme.typography.titleMedium)
+        }
+        if (order.change > 0) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(stringResource(R.string.receipt_change), style = MaterialTheme.typography.headlineSmall, color = c.primary)
+            Text(Money.format(order.change), style = MaterialTheme.typography.headlineSmall, color = c.primary)
+        }
+        ReceiptCard(business, order, tableName, staffName)
+    }
+    BusyButton(stringResource(R.string.action_done), onClick = onDone, modifier = Modifier.fillMaxWidth())
+}

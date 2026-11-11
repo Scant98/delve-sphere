@@ -1,0 +1,14 @@
+node_modules/
+.next/
+web/data/
+web/.env
+*.log
+android/.gradle/
+android/build/
+android/**/build/
+android/local.properties
+.idea/
+.DS_Store
+.next-*/
+web/.next-*/
+.playwright-mcp/

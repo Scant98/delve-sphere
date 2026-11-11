@@ -1,0 +1,144 @@
+/* Scan only src/ for classes. Scanning the project root makes Turbopack watch .next/ and data/, whose per-request writes trigger an endless reload loop. */
+@import "tailwindcss" source("../");
+
+/* DELVE palette (SPEC §9), dark-first. These are the `carbon` theme; other themes override the same tokens below. */
+@theme {
+  --color-abyss: #00181a;
+  --color-surface: #041f21;
+  --color-raised: #0a2b2d;
+  --color-deep: #00585a;
+  --color-teal: #00989b;
+  --color-teal-hi: #19b5b8;
+  --color-mist: #dcdedd;
+  --color-signal: #99a2a1;
+  --color-warn: #d9a441;
+  --color-crit: #d27979; /* SPEC #C85C5C lightened: AA as text on every surface */
+  --color-line: #12403f;
+  --color-on-accent: #00181a;
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+:root {
+  color-scheme: dark;
+}
+
+/* Themes (SPEC §9). `data-theme` is set before first paint by the inline script in app/layout.tsx. */
+html[data-theme="deep"] {
+  --color-abyss: #00383a;
+  --color-surface: #004749;
+  --color-raised: #00585a;
+  --color-deep: #0b7275;
+  --color-line: #0b7275;
+  --color-mist: #f1f3f2;
+  --color-signal: #b4c4c3;
+  --color-teal: #19b5b8;
+  --color-teal-hi: #5ed6d8;
+  --color-warn: #e3bc72;
+  --color-crit: #e7b7b7;
+}
+html[data-theme="steel"] {
+  --color-abyss: #14191a;
+  --color-surface: #1c2223;
+  --color-raised: #262e2f;
+  --color-line: #364142;
+  --color-crit: #d58383;
+}
+html[data-theme="mist"] {
+  color-scheme: light;
+  --color-abyss: #e9ebea;
+  --color-surface: #ffffff;
+  --color-raised: #f3f5f4;
+  --color-deep: #c5cbca;
+  --color-line: #c5cbca;
+  --color-mist: #00181a;
+  --color-signal: #4f5b5a;
+  --color-teal: #007a7d;
+  --color-teal-hi: #00585a;
+  --color-on-accent: #ffffff;
+  --color-warn: #795500;
+  --color-crit: #a23535;
+}
+/* The wordmark has light letters: give it a Carbon plate on the light theme. */
+html[data-theme="mist"] .brand-wordmark {
+  background: #00181a;
+  border-radius: 1rem;
+  padding: 0.5rem 1rem;
+}
+
+html,
+body {
+  background: var(--color-abyss);
+  color: var(--color-mist);
+  font-family: var(--font-sans);
+}
+
+body {
+  min-height: 100dvh;
+  -webkit-font-smoothing: antialiased;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-teal-hi);
+  outline-offset: 2px;
+}
+
+.tnum {
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes pulse-dot {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+dialog::backdrop {
+  background: rgb(0 10 11 / 0.72);
+}
+html[data-theme="mist"] dialog::backdrop {
+  background: rgb(0 24 26 / 0.45);
+}
+
+/* Receipt: 80mm thermal-friendly, light paper, print-only chrome removed */
+.receipt-paper {
+  width: 80mm;
+  max-width: 100%;
+  background: #fff;
+  color: #000;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+@media print {
+  @page {
+    size: 80mm auto;
+    margin: 0;
+  }
+  html,
+  body {
+    background: #fff !important;
+    color: #000 !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .receipt-paper {
+    width: 80mm;
+    box-shadow: none !important;
+    margin: 0 !important;
+    padding: 4mm !important;
+  }
+}

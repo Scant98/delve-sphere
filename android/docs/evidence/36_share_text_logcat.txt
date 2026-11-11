@@ -1,0 +1,21 @@
+MGAHAWA WA DEMO
+TIN: 123-456-789
+--------------------------------
+Receipt: R-000001
+Order #1 - Table T3
+2026-11-07 16:41 EAT
+--------------------------------
+2 x Chips Kuku        TZS 16,000
+  @ TZS 8,000
+  Note: no pili pili
+1 x Soda               TZS 1,500
+--------------------------------
+TOTAL                 TZS 17,500
+VAT 18% (incl.)        TZS 2,669
+--------------------------------
+M-Pesa (QJK3P9X2)     TZS 10,000
+Cash                  TZS 10,000
+Paid                  TZS 20,000
+Change                 TZS 2,500
+--------------------------------
+** Not a TRA fiscal receipt **
