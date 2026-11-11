@@ -7,7 +7,6 @@ Modular point-of-sale for Tanzania. One server, thin clients, live everywhere.
 | API + back-office web | `web/` | Next.js 16, SQLite (`node:sqlite`), SSE + signed webhooks |
 | POS app (waiter / counter / kitchen) | `android/` | Kotlin, Jetpack Compose, Room, OkHttp — offline-first |
 | Contract (read first) | `SPEC.md` | entities, endpoints, money/VAT, sync rules |
-| Legacy prototype | `delve_sphere_app/` | Flutter, mock data — superseded, safe to delete |
 
 **Verticals** pick the modules: `restaurant` → waiter (tables, orders), counter (payments), kitchen board; `retail` → counter only. Add a vertical in `web/src/server/verticals.ts`.
 

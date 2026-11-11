@@ -3,7 +3,7 @@
 Single source of truth for **backend (Next.js)**, **web back-office (Next.js)** and **Android (Kotlin/Compose)**.
 If code and this file disagree, fix the code — or change this file first and say so.
 
-Layout: `web/` (Next.js: API + back-office) · `android/` (Kotlin app) · `delve_sphere_app/` (legacy Flutter prototype, untouched).
+Layout: `web/` (Next.js: API + back-office) · `android/` (Kotlin app).
 
 ## 1. Principles
 - **One server, thin clients.** Server is the source of truth. Clients are offline-first (Android) and refresh live from the change stream.
