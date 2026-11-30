@@ -42,6 +42,9 @@ New customer: `npm run provision -- --name "Mgahawa X" --vertical restaurant --o
 - Release Android builds are HTTPS-only and unsigned: set your server with `-PserverUrl=https://…` and add a signing config.
 - Webhook secrets are stored in plaintext (needed to sign); protect the DB file.
 
+## Demo preview (Vercel)
+https://delve-kappa.vercel.app deploys automatically on every push to `master` (pushes to other branches get their own preview URL). Vercel project `delve`, Root Directory `web`, env `DATA_DIR=/tmp/delve DEMO_SEED=1 TRUST_PROXY=1`. Vercel has no persistent disk, so the database is temporary and is reloaded with the demo businesses (SPEC §8 logins) on each cold start: **demo only, never real customer data.** Provisioning and `/admin` are off there (no `PROVISION_KEY`/`ADMIN_KEY`).
+
 ## Not in v1 — decide before selling to tax-registered customers
 - **TRA fiscal receipts (EFD/VFD): not implemented.** Receipts are internal and say so. VAT-registered businesses in Tanzania need a TRA-compliant fiscal solution; the `order.upserted:paid` webhook is the integration point.
 - Mobile-money/card payments are **recorded** (cashier types the transaction ref), not initiated or verified with M-Pesa/Tigo/Airtel/Halo APIs.
