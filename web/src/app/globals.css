@@ -122,10 +122,19 @@ html[data-theme="mist"] dialog::backdrop {
   line-height: 1.35;
 }
 
+/* Paper: A4 by default, the roll for receipts. The page name sits on body: it must be a plain block for browsers to honour it. */
+@page {
+  size: A4 portrait;
+  margin: 14mm 12mm;
+}
+@page receipt {
+  size: auto; /* the paper in the printer, the 80mm roll ("80mm auto" is not valid CSS and was ignored) */
+  margin: 0;
+}
+
 @media print {
-  @page {
-    size: 80mm auto;
-    margin: 0;
+  html:has(.receipt-paper) body {
+    page: receipt;
   }
   html,
   body {
@@ -140,5 +149,125 @@ html[data-theme="mist"] dialog::backdrop {
     box-shadow: none !important;
     margin: 0 !important;
     padding: 4mm !important;
+  }
+
+  /* Everything else prints black on white in any theme, without the app around it. */
+  html[data-theme],
+  html {
+    --color-abyss: #fff;
+    --color-surface: #fff;
+    --color-raised: #fff;
+    --color-line: #bbb;
+    --color-mist: #000;
+    --color-signal: #333;
+    --color-teal: #000;
+    --color-teal-hi: #000;
+    --color-warn: #000;
+    --color-crit: #000;
+    --color-on-accent: #fff;
+    color-scheme: light;
+  }
+  aside,
+  header.sticky,
+  #mobile-nav {
+    display: none !important;
+  }
+  div:has(> aside) {
+    display: block !important;
+    min-height: 0 !important;
+  }
+  main:not(:has(.receipt-paper)) {
+    max-width: none !important;
+    padding: 0 !important;
+  }
+  .overflow-x-auto {
+    overflow: visible !important;
+  }
+  .statement {
+    max-width: none !important;
+    border: 0 !important;
+    padding: 0 !important;
+    font-size: 9.5pt;
+  }
+  .statement + .statement {
+    break-before: page;
+    margin-top: 0 !important;
+  }
+  .statement table {
+    font-size: 9pt;
+  }
+  .statement th,
+  .statement td {
+    padding-block: 0.8mm !important;
+    min-width: 0 !important;
+  }
+  .statement tr:has(> th[scope="colgroup"]) {
+    break-after: avoid;
+  }
+  .statement tr,
+  .statement-sign {
+    break-inside: avoid;
+  }
+}
+
+/* ---------- Public site (app/page.tsx) ----------
+   A fixed palette from the DELVE brand (SPEC §9). It deliberately does not follow the per-device app themes,
+   so it uses its own tokens and never teal / mist / signal, which those themes redefine. */
+@theme {
+  --color-paper: #f6f8f8;
+  --color-band: #e5eceb;
+  --color-card: #fdfefe;
+  --color-ink: #00181a;
+  --color-ink-soft: #3e4f4e;
+  --color-sea: #00777a;
+  --color-lagoon: #00585a;
+  --color-reef: #0a2b2d;
+  --color-brand: #00989b;
+  --color-brand-hi: #19b5b8;
+  --color-fog: #dcdedd;
+}
+
+.site {
+  color-scheme: light;
+  /* Left edge of the page column, so a full-bleed row can start in line with it. Uses % (not vw, which counts the scrollbar):
+     it resolves where the variable is used, against the full-width parent. */
+  --gutter: max(1.25rem, calc((100% - 76rem) / 2 + 1.25rem));
+}
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+@keyframes site-rise {
+  from {
+    opacity: 0;
+    transform: translateY(2.5rem);
+  }
+}
+@keyframes site-fade {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:has(.site) {
+    scroll-behavior: smooth;
+  }
+  .site .rise {
+    animation: site-rise 0.9s cubic-bezier(0.16, 1, 0.3, 1) both;
+    animation-delay: var(--delay, 0ms);
+  }
+  .site .tab-in:not([hidden]) {
+    animation: site-fade 0.45s ease-out both;
+  }
+  .site [data-reveal] {
+    transition: opacity 0.8s cubic-bezier(0.16, 1, 0.3, 1), transform 0.8s cubic-bezier(0.16, 1, 0.3, 1);
+    transition-delay: var(--delay, 0ms);
+  }
+  .site [data-reveal].reveal-pending {
+    opacity: 0;
+    transform: translateY(2rem);
   }
 }
