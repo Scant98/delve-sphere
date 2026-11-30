@@ -20,14 +20,14 @@ export function summary(biz: BizRow, q: URLSearchParams, now = Date.now()) {
   const from = parseTime(q.get("from") || today, false), to = parseTime(q.get("to") || q.get("from") || today, true);
   if (to <= from) throw unprocessable("'to' must not be before 'from'");
   if (to - from > 93 * DAY) throw unprocessable("range is limited to 93 days");
-  const orders = all<{ id: string; staffId: string; total: number; vatRate: number; closedAt: number; staffName: string }>(
-    `SELECT o.id, o.staffId, o.total, o.vatRate, o.closedAt, s.name AS staffName FROM orders o JOIN staff s ON s.id = o.staffId
+  const orders = all<{ id: string; staffId: string; total: number; discount: number; vatRate: number; closedAt: number; staffName: string }>(
+    `SELECT o.id, o.staffId, o.total, o.discount, o.vatRate, o.closedAt, s.name AS staffName FROM orders o JOIN staff s ON s.id = o.staffId
      WHERE o.businessId = ? AND o.status = 'paid' AND o.closedAt >= ? AND o.closedAt < ?`, biz.id, from, to);
-  let gross = 0, vat = 0;
+  let gross = 0, vat = 0, discounts = 0;
   const byDay = new Map<string, { orders: number; gross: number }>();
   const byStaff = new Map<string, { staffId: string; name: string; orders: number; gross: number }>();
   for (const o of orders) {
-    gross += o.total; vat += vatOf(o.total, o.vatRate);
+    gross += o.total; vat += vatOf(o.total, o.vatRate); discounts += o.discount;
     const d = byDay.get(eatDate(o.closedAt)) ?? { orders: 0, gross: 0 };
     d.orders++; d.gross += o.total; byDay.set(eatDate(o.closedAt), d);
     const s = byStaff.get(o.staffId) ?? { staffId: o.staffId, name: o.staffName, orders: 0, gross: 0 };
@@ -45,7 +45,7 @@ export function summary(biz: BizRow, q: URLSearchParams, now = Date.now()) {
      WHERE o.businessId = ? AND o.status = 'paid' AND o.closedAt >= ? AND o.closedAt < ? AND i.voided = 0
      GROUP BY i.productId ORDER BY amount DESC, qty DESC LIMIT 10`, biz.id, from, to);
   return {
-    orders: orders.length, gross, vat, net: gross - vat, byMethod,
+    orders: orders.length, gross, vat, net: gross - vat, discounts, byMethod,
     byDay: [...byDay].sort(([a], [b]) => (a < b ? -1 : 1)).map(([date, v]) => ({ date, ...v })),
     topProducts, byStaff: [...byStaff.values()].sort((a, b) => b.gross - a.gross),
   };

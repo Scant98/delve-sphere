@@ -37,10 +37,10 @@ export function OrdersView() {
     if (!orders?.length) return;
     const methods = (o: Order) => [...new Set(o.payments.map((p) => METHOD_LABEL[p.method] ?? p.method))].join(" + ");
     downloadCsv(`orders${from ? `-from-${from}` : ""}${to ? `-to-${to}` : ""}${method ? `-${method}` : ""}.csv`, [
-      ["Order", "Receipt", "Created", "Closed", "Status", "Type", "Table", "Staff", "Customer", "Items", "Total (TZS)", "VAT (TZS)", "Paid (TZS)", "Change (TZS)", "Payment methods", "Payment details"],
+      ["Order", "Receipt", "Created", "Closed", "Status", "Type", "Table", "Staff", "Customer", "Items", "Subtotal (TZS)", "Discount (TZS)", "Discount reason", "Total (TZS)", "VAT (TZS)", "Paid (TZS)", "Change (TZS)", "Payment methods", "Payment details"],
       ...orders.map((o) => [
         o.number, o.receiptNo ? receiptNo(o.receiptNo) : "", eatStamp(o.createdAt), o.closedAt ? eatStamp(o.closedAt) : "", o.status, TYPE_LABEL[o.type],
-        orderTableName(s.tables, o) ?? "", staffName(s.staff, o.staffId), o.customerName ?? "", itemCount(o), o.total, o.vat, o.paid, Math.max(0, o.paid - o.total), methods(o),
+        orderTableName(s.tables, o) ?? "", staffName(s.staff, o.staffId), o.customerName ?? "", itemCount(o), o.subtotal, o.discount, o.discountReason ?? "", o.total, o.vat, o.paid, Math.max(0, o.paid - o.total), methods(o),
         o.payments.map((p) => `${METHOD_LABEL[p.method] ?? p.method} ${p.amount}${p.reference ? ` ref ${p.reference}` : ""}`).join("; "),
       ]),
     ]);
@@ -152,6 +152,10 @@ function OrderDetail({ order: o, onClose, onChanged }: { order: Order; onClose: 
             ))}
           </ul>
           <dl className="tnum mt-3 space-y-1 text-sm">
+            {o.discount > 0 && <>
+              <div className="flex justify-between"><dt className="text-signal">Subtotal</dt><dd>{formatTzs(o.subtotal)}</dd></div>
+              <div className="flex justify-between gap-3"><dt className="text-warn">Discount{o.discountReason ? ` · ${o.discountReason}` : ""}</dt><dd className="shrink-0 text-warn">−{formatTzs(o.discount)}</dd></div>
+            </>}
             <div className="flex justify-between"><dt className="text-signal">Net</dt><dd>{formatTzs(o.total - o.vat)}</dd></div>
             <div className="flex justify-between"><dt className="text-signal">VAT{s.business ? ` (${s.business.vatRatePercent}%)` : ""}</dt><dd>{formatTzs(o.vat)}</dd></div>
             <div className="flex justify-between text-base font-semibold"><dt>Total</dt><dd>{formatTzs(o.total)}</dd></div>

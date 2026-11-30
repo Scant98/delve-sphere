@@ -107,4 +107,140 @@ ALTER TABLE businesses ADD COLUMN paymentMethods TEXT;   -- JSON array of enable
 ALTER TABLE staff ADD COLUMN lastSeenAt INTEGER;
 CREATE TABLE admin_sessions (tokenHash TEXT PRIMARY KEY, createdAt INTEGER NOT NULL, expiresAt INTEGER NOT NULL);
 `,
+  // v3: order-level discounts (total = subtotal - discount; subtotal is derived from the items)
+  `
+ALTER TABLE orders ADD COLUMN discount INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE orders ADD COLUMN discountReason TEXT;
+`,
+  // v4: books (SPEC §11). Line amounts are signed: debit > 0, credit < 0.
+  `
+ALTER TABLE businesses ADD COLUMN booksFrom TEXT;                                -- first day the books cover; NULL = not set up
+ALTER TABLE businesses ADD COLUMN yearEndMonth INTEGER NOT NULL DEFAULT 12 CHECK (yearEndMonth BETWEEN 1 AND 12);
+ALTER TABLE businesses ADD COLUMN incomeTaxPercent INTEGER NOT NULL DEFAULT 30 CHECK (incomeTaxPercent BETWEEN 0 AND 60);
+ALTER TABLE businesses ADD COLUMN payrollCharges TEXT NOT NULL DEFAULT '{"paye":true,"nssf":true,"wcf":true,"sdl":true}';
+ALTER TABLE businesses ADD COLUMN entrySeq INTEGER NOT NULL DEFAULT 0;
+CREATE INDEX payments_business ON payments(businessId, createdAt);
+
+CREATE TABLE accounts (
+  businessId TEXT NOT NULL REFERENCES businesses(id) ON DELETE CASCADE, code TEXT NOT NULL, name TEXT NOT NULL,
+  type TEXT NOT NULL CHECK (type IN ('ASSET','LIABILITY','EQUITY','INCOME','EXPENSE')), line TEXT NOT NULL,
+  contra INTEGER NOT NULL DEFAULT 0, system INTEGER NOT NULL DEFAULT 0, active INTEGER NOT NULL DEFAULT 1,
+  PRIMARY KEY (businessId, code)
+) WITHOUT ROWID;
+
+CREATE TABLE entries (
+  id TEXT PRIMARY KEY, businessId TEXT NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
+  date TEXT NOT NULL, ref TEXT NOT NULL, memo TEXT NOT NULL, source TEXT NOT NULL, staffId TEXT,
+  reversalOf TEXT UNIQUE REFERENCES entries(id), createdAt INTEGER NOT NULL, UNIQUE (businessId, ref)
+);
+CREATE INDEX entries_date ON entries(businessId, date);
+CREATE TABLE entry_lines (
+  entryId TEXT NOT NULL REFERENCES entries(id) ON DELETE CASCADE, n INTEGER NOT NULL,
+  businessId TEXT NOT NULL, code TEXT NOT NULL, amount INTEGER NOT NULL CHECK (amount <> 0), note TEXT,
+  PRIMARY KEY (entryId, n), FOREIGN KEY (businessId, code) REFERENCES accounts(businessId, code) ON DELETE CASCADE
+) WITHOUT ROWID;
+CREATE INDEX entry_lines_account ON entry_lines(businessId, code);
+
+CREATE TABLE closed_months (
+  id INTEGER PRIMARY KEY, businessId TEXT NOT NULL REFERENCES businesses(id) ON DELETE CASCADE, month TEXT NOT NULL,
+  closedAt INTEGER NOT NULL, closedBy TEXT NOT NULL, reopenedAt INTEGER, reopenedBy TEXT
+);
+CREATE UNIQUE INDEX closed_months_live ON closed_months(businessId, month) WHERE reopenedAt IS NULL;
+
+CREATE TABLE money_counts (
+  id TEXT PRIMARY KEY, businessId TEXT NOT NULL REFERENCES businesses(id) ON DELETE CASCADE, account TEXT NOT NULL,
+  date TEXT NOT NULL, expected INTEGER NOT NULL, counted INTEGER NOT NULL, note TEXT, entryId TEXT REFERENCES entries(id) ON DELETE CASCADE,
+  staffId TEXT NOT NULL, createdAt INTEGER NOT NULL
+);
+CREATE INDEX money_counts_business ON money_counts(businessId, account, date);
+
+CREATE TABLE suppliers (
+  id TEXT PRIMARY KEY, businessId TEXT NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
+  name TEXT NOT NULL, phone TEXT, tin TEXT, active INTEGER NOT NULL DEFAULT 1
+);
+CREATE INDEX suppliers_business ON suppliers(businessId);
+CREATE TABLE bills (
+  id TEXT PRIMARY KEY, businessId TEXT NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
+  supplierId TEXT NOT NULL REFERENCES suppliers(id) ON DELETE CASCADE, number TEXT NOT NULL, date TEXT NOT NULL, dueDate TEXT,
+  amount INTEGER NOT NULL CHECK (amount > 0), vat INTEGER NOT NULL DEFAULT 0, code TEXT NOT NULL, memo TEXT,
+  entryId TEXT REFERENCES entries(id) ON DELETE CASCADE, createdAt INTEGER NOT NULL, UNIQUE (supplierId, number)   -- entryId NULL = opening bill
+);
+CREATE INDEX bills_business ON bills(businessId, date);
+CREATE TABLE bill_payments (
+  id TEXT PRIMARY KEY, businessId TEXT NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
+  billId TEXT NOT NULL REFERENCES bills(id) ON DELETE CASCADE, date TEXT NOT NULL, account TEXT NOT NULL,
+  amount INTEGER NOT NULL CHECK (amount > 0), entryId TEXT NOT NULL REFERENCES entries(id) ON DELETE CASCADE
+);
+CREATE INDEX bill_payments_bill ON bill_payments(billId);
+CREATE INDEX bill_payments_entry ON bill_payments(entryId);
+CREATE INDEX bills_entry ON bills(entryId);
+
+CREATE TABLE stock_items (
+  id TEXT PRIMARY KEY, businessId TEXT NOT NULL REFERENCES businesses(id) ON DELETE CASCADE, name TEXT NOT NULL, unit TEXT NOT NULL,
+  cost INTEGER NOT NULL DEFAULT 0 CHECK (cost >= 0), reorder INTEGER, productId TEXT REFERENCES products(id), perSale INTEGER NOT NULL DEFAULT 1000,
+  salesFrom INTEGER NOT NULL DEFAULT 0, active INTEGER NOT NULL DEFAULT 1   -- salesFrom: linked sales closed before this are already in stock_moves
+);
+CREATE INDEX stock_items_business ON stock_items(businessId);
+CREATE INDEX stock_items_product ON stock_items(productId);
+CREATE TABLE stock_moves (
+  id TEXT PRIMARY KEY, businessId TEXT NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
+  itemId TEXT NOT NULL REFERENCES stock_items(id) ON DELETE CASCADE, date TEXT NOT NULL,
+  kind TEXT NOT NULL CHECK (kind IN ('receive','waste','use','count','sold')), qty INTEGER NOT NULL,   -- thousandths, signed (+ in, - out)
+  cost INTEGER, prevCost INTEGER, note TEXT,          -- prevCost: the item's average cost before this receipt (restored if it is reversed)
+  entryId TEXT REFERENCES entries(id) ON DELETE CASCADE, staffId TEXT NOT NULL, createdAt INTEGER NOT NULL
+);
+CREATE INDEX stock_moves_item ON stock_moves(itemId, date);
+CREATE INDEX stock_moves_business ON stock_moves(businessId, date);
+CREATE INDEX stock_moves_entry ON stock_moves(entryId);
+CREATE TABLE stock_counts (
+  id TEXT PRIMARY KEY, businessId TEXT NOT NULL REFERENCES businesses(id) ON DELETE CASCADE, date TEXT NOT NULL,
+  value INTEGER NOT NULL, note TEXT, entryId TEXT REFERENCES entries(id) ON DELETE CASCADE, staffId TEXT NOT NULL, createdAt INTEGER NOT NULL
+);
+
+CREATE INDEX stock_counts_business ON stock_counts(businessId, date);
+
+CREATE TABLE employees (
+  id TEXT PRIMARY KEY, businessId TEXT NOT NULL REFERENCES businesses(id) ON DELETE CASCADE, name TEXT NOT NULL, job TEXT, phone TEXT,
+  tin TEXT, nssfNo TEXT, payTo TEXT, salary INTEGER NOT NULL CHECK (salary >= 0), paye INTEGER NOT NULL DEFAULT 1, nssf INTEGER NOT NULL DEFAULT 1,
+  startedOn TEXT NOT NULL, leftOn TEXT
+);
+CREATE INDEX employees_business ON employees(businessId);
+CREATE TABLE absences (
+  id TEXT PRIMARY KEY, businessId TEXT NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
+  employeeId TEXT NOT NULL REFERENCES employees(id) ON DELETE CASCADE, fromDate TEXT NOT NULL, toDate TEXT NOT NULL,
+  kind TEXT NOT NULL CHECK (kind IN ('annual','sick','maternity','unpaid','other')), paid INTEGER NOT NULL, note TEXT
+);
+CREATE INDEX absences_employee ON absences(employeeId);
+CREATE TABLE payroll_runs (
+  id TEXT PRIMARY KEY, businessId TEXT NOT NULL REFERENCES businesses(id) ON DELETE CASCADE, month TEXT NOT NULL, account TEXT NOT NULL,
+  entryId TEXT NOT NULL REFERENCES entries(id) ON DELETE CASCADE, createdAt INTEGER NOT NULL
+);
+CREATE TABLE payslips (
+  employeeId TEXT NOT NULL REFERENCES employees(id) ON DELETE CASCADE, month TEXT NOT NULL,
+  runId TEXT NOT NULL REFERENCES payroll_runs(id) ON DELETE CASCADE, businessId TEXT NOT NULL,
+  salary INTEGER NOT NULL, unpaidDays INTEGER NOT NULL, cut INTEGER NOT NULL, bonus INTEGER NOT NULL, gross INTEGER NOT NULL,
+  nssfEmployee INTEGER NOT NULL, taxable INTEGER NOT NULL, paye INTEGER NOT NULL, advance INTEGER NOT NULL, net INTEGER NOT NULL,
+  nssfEmployer INTEGER NOT NULL, wcf INTEGER NOT NULL, sdl INTEGER NOT NULL, PRIMARY KEY (employeeId, month)
+);
+CREATE INDEX payslips_business ON payslips(businessId, month);
+CREATE INDEX payslips_run ON payslips(runId);
+
+CREATE TABLE assets (
+  id TEXT PRIMARY KEY, businessId TEXT NOT NULL REFERENCES businesses(id) ON DELETE CASCADE, name TEXT NOT NULL, code TEXT NOT NULL,
+  cost INTEGER NOT NULL CHECK (cost > 0), residual INTEGER NOT NULL DEFAULT 0, boughtOn TEXT NOT NULL, months INTEGER NOT NULL CHECK (months > 0),
+  openingDepreciation INTEGER NOT NULL DEFAULT 0, entryId TEXT REFERENCES entries(id) ON DELETE CASCADE,   -- NULL = already in the books
+  disposedOn TEXT, proceeds INTEGER, disposalEntryId TEXT REFERENCES entries(id)
+);
+CREATE INDEX assets_business ON assets(businessId);
+CREATE TABLE depreciations (
+  assetId TEXT NOT NULL REFERENCES assets(id) ON DELETE CASCADE, month TEXT NOT NULL, amount INTEGER NOT NULL CHECK (amount > 0),
+  entryId TEXT NOT NULL REFERENCES entries(id) ON DELETE CASCADE, PRIMARY KEY (assetId, month)
+);
+CREATE INDEX depreciations_entry ON depreciations(entryId);
+
+CREATE TABLE vat_returns (
+  businessId TEXT NOT NULL REFERENCES businesses(id) ON DELETE CASCADE, month TEXT NOT NULL, outputVat INTEGER NOT NULL, inputVat INTEGER NOT NULL,
+  entryId TEXT NOT NULL REFERENCES entries(id) ON DELETE CASCADE, PRIMARY KEY (businessId, month)
+);
+`,
 ];

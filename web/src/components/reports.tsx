@@ -3,10 +3,10 @@ import { useEffect, useState } from "react";
 import { downloadCsv, eatDate, eatDateToMs } from "@/lib/client";
 import { formatTzs, METHOD_LABEL } from "@/lib/money";
 import { useApi } from "./use-api";
-import { Button, Card, Empty, ErrorState, Field, Input, Loading, PageHeader } from "./ui";
+import { Button, Card, cx, Empty, ErrorState, Field, Input, Loading, PageHeader } from "./ui";
 
 interface Summary {
-  orders: number; gross: number; vat: number; net: number;
+  orders: number; gross: number; vat: number; net: number; discounts: number;
   byMethod: Record<string, number>;
   byDay: { date: string; orders: number; gross: number }[];
   topProducts: { productId: string; name: string; qty: number; amount: number }[];
@@ -37,7 +37,7 @@ export function ReportsView() {
     const pct = (v: number) => (data.gross ? Math.round((v / data.gross) * 1000) / 10 : 0);
     downloadCsv(`report-${from}_${to}.csv`, [
       ["DELVE POS sales report", `${from} to ${to}`, "Paid orders only; amounts in TZS"], [],
-      ["Summary"], ["Orders", data.orders], ["Gross", data.gross], ["VAT", data.vat], ["Net", data.net], [],
+      ["Summary"], ["Orders", data.orders], ["Gross (after discounts)", data.gross], ["VAT", data.vat], ["Net", data.net], ["Discounts", data.discounts], [],
       ["By day"], ["Date", "Orders", "Gross"], ...fillDays(data.byDay, from, to).map((d) => [d.date, d.orders, d.gross]), [],
       ["By payment method"], ["Method", "Amount", "Share %"], ...methodRows(data).map(([m, v]) => [METHOD_LABEL[m] ?? m, v, pct(v)]), [],
       ["Top products"], ["Product", "Qty", "Sales"], ...data.topProducts.map((p) => [p.name, p.qty, p.amount]), [],
@@ -58,10 +58,11 @@ export function ReportsView() {
 
       {error && !data ? <ErrorState message={error} onRetry={reload} /> : !data ? (valid ? <Loading /> : null) : (
         <div className={loading ? "opacity-60 transition-opacity" : "transition-opacity"} aria-busy={loading}>
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
             <Card><p className="text-sm text-signal">Gross</p><p className="tnum mt-1 text-2xl font-semibold">{formatTzs(data.gross)}</p></Card>
             <Card><p className="text-sm text-signal">Net (excl. VAT)</p><p className="tnum mt-1 text-2xl font-semibold">{formatTzs(data.net)}</p></Card>
             <Card><p className="text-sm text-signal">VAT</p><p className="tnum mt-1 text-2xl font-semibold">{formatTzs(data.vat)}</p></Card>
+            <Card><p className="text-sm text-signal">Discounts</p><p className={cx("tnum mt-1 text-2xl font-semibold", data.discounts > 0 && "text-warn")}>{formatTzs(data.discounts)}</p></Card>
             <Card><p className="text-sm text-signal">Orders</p><p className="tnum mt-1 text-2xl font-semibold">{data.orders}</p></Card>
           </div>
           {data.orders === 0 ? <div className="mt-6"><Empty>No paid orders in this period.</Empty></div> : (

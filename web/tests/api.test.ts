@@ -605,6 +605,120 @@ describe("catalog, business settings, reports", () => {
   });
 });
 
+describe("order discounts (SPEC §3, §5)", () => {
+  const disc = (t: string, orderId: string, body: Record<string, unknown>) => api.post(`/orders/${orderId}/discount`, t, body);
+
+  it("sets, replaces and clears a discount; totals, VAT and the event carry the discounted figures", async () => {
+    const o = await newOrder(api, A, A.waiter, [item(A, "Chips Kuku"), item(A, "Pilau")], { type: "takeaway", tableId: undefined });   // 8000 + 6000
+    assert.equal(o.subtotal, 14000); assert.equal(o.discount, 0); assert.equal(o.discountReason, undefined); assert.equal(o.total, 14000);   // defaults
+    const t = await tenant(api, "restaurant", "Disc Co");
+    await product(api, t, "D11800", 11800, false);
+    const d = await newOrder(api, t, t.waiter, [item(t, "D11800")]);
+    assert.equal(d.subtotal, 11800); assert.equal(d.total, 11800); assert.equal(d.vat, 1800);
+    const since = (await api.get("/snapshot", t.owner)).body.seq;
+    const r = await disc(t.cashier, d.id, { amount: 1800, reason: "Loyal customer" });
+    ok(r);
+    assert.equal(r.body.subtotal, 11800); assert.equal(r.body.discount, 1800); assert.equal(r.body.discountReason, "Loyal customer");
+    assert.equal(r.body.total, 10000); assert.equal(r.body.vat, 1525); assert.equal(r.body.status, "open");
+    const ev = (await api.get(`/events?since=${since}&format=json`, t.owner)).body.events.filter((e: any) => e.id === d.id);
+    assert.equal(ev.length, 1); assert.equal(ev[0].action, "discount"); assert.equal(ev[0].data.total, 10000); assert.equal(ev[0].data.discount, 1800);
+    // same amount + reason again: no-op, no new event
+    ok(await disc(t.cashier, d.id, { amount: 1800, reason: "Loyal customer" }));
+    assert.equal((await api.get(`/events?since=${since}&format=json`, t.owner)).body.events.filter((e: any) => e.id === d.id).length, 1);
+    // replace (manager), then clear with 0 -> reason gone too
+    const r2 = await disc(t.manager, d.id, { amount: 800 }); ok(r2);
+    assert.equal(r2.body.discount, 800); assert.equal(r2.body.discountReason, undefined); assert.equal(r2.body.total, 11000);
+    const r3 = await disc(t.owner, d.id, { amount: 0, reason: "ignored" }); ok(r3);
+    assert.equal(r3.body.discount, 0); assert.equal(r3.body.discountReason, undefined); assert.equal(r3.body.total, 11800);
+    // snapshot and list views expose the same fields
+    ok(await disc(t.cashier, d.id, { amount: 1800 }));
+    const snapO = (await api.get("/snapshot", t.owner)).body.orders.find((x: any) => x.id === d.id);
+    assert.equal(snapO.discount, 1800); assert.equal(snapO.subtotal, 11800); assert.equal(snapO.total, 10000);
+    assert.equal((await api.get("/orders", t.manager)).body.find((x: any) => x.id === d.id).total, 10000);
+  });
+
+  it("validation: int >= 0, reason <= 100 chars, 422 above subtotal, 403 for waiter/kitchen, 404 across tenants", async () => {
+    const o = await newOrder(api, A, A.waiter, [item(A, "Pilau")]);     // 6000
+    err(await disc(A.cashier, o.id, { amount: 6001 }), 422, "invalid");
+    ok(await disc(A.cashier, o.id, { amount: 6000 }));                  // whole subtotal is allowed (total 0)
+    assert.equal((await api.get(`/orders/${o.id}`, A.cashier)).body.total, 0);
+    err(await disc(A.cashier, o.id, { amount: -1 }), 400, "invalid");
+    err(await disc(A.cashier, o.id, { amount: 10.5 }), 400, "invalid");
+    err(await disc(A.cashier, o.id, {}), 400, "invalid");
+    err(await disc(A.cashier, o.id, { amount: 100, reason: "x".repeat(101) }), 400, "invalid");
+    err(await disc(A.waiter, o.id, { amount: 100 }), 403, "forbidden");
+    err(await disc(A.kitchen, o.id, { amount: 100 }), 403, "forbidden");
+    err(await disc(B.cashier, o.id, { amount: 100 }), 404, "not_found");
+    err(await disc(A.cashier, uuid(), { amount: 100 }), 404, "not_found");
+    // a fully discounted order cannot be paid (nothing to pay) until the discount is reduced
+    err(await pay(A.cashier, o.id, { method: "cash", amount: 100 }), 409, "empty_order");
+    ok(await disc(A.cashier, o.id, { amount: 1000 }));
+    ok(await pay(A.cashier, o.id, { method: "cash", amount: 5000 }), 201);
+  });
+
+  it("item changes clamp the discount to the subtotal; the reason is dropped only when the discount reaches 0", async () => {
+    const o = await newOrder(api, A, A.waiter, [item(A, "Chips Kuku"), item(A, "Soda")]);   // 8000 + 1500
+    ok(await disc(A.cashier, o.id, { amount: 2000, reason: "Promo" }));
+    const [chips, soda] = o.items;
+    const v1 = (await api.patch(`/orders/${o.id}/items/${chips.id}`, A.waiter, { voided: true })).body;   // subtotal 1500 < 2000
+    assert.equal(v1.subtotal, 1500); assert.equal(v1.discount, 1500); assert.equal(v1.discountReason, "Promo"); assert.equal(v1.total, 0);
+    const more = (await api.post(`/orders/${o.id}/items`, A.waiter, { items: [item(A, "Pilau")] })).body;    // adding items never restores the clamped part
+    assert.equal(more.subtotal, 7500); assert.equal(more.discount, 1500); assert.equal(more.total, 6000);
+    const v2 = (await api.patch(`/orders/${o.id}/items/${soda.id}`, A.waiter, { qty: 2 })).body;
+    assert.equal(v2.subtotal, 9000); assert.equal(v2.discount, 1500); assert.equal(v2.total, 7500);
+    // void everything: discount 0 and reason cleared
+    for (const i of more.items.filter((i: any) => !i.voided)) ok(await api.patch(`/orders/${o.id}/items/${i.id}`, A.waiter, { voided: true }));
+    const empty = (await api.get(`/orders/${o.id}`, A.cashier)).body;
+    assert.equal(empty.subtotal, 0); assert.equal(empty.discount, 0); assert.equal(empty.discountReason, undefined); assert.equal(empty.total, 0);
+  });
+
+  it("payments use the discounted total: non-cash overpay, paid when paid >= total, change; locked after the first payment and when closed", async () => {
+    const o = await newOrder(api, A, A.waiter, [item(A, "Chips Kuku"), item(A, "Soda", 2)]);   // 11000
+    ok(await disc(A.cashier, o.id, { amount: 1000, reason: "Staff" }));
+    err(await pay(A.cashier, o.id, { method: "mpesa", amount: 10001, reference: "X" }), 409, "overpay");   // balance is 10000, not 11000
+    const p1 = await pay(A.cashier, o.id, { method: "mpesa", amount: 4000, reference: "M1" }); ok(p1, 201);
+    assert.equal(p1.body.status, "open"); assert.equal(p1.body.total, 10000); assert.equal(p1.body.discount, 1000);
+    err(await disc(A.cashier, o.id, { amount: 500 }), 409, "has_payments");
+    err(await disc(A.manager, o.id, { amount: 0 }), 409, "has_payments");
+    err(await pay(A.cashier, o.id, { method: "card", amount: 6001 }), 409, "overpay");
+    const p2 = await pay(A.cashier, o.id, { method: "cash", amount: 7000 }); ok(p2, 201);   // cash may exceed: change 1000
+    assert.equal(p2.body.status, "paid"); assert.equal(p2.body.paid, 11000); assert.equal(p2.body.total, 10000); assert.equal(p2.body.vat, vatOf(10000, 18));
+    err(await disc(A.owner, o.id, { amount: 0 }), 409, "order_closed");
+    const rc = (await api.get(`/orders/${o.id}/receipt`, A.cashier)).body;
+    assert.equal(rc.subtotal, 11000); assert.equal(rc.discount, 1000); assert.equal(rc.discountReason, "Staff");
+    assert.equal(rc.total, 10000); assert.equal(rc.vat, vatOf(10000, 18)); assert.equal(rc.net, 10000 - rc.vat); assert.equal(rc.change, 1000);
+    assert.equal(rc.lines.reduce((n: number, l: any) => n + l.lineTotal, 0), rc.subtotal);
+    // receipts without a discount say so explicitly (clients show the rows only when discount > 0)
+    const plain = await newOrder(api, A, A.waiter, [item(A, "Soda")]);
+    await pay(A.cashier, plain.id, { method: "cash", amount: 1500 });
+    const rp = (await api.get(`/orders/${plain.id}/receipt`, A.cashier)).body;
+    assert.equal(rp.subtotal, 1500); assert.equal(rp.discount, 0); assert.equal(rp.discountReason, undefined);
+    // voided orders are closed for discounts too
+    const v = await newOrder(api, A, A.waiter, [item(A, "Soda")]);
+    ok(await api.post(`/orders/${v.id}/void`, A.manager, {}));
+    err(await disc(A.cashier, v.id, { amount: 100 }), 409, "order_closed");
+  });
+
+  it("reports: gross is after discounts, discounts is their sum, byMethod still adds up to gross", async () => {
+    const t = await tenant(api, "restaurant", "Disc Report Co");
+    const o1 = await newOrder(api, t, t.waiter, [item(t, "Chips Kuku"), item(t, "Pilau")]);     // 14000 - 2000
+    ok(await disc(t.cashier, o1.id, { amount: 2000, reason: "Promo" }));
+    await pay(t.cashier, o1.id, { method: "cash", amount: 15000 });                                  // change 3000
+    const o2 = await newOrder(api, t, t.waiter2, [item(t, "Mishkaki")], { type: "takeaway", tableId: undefined });   // 5000 - 500
+    ok(await disc(t.manager, o2.id, { amount: 500 }));
+    await pay(t.cashier, o2.id, { method: "mpesa", amount: 4500, reference: "M" });
+    const o3 = await newOrder(api, t, t.waiter, [item(t, "Soda")]);                                 // open with a discount: ignored
+    ok(await disc(t.cashier, o3.id, { amount: 300 }));
+    const s = (await api.get("/reports/summary", t.manager)).body;
+    assert.equal(s.orders, 2); assert.equal(s.gross, 12000 + 4500); assert.equal(s.discounts, 2500);
+    assert.equal(s.vat, vatOf(12000, 18) + vatOf(4500, 18)); assert.equal(s.net, s.gross - s.vat);
+    assert.deepEqual(s.byMethod, { cash: 12000, mpesa: 4500 });
+    assert.equal(s.byDay[0].gross, 16500);
+    assert.deepEqual(s.byStaff.map((x: any) => [x.name, x.gross]), [["waiter", 12000], ["waiter2", 4500]]);
+    assert.equal((await api.get("/reports/summary?from=2020-01-01&to=2020-01-31", t.owner)).body.discounts, 0);
+  });
+});
+
 describe("payment channels (business.paymentMethods)", () => {
   const ALL = ["cash", "mpesa", "tigopesa", "airtelmoney", "halopesa", "card"];
   it("defaults to all six; PATCH validates, normalises order, emits business.upserted; managers only", async () => {

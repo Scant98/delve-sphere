@@ -37,7 +37,11 @@
     ".next/dev/types/**/*.ts",
     ".next-test/types/**/*.ts",
     ".next-test/dev/types/**/*.ts",
-    "**/*.mts"
+    "**/*.mts",
+    ".next-test-a/types/**/*.ts",
+    ".next-test-a/dev/types/**/*.ts",
+    ".next-test-b/types/**/*.ts",
+    ".next-test-b/dev/types/**/*.ts"
   ],
   "exclude": [
     "node_modules"

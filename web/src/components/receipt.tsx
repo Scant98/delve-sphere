@@ -2,16 +2,9 @@
 import { use } from "react";
 import { receiptNo, fmtDateTime } from "@/lib/client";
 import { formatTzs, METHOD_LABEL } from "@/lib/money";
-import type { Payment } from "@/lib/types";
+import type { Receipt } from "@/lib/types";
 import { useApi } from "./use-api";
 import { Button, ErrorState, Loading } from "./ui";
-
-interface Receipt {
-  business: { name: string; tin?: string; vrn?: string; address?: string; phone?: string; receiptFooter?: string };
-  receiptNo: number; number: number; issuedAt: number; tableName?: string; staffName: string;
-  lines: { name: string; qty: number; unitPrice: number; lineTotal: number }[];
-  total: number; vat: number; net: number; vatRatePercent: number; payments: Payment[]; change: number;
-}
 
 const Row = ({ l, r, bold }: { l: string; r: string; bold?: boolean }) => (
   <div className={`flex justify-between gap-2 ${bold ? "font-bold" : ""}`}><span>{l}</span><span>{r}</span></div>
@@ -53,6 +46,10 @@ export function ReceiptView({ params }: { params: Promise<{ orderId: string }> }
           </div>
         ))}
         <Rule />
+        {r.discount > 0 && <>
+          <Row l="Subtotal" r={formatTzs(r.subtotal)} />
+          <Row l={`Discount${r.discountReason ? ` (${r.discountReason})` : ""}`} r={`-${formatTzs(r.discount)}`} />
+        </>}
         <Row l="Net" r={formatTzs(r.net)} />
         <Row l={`VAT ${r.vatRatePercent}% (incl.)`} r={formatTzs(r.vat)} />
         <Row l="TOTAL" r={formatTzs(r.total)} bold />

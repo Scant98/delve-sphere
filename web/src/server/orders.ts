@@ -1,10 +1,12 @@
 import { z } from "zod";
-import { PAYMENT_METHODS, type Order, type OrderAction, type OrderItem, type OrderStatus, type Payment, type PaymentMethod, type Role } from "../lib/types.ts";
+import { PAYMENT_METHODS, type Order, type OrderAction, type OrderItem, type OrderStatus, type Payment, type PaymentMethod, type Receipt, type Role } from "../lib/types.ts";
 import { vatOf } from "../lib/money.ts";
 import { all, bool, emit, get, run } from "./db.ts";
 import { conflict, forbidden, notFound, unprocessable, id, money, optText } from "./http.ts";
 import { enabledMethods, opt } from "./views.ts";
 import { VERTICALS } from "./verticals.ts";
+import { eatDate } from "./time.ts";
+import { postSales } from "./books/sales.ts";
 import type { BizRow, StaffRow } from "./auth.ts";
 
 type R = Record<string, unknown>;
@@ -25,6 +27,7 @@ export const paymentBody = z.object({
   amount: money.min(1), reference: optText(100),
 });
 export const voidBody = z.object({ reason: optText(200) });
+export const discountBody = z.object({ amount: money, reason: optText(100) });
 
 // ---------- loading ----------
 const itemOf = (r: R): OrderItem => ({
@@ -43,6 +46,7 @@ function build(o: R): Order {
     staffName: opt(o.staffName), customerName: opt(o.customerName), note: opt(o.note), status: o.status as OrderStatus,
     items: all("SELECT * FROM order_items WHERE orderId = ? ORDER BY rowid", o.id as string).map(itemOf),
     payments: all("SELECT * FROM payments WHERE orderId = ? ORDER BY createdAt, rowid", o.id as string).map(payOf),
+    subtotal: (o.total as number) + (o.discount as number), discount: o.discount as number, discountReason: opt(o.discountReason),
     total: o.total as number, vat: vatOf(o.total as number, rate), paid: o.paid as number,
     createdAt: o.createdAt as number, updatedAt: o.updatedAt as number, closedAt: opt(o.closedAt), receiptNo: opt(o.receiptNo), voidReason: opt(o.voidReason),
   };
@@ -63,9 +67,14 @@ function mustOrder(biz: BizRow, orderId: string): R {
 const open = (o: R) => o.status === "open" || o.status === "billing";
 const mustBeOpen = (o: R) => { if (!open(o)) throw conflict("order_closed", `Order is already ${o.status}`); };
 
+const subtotalOf = (orderId: string) => get<{ s: number }>("SELECT COALESCE(SUM(qty * unitPrice), 0) s FROM order_items WHERE orderId = ? AND voided = 0", orderId)!.s;
+
+/** Recompute money from the rows: discount is clamped to the subtotal (SPEC §3), total = subtotal - discount. */
 function save(biz: BizRow, orderId: string, action: OrderAction, now: number): Order {
-  run("UPDATE orders SET updatedAt = ?, total = COALESCE((SELECT SUM(qty * unitPrice) FROM order_items WHERE orderId = ? AND voided = 0), 0), paid = COALESCE((SELECT SUM(amount) FROM payments WHERE orderId = ?), 0) WHERE id = ?",
-    now, orderId, orderId, orderId);
+  const sub = subtotalOf(orderId);
+  run(`UPDATE orders SET updatedAt = ?, discount = MIN(discount, ?), discountReason = CASE WHEN MIN(discount, ?) > 0 THEN discountReason END,
+       total = ? - MIN(discount, ?), paid = COALESCE((SELECT SUM(amount) FROM payments WHERE orderId = ?), 0) WHERE id = ?`,
+    now, sub, sub, sub, sub, orderId, orderId);
   const order = loadOrder(biz.id, orderId)!;
   emit(biz.id, "order", orderId, order, action, now);
   return order;
@@ -192,17 +201,38 @@ export function addPayment(biz: BizRow, staff: StaffRow, orderId: string, b: z.i
   if (!enabledMethods(get("SELECT paymentMethods FROM businesses WHERE id = ?", biz.id)?.paymentMethods).includes(b.method))
     throw conflict("method_disabled", `Payment method ${b.method} is not enabled for this business`);
   sendDrafts(orderId, now);
-  const total = get<{ t: number }>("SELECT COALESCE(SUM(qty * unitPrice), 0) t FROM order_items WHERE orderId = ? AND voided = 0", orderId)!.t;
+  const sub = subtotalOf(orderId);
+  const total = sub - Math.min(o.discount as number, sub);
   if (total <= 0) throw conflict("empty_order", "Order has no billable items");
   const paid = get<{ p: number }>("SELECT COALESCE(SUM(amount), 0) p FROM payments WHERE orderId = ?", orderId)!.p;
   if (b.method !== "cash" && b.amount > total - paid) throw conflict("overpay", `Amount exceeds the balance of ${total - paid}`);
   run("INSERT INTO payments (id, orderId, businessId, method, amount, reference, staffId, createdAt) VALUES (?,?,?,?,?,?,?,?)",
     b.id, orderId, biz.id, b.method, b.amount, b.reference ?? null, staff.id, now);
-  if (paid + b.amount < total) return { order: save(biz, orderId, "payment", now), created: true };
+  if (paid + b.amount < total) {
+    const order = save(biz, orderId, "payment", now);
+    postSales(biz.id, eatDate(now), now);
+    return { order, created: true };
+  }
   const receiptNo = get<{ n: number }>("UPDATE businesses SET receiptSeq = receiptSeq + 1 WHERE id = ? RETURNING receiptSeq AS n", biz.id)!.n;
   const rate = get<{ r: number }>("SELECT vatRatePercent r FROM businesses WHERE id = ?", biz.id)!.r;
   run("UPDATE orders SET status = 'paid', closedAt = ?, receiptNo = ?, vatRate = ? WHERE id = ?", now, receiptNo, rate, orderId);
-  return { order: save(biz, orderId, "paid", now), created: true };
+  const order = save(biz, orderId, "paid", now);
+  postSales(biz.id, eatDate(now), now);                // SPEC §11: the books post in the same transaction
+  return { order, created: true };
+}
+
+const discountRoles: Role[] = ["cashier", "manager", "owner"];
+export function setDiscount(biz: BizRow, staff: StaffRow, orderId: string, b: z.infer<typeof discountBody>, now = Date.now()): Result {
+  if (!discountRoles.includes(staff.role)) throw forbidden();
+  const o = mustOrder(biz, orderId);
+  mustBeOpen(o);
+  if (get("SELECT 1 FROM payments WHERE orderId = ?", orderId)) throw conflict("has_payments", "Discounts must be set before any payment is taken");
+  const sub = subtotalOf(orderId);
+  if (b.amount > sub) throw unprocessable(`Discount exceeds the subtotal of ${sub}`);
+  const reason = b.amount ? b.reason ?? null : null;
+  if (b.amount === o.discount && reason === o.discountReason) return { order: loadOrder(biz.id, orderId)!, created: false };
+  run("UPDATE orders SET discount = ?, discountReason = ? WHERE id = ?", b.amount, reason, orderId);
+  return { order: save(biz, orderId, "discount", now), created: false };
 }
 
 export function voidOrder(biz: BizRow, orderId: string, reason: string | undefined, now = Date.now()): Result {
@@ -235,7 +265,7 @@ export function listOrders(biz: BizRow, staff: StaffRow, q: URLSearchParams, par
   return loadOrders(`${where.join(" AND ")} ORDER BY o.createdAt DESC, o.number DESC LIMIT ?`, ...p, limit);
 }
 
-export function receipt(biz: BizRow, orderId: string) {
+export function receipt(biz: BizRow, orderId: string): Receipt {
   const o = loadOrder(biz.id, orderId);
   if (!o) throw notFound("Order");
   if (o.status !== "paid") throw conflict("not_paid", "Receipt is only available for paid orders");
@@ -244,8 +274,9 @@ export function receipt(biz: BizRow, orderId: string) {
   const who = get<{ name: string }>("SELECT name FROM staff WHERE id = ?", o.staffId);
   return {
     business: { name: biz.name, tin: opt(biz.tin), vrn: opt(biz.vrn), address: opt(biz.address), phone: opt(biz.phone), receiptFooter: opt(biz.receiptFooter) },
-    receiptNo: o.receiptNo, number: o.number, issuedAt: o.closedAt, tableName: table?.name, staffName: who?.name ?? "",
+    receiptNo: o.receiptNo!, number: o.number, issuedAt: o.closedAt!, tableName: table?.name, staffName: who?.name ?? "",   // set whenever status is paid
     lines: o.items.filter((i) => !i.voided).map((i) => ({ name: i.name, qty: i.qty, unitPrice: i.unitPrice, lineTotal: i.qty * i.unitPrice })),
+    subtotal: o.subtotal, discount: o.discount, discountReason: o.discountReason,
     total: o.total, vat: o.vat, net: o.total - o.vat, vatRatePercent: row.vatRate as number,
     payments: o.payments, change: Math.max(0, o.paid - o.total),
   };

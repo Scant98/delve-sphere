@@ -81,6 +81,7 @@ export const text = (max: number) => z.string().trim().min(1).max(max);
 export const optText = (max: number) => z.string().trim().max(max).nullish().transform((v) => (v ? v : undefined));
 export const money = z.number().int().min(0).max(1_000_000_000);
 export const MANAGERS: Role[] = ["owner", "manager"];
+export const OWNERS: Role[] = ["owner"];
 export const SELLERS: Role[] = ["waiter", "cashier", "manager", "owner"];
 export const toApi = (status: number, code: string, message: string, headers?: Record<string, string>) => new ApiError(status, code, message, headers);
 /** Validate a path id (UUID). */

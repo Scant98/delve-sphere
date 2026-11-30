@@ -2,11 +2,11 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState, type ReactNode } from "react";
+import { Fragment, useState, type ReactNode } from "react";
 import { StoreProvider, useStore, type Conn } from "./store";
 import { Button, Card, cx, ErrorState, Loading } from "./ui";
 
-interface NavItem { href: string; label: string; icon: string; show: (v: { restaurant: boolean; kitchen: boolean }) => boolean }
+interface NavItem { group?: string; href: string; label: string; icon: string; show: (v: { restaurant: boolean; kitchen: boolean }) => boolean }
 const NAV: NavItem[] = [
   { href: "/live", label: "Live", icon: "M3 12h4l3-8 4 16 3-8h4", show: () => true },
   { href: "/kitchen", label: "Kitchen", icon: "M6 3v8a3 3 0 0 0 3 3v7M9 3v6M12 3v8a3 3 0 0 1-3 3M18 3c-2 2-3 5-3 8h3v10", show: (v) => v.kitchen },
@@ -15,7 +15,17 @@ const NAV: NavItem[] = [
   { href: "/tables", label: "Tables", icon: "M4 9h16M6 9v10M18 9v10M3 9l1-4h16l1 4", show: (v) => v.restaurant },
   { href: "/staff", label: "Staff", icon: "M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 20c0-3 3-5 6-5s6 2 6 5M17 11a3 3 0 1 0 0-6M21 20c0-2-1.5-3.5-3.5-4.5", show: () => true },
   { href: "/reports", label: "Reports", icon: "M4 20V10M10 20V4M16 20v-7M22 20H2", show: () => true },
-  { href: "/settings", label: "Settings", icon: "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19 12a7 7 0 0 0-.1-1.2l2-1.5-2-3.4-2.3 1a7 7 0 0 0-2-1.2L14.3 3h-4l-.4 2.7a7 7 0 0 0-2 1.2l-2.3-1-2 3.4 2 1.5a7 7 0 0 0 0 2.4l-2 1.5 2 3.4 2.3-1a7 7 0 0 0 2 1.2l.4 2.7h4l.4-2.7a7 7 0 0 0 2-1.2l2.3 1 2-3.4-2-1.5c.1-.4.1-.8.1-1.2z", show: () => true },
+  { group: "Business", href: "/statements", label: "Statements", icon: "M6 3h9l4 4v14H6zM9 12h7M9 16h7M9 8h3", show: () => true },
+  { href: "/money", label: "Money", icon: "M3 7h18v10H3zM12 14.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM6 10v4M18 10v4", show: () => true },
+  { href: "/suppliers", label: "Suppliers", icon: "M3 7h11v9H3zM14 10h4l3 3v3h-7M7 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM17 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4z", show: () => true },
+  { href: "/stock", label: "Stock", icon: "M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8", show: () => true },
+  { href: "/people", label: "People & pay", icon: "M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4 4-6 8-6s8 2 8 6", show: () => true },
+  { href: "/assets", label: "Assets", icon: "M4 20V9l8-5 8 5v11M9 20v-6h6v6M2 20h20", show: () => true },
+  { href: "/tax", label: "Tax", icon: "M6 18L18 6M8 9a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM16 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4z", show: () => true },
+  { href: "/month-end", label: "Month end", icon: "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M9 15l2 2 4-4", show: () => true },
+  { href: "/journal", label: "Journal", icon: "M5 3h14v18H5zM9 3v18M12 8h4M12 12h4", show: () => true },
+  { href: "/books", label: "Accounts & set-up", icon: "M4 5h7v15H4zM13 5h7v15h-7zM4 9h7M13 9h7", show: () => true },
+  { group: "System", href: "/settings", label: "Settings", icon: "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19 12a7 7 0 0 0-.1-1.2l2-1.5-2-3.4-2.3 1a7 7 0 0 0-2-1.2L14.3 3h-4l-.4 2.7a7 7 0 0 0-2 1.2l-2.3-1-2 3.4 2 1.5a7 7 0 0 0 0 2.4l-2 1.5 2 3.4 2.3-1a7 7 0 0 0 2 1.2l.4 2.7h4l.4-2.7a7 7 0 0 0 2-1.2l2.3 1 2-3.4-2-1.5c.1-.4.1-.8.1-1.2z", show: () => true },
 ];
 
 function Icon({ d }: { d: string }) {
@@ -62,19 +72,21 @@ function Inner({ children }: { children: ReactNode }) {
   const items = NAV.filter((n) => n.show(vis));
 
   const links = (
-    <nav aria-label="Main" className="flex flex-col gap-1">
+    <nav aria-label="Main" className="flex min-h-0 flex-col gap-1 overflow-y-auto">
       {items.map((n) => {
         const active = path === n.href || path.startsWith(`${n.href}/`);
         return (
+          <Fragment key={n.href}>
+          {n.group && <p className="px-3 pt-3 text-xs font-medium text-signal">{n.group}</p>}
           <Link
-            key={n.href}
             href={n.href}
             onClick={() => setOpen(false)}
             aria-current={active ? "page" : undefined}
-            className={cx("flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium transition-colors", active ? "bg-teal/15 text-teal-hi" : "text-signal hover:bg-raised hover:text-mist")}
+            className={cx("flex min-h-11 shrink-0 items-center gap-3 rounded-xl px-3 text-sm font-medium transition-colors md:min-h-9", active ? "bg-teal/15 text-teal-hi" : "text-signal hover:bg-raised hover:text-mist")}
           >
             <Icon d={n.icon} /> {n.label}
           </Link>
+          </Fragment>
         );
       })}
     </nav>
@@ -112,7 +124,7 @@ function Inner({ children }: { children: ReactNode }) {
           </div>
         </header>
         {open && (
-          <div id="mobile-nav" className="sticky top-[53px] z-10 space-y-3 border-b border-line bg-surface p-3 md:hidden">
+          <div id="mobile-nav" className="sticky top-[53px] z-10 max-h-[calc(100dvh-53px)] space-y-3 overflow-y-auto border-b border-line bg-surface p-3 md:hidden">
             {links}
             <Button className="w-full" onClick={s.logout}>Sign out ({s.me.name})</Button>
           </div>

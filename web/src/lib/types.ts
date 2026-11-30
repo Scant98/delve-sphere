@@ -27,12 +27,20 @@ export interface Payment { id: string; method: PaymentMethod; amount: number; re
 export interface Order {
   id: string; number: number; type: OrderType; tableId?: string; staffId: string; staffName?: string;
   customerName?: string; note?: string; status: OrderStatus; items: OrderItem[]; payments: Payment[];
+  subtotal: number; discount: number; discountReason?: string;
   total: number; vat: number; paid: number; createdAt: number; updatedAt: number;
   closedAt?: number; receiptNo?: number; voidReason?: string;
 }
+export interface Receipt {
+  business: { name: string; tin?: string; vrn?: string; address?: string; phone?: string; receiptFooter?: string };
+  receiptNo: number; number: number; issuedAt: number; tableName?: string; staffName: string;
+  lines: { name: string; qty: number; unitPrice: number; lineTotal: number }[];
+  subtotal: number; discount: number; discountReason?: string;
+  total: number; vat: number; net: number; vatRatePercent: number; payments: Payment[]; change: number;
+}
 export type Entity = "order" | "product" | "category" | "table" | "staff" | "business";
 export type OrderAction =
-  | "created" | "items_added" | "item_updated" | "sent" | "item_status" | "billing" | "payment" | "paid" | "voided";
+  | "created" | "items_added" | "item_updated" | "sent" | "item_status" | "billing" | "discount" | "payment" | "paid" | "voided";
 export interface ChangeEvent {
   seq: number; type: `${Entity}.upserted` | `${Entity}.deleted`; entity: Entity; id: string;
   action?: OrderAction; data: unknown | null; at: number;
