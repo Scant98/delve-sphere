@@ -98,10 +98,23 @@ fun QtyStepper(qty: Int, onChange: (Int) -> Unit, modifier: Modifier = Modifier)
     }
 }
 
-/** Total / VAT block: prices are VAT-inclusive, so VAT is informational (SPEC section 3). */
+/** Total / VAT block: prices are VAT-inclusive, so VAT is informational (SPEC section 3). Subtotal and Discount rows appear only with a discount. */
 @Composable
 fun TotalsBlock(totals: Totals, vatRatePercent: Int, modifier: Modifier = Modifier) {
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        if (totals.discount > 0) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(stringResource(R.string.subtotal), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+                Text(Money.format(totals.subtotal), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(
+                    totals.discountReason?.let { stringResource(R.string.discount_with_reason, it) } ?: stringResource(R.string.discount),
+                    Modifier.weight(1f), color = MaterialTheme.colorScheme.tertiary, style = MaterialTheme.typography.bodyMedium, maxLines = 2,
+                )
+                Text(Money.format(-totals.discount), color = MaterialTheme.colorScheme.tertiary, style = MaterialTheme.typography.bodyMedium)
+            }
+        }
         if (vatRatePercent > 0) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text(stringResource(R.string.vat_incl, vatRatePercent), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)

@@ -9,6 +9,8 @@ import com.delve.pos.ui.kitchen.Age
 import com.delve.pos.ui.kitchen.FreshTracker
 import com.delve.pos.ui.kitchen.ageBucket
 import com.delve.pos.ui.kitchen.buildTickets
+import com.delve.pos.ui.kitchen.newItemIds
+import com.delve.pos.ui.kitchen.newlyNew
 import com.delve.pos.ui.kitchen.nextStatus
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -54,6 +56,16 @@ class KitchenBoardTest {
         assertEquals(ItemStatus.Preparing, nextStatus(ItemStatus.New))
         assertEquals(ItemStatus.Ready, nextStatus(ItemStatus.Preparing))
         assertEquals(null, nextStatus(ItemStatus.Ready))
+    }
+
+    @Test fun newlyNewIgnoresTheFirstSnapshotAndOnlyReportsItemsEnteringNew() {
+        assertTrue(newlyNew(null, setOf("a", "b")).isEmpty()) // the board just opened: no alert for what is already there
+        assertEquals(setOf("c"), newlyNew(setOf("a", "b"), setOf("a", "b", "c")))
+        assertTrue(newlyNew(setOf("a", "b", "c"), setOf("a", "b")).isEmpty()) // c moved on to preparing: silence
+        assertTrue(newlyNew(setOf("a"), setOf("a")).isEmpty())
+        assertEquals(setOf("x", "y"), newlyNew(emptySet(), setOf("x", "y"))) // empty board, then a ticket arrives
+        val items = listOf(ki("o1", 1, "a", ItemStatus.New, 1), ki("o1", 1, "b", ItemStatus.Preparing, 1), ki("o2", 2, "c", ItemStatus.New, 2), ki("o3", 3, "d", ItemStatus.Ready, 3))
+        assertEquals(setOf("a", "c"), newItemIds(items))
     }
 
     @Test fun freshTrackerIgnoresBaselineHighlightsNewThenExpires() {

@@ -16,6 +16,7 @@ class ReceiptStrings(
     val customer: String, val servedBy: String, val tin: String, val vrn: String, val tel: String,
     val total: String, val vat: (Int) -> String, val paid: String, val change: String, val balance: String,
     val noteLabel: String, val notFiscal: String, val method: (PaymentMethod) -> String,
+    val subtotal: String, val discount: String,
 )
 
 /** Plain-text receipt for sharing (WhatsApp/SMS/print). Built from the local order, so it works offline. NOT a TRA fiscal receipt. */
@@ -61,6 +62,11 @@ object ReceiptText {
             it.note?.takeIf { n -> n.isNotBlank() }?.let { n -> line("  ${s.noteLabel}: $n") }
         }
         line(rule)
+        if (order.discount > 0) { // SPEC section 3: Subtotal / Discount / Total only when discounted
+            line(twoCols(s.subtotal, Money.format(order.subtotal)))
+            val reason = order.discountReason?.takeIf { it.isNotBlank() }?.let { " ($it)" } ?: ""
+            line(twoCols("${s.discount}$reason", Money.format(-order.discount)))
+        }
         line(twoCols(s.total, Money.format(order.total)))
         if (business.vatRatePercent > 0) line(twoCols(s.vat(business.vatRatePercent), Money.format(order.vat)))
         line(rule)

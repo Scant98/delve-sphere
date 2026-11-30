@@ -57,6 +57,10 @@ sealed interface Op {
     @Serializable @SerialName("void")
     data class VoidOrder(override val orderId: String, val reason: String?, val at: Long) : Op
 
+    /** Replaces the order-level discount (SPEC section 3); `amount = 0` clears it. Only before the first payment. */
+    @Serializable @SerialName("discount")
+    data class SetDiscount(override val orderId: String, val amount: Long, val reason: String? = null) : Op
+
     @Serializable @SerialName("status")
     data class SetItemStatus(override val orderId: String, val itemId: String, val status: ItemStatus) : Op
 }
@@ -87,6 +91,8 @@ fun Op.request(): OpRequest {
             put("id", paymentId); put("method", method.id); put("amount", amount); reference?.let { put("reference", it) }
         }.toString(), false)
         is Op.VoidOrder -> OpRequest("POST", "/orders/$orderId/void", buildJsonObject { reason?.let { put("reason", it) } }.toString(), true)
+        // Replacing the discount is idempotent by itself, so a retry simply re-sends; a 409 (has_payments / order_closed) is a real rejection.
+        is Op.SetDiscount -> OpRequest("POST", "/orders/$orderId/discount", buildJsonObject { put("amount", amount); reason?.let { put("reason", it) } }.toString(), false)
         is Op.SetItemStatus -> OpRequest("POST", "/orders/$orderId/items/$itemId/status", buildJsonObject { put("status", status.wire) }.toString(), true)
     }
 }
@@ -133,6 +139,9 @@ object Optimistic {
             is Op.VoidOrder ->
                 if (o.status.isClosed || o.payments.isNotEmpty()) o
                 else o.copy(status = OrderStatus.Void, voidReason = op.reason, closedAt = op.at)
+            is Op.SetDiscount ->
+                if (o.status.isClosed || o.payments.isNotEmpty()) o
+                else o.copy(discount = op.amount, discountReason = op.reason?.takeIf { op.amount > 0 }).withTotals(vatRatePercent)
             is Op.SetItemStatus -> o.copy(items = o.items.map {
                 if (it.id == op.itemId && !it.voided && op.status.isForwardOf(it.status)) it.copy(status = op.status) else it
             })

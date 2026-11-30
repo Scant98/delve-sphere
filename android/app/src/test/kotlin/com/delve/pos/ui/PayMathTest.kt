@@ -5,6 +5,8 @@ import com.delve.pos.ui.counter.PayCheck
 import com.delve.pos.ui.counter.PayError
 import com.delve.pos.ui.counter.PayMath
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PayMathTest {
@@ -50,5 +52,25 @@ class PayMathTest {
 
     @Test fun defaultAmountIsTheBalance() {
         assertEquals("7500", PayMath.defaultAmount(7_500)); assertEquals("", PayMath.defaultAmount(0))
+    }
+
+    @Test fun discountPercentRoundsHalfUp() {
+        // SPEC section 3: amount = round(subtotal * pct / 100), half up, integers only
+        assertEquals(875, PayMath.percentOf(17_500, 5)); assertEquals(1_750, PayMath.percentOf(17_500, 10))
+        assertEquals(2_625, PayMath.percentOf(17_500, 15)); assertEquals(3_500, PayMath.percentOf(17_500, 20))
+        assertEquals(1, PayMath.percentOf(10, 5)) // 0.5 -> 1
+        assertEquals(2, PayMath.percentOf(30, 5)) // 1.5 -> 2
+        assertEquals(1, PayMath.percentOf(5, 15)) // 0.75 -> 1
+        assertEquals(1, PayMath.percentOf(9, 15)) // 1.35 -> 1
+        assertEquals(0, PayMath.percentOf(1, 5)) // 0.05 -> 0
+        assertEquals(0, PayMath.percentOf(0, 20))
+        assertEquals(listOf(5, 10, 15, 20), PayMath.DISCOUNT_PERCENTS)
+    }
+
+    @Test fun discountEntryRules() {
+        assertEquals("1500", PayMath.digits("1,500 TZS")); assertEquals("50", PayMath.digits("0050")); assertEquals("123456789", PayMath.digits("1234567890"))
+        assertTrue(PayMath.discountValid(0, 100)); assertTrue(PayMath.discountValid(100, 100))
+        assertFalse(PayMath.discountValid(101, 100)); assertFalse(PayMath.discountValid(-1, 100))
+        assertEquals(15_750, PayMath.totalAfter(17_500, 1_750)); assertEquals(0, PayMath.totalAfter(100, 500)); assertEquals(100, PayMath.totalAfter(100, -5))
     }
 }

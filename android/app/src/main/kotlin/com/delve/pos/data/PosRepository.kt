@@ -87,6 +87,9 @@ class PosRepository(
     /** This device's theme id (plain preference; survives logout). */
     val themeId: StateFlow<String?> = settings.themeId
     fun setThemeId(id: String) = settings.setThemeId(id)
+    /** Kitchen board new-ticket tone on/off (per device, default on; SPEC section 9). */
+    val kitchenSound: StateFlow<Boolean> = settings.kitchenSound
+    fun setKitchenSound(on: Boolean) = settings.setKitchenSound(on)
     val lastBusinessCode: String get() = settings.lastBusinessCode
     val lastUsername: String get() = settings.lastUsername
 
@@ -148,6 +151,7 @@ class PosRepository(
     suspend fun sendToKitchen(orderId: String) = commands.sendToKitchen(orderId)
     suspend fun requestBill(orderId: String) = commands.requestBill(orderId)
     suspend fun pay(orderId: String, method: PaymentMethod, amount: Long, reference: String? = null) = commands.pay(orderId, method, amount, reference)
+    suspend fun setDiscount(orderId: String, amount: Long, reason: String? = null) = commands.setDiscount(orderId, amount, reason)
     suspend fun voidOrder(orderId: String, reason: String? = null) = commands.voidOrder(orderId, reason)
     suspend fun setItemStatus(orderId: String, itemId: String, status: ItemStatus) = commands.setItemStatus(orderId, itemId, status)
 

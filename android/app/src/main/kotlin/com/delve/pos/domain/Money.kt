@@ -39,10 +39,15 @@ val Order.net: Long get() = total - vat
 val Order.methodsUsed: List<PaymentMethod> get() = payments.map { it.method }.distinct()
 val Order.draftItems: List<OrderItem> get() = items.filter { it.status == ItemStatus.Draft && !it.voided }
 
-/** Recomputes total/vat/paid from items and payments (used for optimistic local state; server values overwrite). */
+/**
+ * Recomputes subtotal/total/vat/paid from items, discount and payments (used for optimistic local state; server values overwrite).
+ * Like the server, the discount is clamped to the subtotal whenever items change; VAT is computed on the discounted total (SPEC section 3).
+ */
 fun Order.withTotals(vatRatePercent: Int): Order {
-    val total = items.filter { !it.voided }.sumOf { it.lineTotal }
-    return copy(total = total, vat = Money.vat(total, vatRatePercent), paid = payments.sumOf { it.amount })
+    val subtotal = items.filter { !it.voided }.sumOf { it.lineTotal }
+    val discount = discount.coerceIn(0L, subtotal)
+    val total = subtotal - discount
+    return copy(subtotal = subtotal, discount = discount, total = total, vat = Money.vat(total, vatRatePercent), paid = payments.sumOf { it.amount })
 }
 
 /** EAT (UTC+3, no DST) helpers. */

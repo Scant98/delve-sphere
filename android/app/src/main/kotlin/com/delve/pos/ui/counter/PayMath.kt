@@ -34,4 +34,17 @@ object PayMath {
 
     /** The amount field starts at the balance ("exact"); the cashier overwrites it for partial / tendered amounts. */
     fun defaultAmount(balance: Long): String = if (balance > 0) balance.toString() else ""
+
+    /** Discount presets offered as chips (SPEC section 3: the client computes the amount and sends that). */
+    val DISCOUNT_PERCENTS = listOf(5, 10, 15, 20)
+
+    /** `round(subtotal * pct / 100)` half up, integers only (SPEC section 3). */
+    fun percentOf(subtotal: Long, pct: Int): Long = Math.floorDiv(2 * subtotal * pct + 100, 200L)
+
+    /** Typed TZS amount: digits only, no leading zeros, capped at [MAX_DIGITS] (same rules as the keypad). */
+    fun digits(text: String): String = text.filter { it.isDigit() }.trimStart('0').take(MAX_DIGITS)
+
+    /** A discount is valid when 0 <= amount <= subtotal; [totalAfter] is what the customer pays. */
+    fun discountValid(amount: Long, subtotal: Long): Boolean = amount in 0..subtotal
+    fun totalAfter(subtotal: Long, discount: Long): Long = subtotal - discount.coerceIn(0L, subtotal)
 }

@@ -28,6 +28,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -52,30 +53,53 @@ import com.delve.pos.ui.common.TouchTarget
 
 /**
  * Take payments on [order] until the balance is 0 (split payments: each Confirm records one payment and the sheet stays open
- * for the rest). When the order is paid the sheet turns into the receipt / share view.
+ * for the rest). A discount can be set until the first payment ([canDiscount]). When the order is paid the sheet turns into the receipt / share view.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun PaySheet(
     business: Business, order: Order, title: String, tableName: String?, staffName: String?, busy: Boolean,
     onPay: (PaymentMethod, Long, String?) -> Unit, onDismiss: () -> Unit,
+    canDiscount: Boolean = false, onDiscount: (Long, String?) -> Unit = { _, _ -> },
 ) {
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), sheetMaxWidth = 640.dp) {
         Column(Modifier.fillMaxWidth().imePadding().padding(horizontal = 16.dp).padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (order.status == OrderStatus.Paid) PaidBody(business, order, tableName, staffName, onDone = onDismiss)
-            else PayBody(order, business.enabledMethods, title, busy, onPay, onDismiss)
+            else PayBody(order, business.enabledMethods, title, busy, onPay, onDismiss, canDiscount, onDiscount)
         }
+    }
+}
+
+/** Subtotal and Discount (reason) above the total, only when the order carries a discount (SPEC section 3). */
+@Composable
+private fun DiscountRows(order: Order) {
+    if (order.discount <= 0) return
+    val c = MaterialTheme.colorScheme
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(stringResource(R.string.subtotal), style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)
+        Text(Money.format(order.subtotal), style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)
+    }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(
+            order.discountReason?.let { stringResource(R.string.discount_with_reason, it) } ?: stringResource(R.string.discount),
+            Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = c.tertiary, maxLines = 2,
+        )
+        Text(Money.format(-order.discount), style = MaterialTheme.typography.bodyMedium, color = c.tertiary)
     }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ColumnScope.PayBody(order: Order, methods: List<PaymentMethod>, title: String, busy: Boolean, onPay: (PaymentMethod, Long, String?) -> Unit, onDismiss: () -> Unit) {
+private fun ColumnScope.PayBody(
+    order: Order, methods: List<PaymentMethod>, title: String, busy: Boolean, onPay: (PaymentMethod, Long, String?) -> Unit, onDismiss: () -> Unit,
+    canDiscount: Boolean, onDiscount: (Long, String?) -> Unit,
+) {
     val c = MaterialTheme.colorScheme
     val balance = order.balance
     var methodId by rememberSaveable { mutableStateOf(methods.first().id) }
     var amountText by rememberSaveable(order.id) { mutableStateOf(PayMath.defaultAmount(balance)) }
     var reference by rememberSaveable { mutableStateOf("") }
+    var discountDialog by rememberSaveable { mutableStateOf(false) }
     // Only the business's enabled channels, in its order; a channel disabled while the sheet is open falls back to the first.
     val method = methods.firstOrNull { it.id == methodId } ?: methods.first()
     // A payment was recorded: the balance changed, so the form restarts at the new balance.
@@ -83,15 +107,28 @@ private fun ColumnScope.PayBody(order: Order, methods: List<PaymentMethod>, titl
     LaunchedEffect(order.payments.size) {
         if (order.payments.size != seenPayments) { seenPayments = order.payments.size; amountText = PayMath.defaultAmount(order.balance); reference = "" }
     }
+    // A discount changed the balance before any payment: follow it unless the cashier already typed a different amount.
+    var seenBalance by rememberSaveable(order.id) { mutableLongStateOf(balance) }
+    LaunchedEffect(balance) {
+        if (balance != seenBalance) {
+            if (amountText == PayMath.defaultAmount(seenBalance)) amountText = PayMath.defaultAmount(balance)
+            seenBalance = balance
+        }
+    }
 
     val amount = PayMath.parse(amountText)
     val check = PayMath.check(method, amount, reference, balance)
 
     Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+        // Discount only until the first payment is taken (SPEC section 5).
+        if (canDiscount && order.payments.isEmpty() && order.subtotal > 0) TextButton(onClick = { discountDialog = true }, enabled = !busy, modifier = Modifier.heightIn(min = TouchTarget)) {
+            Text(stringResource(R.string.action_discount))
+        }
         if (order.number > 0) Pill(stringResource(R.string.order_short, order.number.toString()), c.secondaryContainer, c.onSecondaryContainer)
     }
+    DiscountRows(order)
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
         Column {
             Text(stringResource(R.string.pay_balance_due), style = MaterialTheme.typography.labelLarge, color = c.onSurfaceVariant)
@@ -161,6 +198,11 @@ private fun ColumnScope.PayBody(order: Order, methods: List<PaymentMethod>, titl
         enabled = check is PayCheck.Valid, busy = busy, modifier = Modifier.fillMaxWidth(),
     )
     TextButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth().heightIn(min = TouchTarget)) { Text(stringResource(R.string.action_close)) }
+
+    if (discountDialog) DiscountDialog(
+        subtotal = order.subtotal, currentDiscount = order.discount, currentReason = order.discountReason,
+        onApply = { amount, reason -> discountDialog = false; onDiscount(amount, reason) }, onDismiss = { discountDialog = false },
+    )
 }
 
 @Composable
@@ -187,6 +229,7 @@ private fun ColumnScope.PaidBody(business: Business, order: Order, tableName: St
     val c = MaterialTheme.colorScheme
     Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(stringResource(R.string.pay_success_title), style = MaterialTheme.typography.headlineSmall, color = c.primary)
+        DiscountRows(order)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(stringResource(R.string.total), style = MaterialTheme.typography.titleMedium)
             Text(Money.format(order.total), style = MaterialTheme.typography.titleMedium)

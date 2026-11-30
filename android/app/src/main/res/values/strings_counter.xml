@@ -37,6 +37,31 @@
     <string name="pay_confirm">Confirm</string>
     <string name="pay_success_title">Paid in full</string>
 
+    <!-- Discount (SPEC section 3; cashier/manager/owner, before the first payment) -->
+    <string name="action_discount">Discount</string>
+    <string name="discount_title">Discount</string>
+    <string name="subtotal">Subtotal</string>
+    <string name="discount">Discount</string>
+    <string name="discount_with_reason">Discount (%1$s)</string>
+    <string name="discount_percent">%1$d%%</string>
+    <string name="discount_amount">Discount amount (TZS)</string>
+    <string name="discount_reason">Reason (optional)</string>
+    <string name="discount_total_after">Total after discount</string>
+    <string name="discount_err_too_big">The discount cannot be more than the subtotal.</string>
+    <string name="action_apply_discount">Apply</string>
+    <string name="action_remove_discount">Remove discount</string>
+
+    <!-- Day summary (Today tab) -->
+    <string name="action_share_summary">Share summary</string>
+    <string name="summary_share_subject">Day summary - %1$s</string>
+    <string name="summary_heading">Day summary</string>
+    <string name="summary_date">Date</string>
+    <string name="summary_paid_orders">Paid orders</string>
+    <string name="summary_gross">Gross</string>
+    <string name="summary_discounts">Discounts</string>
+    <string name="summary_by_method">Takings by method</string>
+    <string name="summary_generated">Generated</string>
+
     <!-- Receipt (also the shared text) -->
     <string name="receipt_no_label">Receipt no. %1$s</string>
     <string name="receipt_pending">pending</string>

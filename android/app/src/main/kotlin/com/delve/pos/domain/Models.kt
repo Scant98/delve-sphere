@@ -81,6 +81,10 @@ data class Order(
     val customerName: String? = null, val note: String? = null,
     val status: OrderStatus = OrderStatus.Open,
     val items: List<OrderItem> = emptyList(), val payments: List<Payment> = emptyList(),
+    /** Σ line totals of non-voided items (SPEC section 3). An older server omits it: the default recomputes it from [items]. */
+    val subtotal: Long = items.filter { !it.voided }.sumOf { it.unitPrice * it.qty },
+    /** Order-level discount, 0 ≤ discount ≤ subtotal; `total = subtotal - discount`. Absent on older servers = 0. */
+    val discount: Long = 0, val discountReason: String? = null,
     val total: Long = 0, val vat: Long = 0, val paid: Long = 0,
     val createdAt: Long = 0, val updatedAt: Long = 0, val closedAt: Long? = null,
     val receiptNo: Int? = null, val voidReason: String? = null,
@@ -108,7 +112,9 @@ data class ChangeEvent(
 data class Receipt(
     val business: ReceiptBusiness, val receiptNo: Int, val number: Int, val issuedAt: Long,
     val tableName: String? = null, val staffName: String = "",
-    val lines: List<ReceiptLine> = emptyList(), val total: Long, val vat: Long, val net: Long,
+    val lines: List<ReceiptLine> = emptyList(),
+    val subtotal: Long = lines.sumOf { it.lineTotal }, val discount: Long = 0, val discountReason: String? = null,
+    val total: Long, val vat: Long, val net: Long,
     val vatRatePercent: Int, val payments: List<Payment> = emptyList(), val change: Long = 0,
 )
 @Serializable data class ReceiptBusiness(

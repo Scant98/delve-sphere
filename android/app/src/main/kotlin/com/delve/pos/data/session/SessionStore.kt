@@ -63,6 +63,15 @@ class Settings(context: Context, private val defaultServerUrl: String) {
         _themeId.value = id
     }
 
+    /** Kitchen board: play a tone when a ticket enters `new` (SPEC section 9). Default on. */
+    private val _kitchenSound = MutableStateFlow(prefs.getBoolean(KITCHEN_SOUND, true))
+    val kitchenSound: StateFlow<Boolean> = _kitchenSound
+
+    fun setKitchenSound(on: Boolean) {
+        prefs.edit { putBoolean(KITCHEN_SOUND, on) }
+        _kitchenSound.value = on
+    }
+
     var lastBusinessCode: String
         get() = prefs.getString(LAST_BUSINESS, "") ?: ""
         set(v) = prefs.edit { putString(LAST_BUSINESS, v) }
@@ -79,6 +88,6 @@ class Settings(context: Context, private val defaultServerUrl: String) {
     private companion object {
         const val SERVER_URL = "server_url"; const val LAST_BUSINESS = "last_business"
         const val LAST_USERNAME = "last_username"; const val LAST_USER = "last_user"
-        const val THEME = "theme"
+        const val THEME = "theme"; const val KITCHEN_SOUND = "kitchenSound"
     }
 }

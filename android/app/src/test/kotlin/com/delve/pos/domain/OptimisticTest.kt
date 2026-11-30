@@ -26,6 +26,7 @@ class OptimisticTest {
         val ops = listOf(
             create, Op.AddItems("o1", listOf(OpItem("i3", "p-chips", "Chips Kuku", 8_000, 1))),
             Op.UpdateItem("o1", "i1", qty = 3), Op.Send("o1", 2_000, setOf("p-soda")), Op.Bill("o1"),
+            Op.SetDiscount("o1", 500, "regular"),
             Op.Pay("o1", "pay1", PaymentMethod.Cash, 10_000, null, "s1", 3_000, emptySet()),
             Op.SetItemStatus("o1", "i1", ItemStatus.Preparing),
         )
@@ -73,6 +74,42 @@ class OptimisticTest {
     @Test fun `item status only moves forward`() {
         val o = applyAll(create, Op.Send("o1", 1, emptySet()), Op.SetItemStatus("o1", "i1", ItemStatus.Ready), Op.SetItemStatus("o1", "i1", ItemStatus.Preparing))!!
         assertEquals(ItemStatus.Ready, o.items.first().status)
+    }
+
+    @Test fun `discount lowers the total, vat follows, zero clears it, items shrinking clamp it, payments freeze it`() {
+        val d = applyAll(create, Op.SetDiscount("o1", 1_750, "regular"))!!
+        assertEquals(17_500L, d.subtotal); assertEquals(1_750L, d.discount); assertEquals(15_750L, d.total)
+        assertEquals(Money.vat(15_750, 18), d.vat); assertEquals("regular", d.discountReason)
+        val cleared = Optimistic.apply(d, Op.SetDiscount("o1", 0, null), 18)!!
+        assertEquals(0L, cleared.discount); assertEquals(null, cleared.discountReason); assertEquals(17_500L, cleared.total)
+        // the chips (16,000) get voided: a 17,000 discount is clamped to the new 1,500 subtotal, as the server does
+        val big = applyAll(create, Op.SetDiscount("o1", 17_000, null), Op.UpdateItem("o1", "i1", voided = true))!!
+        assertEquals(1_500L, big.subtotal); assertEquals(1_500L, big.discount); assertEquals(0L, big.total)
+        // not after a payment, not on a closed order
+        val paidPartly = applyAll(create, Op.Pay("o1", "p1", PaymentMethod.Cash, 100, null, "s1", 3_000, emptySet()), Op.SetDiscount("o1", 500, null))!!
+        assertEquals(0L, paidPartly.discount); assertEquals(17_500L, paidPartly.total)
+        // paying a discounted order closes it at the discounted total
+        val paid = applyAll(create, Op.SetDiscount("o1", 1_750, null), Op.Pay("o1", "p1", PaymentMethod.Cash, 15_750, null, "s1", 3_000, emptySet()))!!
+        assertEquals(OrderStatus.Paid, paid.status); assertEquals(0L, paid.change)
+    }
+
+    @Test fun `discount request, and orders from an older server default subtotal to the lines`() {
+        val r = Op.SetDiscount("o1", 1_750, "regular").request()
+        assertEquals("POST", r.method); assertEquals("/orders/o1/discount", r.path)
+        assertEquals("""{"amount":1750,"reason":"regular"}""", r.body); assertTrue(!r.conflictMeansDone)
+        assertEquals("""{"amount":0}""", Op.SetDiscount("o1", 0).request().body)
+        val op: Op = Op.SetDiscount("o1", 5, "x")
+        assertEquals(op, PosJson.decodeFromString(Op.serializer(), PosJson.encodeToString(Op.serializer(), op)))
+
+        val old = PosJson.decodeFromString(Order.serializer(), """{"id":"o","type":"counter","staffId":"s","items":[
+            {"id":"i","productId":"p","name":"Chips","unitPrice":8000,"qty":2},{"id":"v","productId":"p","name":"X","unitPrice":999,"qty":1,"voided":true}],
+            "total":16000,"vat":2441,"paid":0}""")
+        assertEquals(16_000L, old.subtotal); assertEquals(0L, old.discount); assertEquals(null, old.discountReason); assertEquals(16_000L, old.total)
+        val new = PosJson.decodeFromString(Order.serializer(), """{"id":"o","type":"counter","staffId":"s","items":[],"subtotal":5000,"discount":500,"discountReason":"vip","total":4500}""")
+        assertEquals(5_000L, new.subtotal); assertEquals(500L, new.discount); assertEquals("vip", new.discountReason)
+        val receipt = PosJson.decodeFromString(Receipt.serializer(), """{"business":{"name":"B"},"receiptNo":1,"number":1,"issuedAt":0,
+            "lines":[{"name":"Chips","qty":2,"unitPrice":8000,"lineTotal":16000}],"total":16000,"vat":2441,"net":13559,"vatRatePercent":18}""")
+        assertEquals(16_000L, receipt.subtotal); assertEquals(0L, receipt.discount)
     }
 
     @Test fun `non create op on unknown order yields null`() {

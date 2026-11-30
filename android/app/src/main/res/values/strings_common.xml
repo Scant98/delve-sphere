@@ -8,7 +8,7 @@
     <string name="err_cmd_forbidden">You are not allowed to do this.</string>
     <string name="err_cmd_nothing_to_send">Nothing new to send to the kitchen.</string>
     <string name="err_cmd_product_unavailable">This product is not available right now.</string>
-    <string name="err_cmd_has_payments">This order already has payments, so it cannot be voided.</string>
+    <string name="err_cmd_has_payments">This order already has payments, so it cannot be voided or discounted.</string>
     <string name="err_cmd_empty_order">The order is empty. Add items first.</string>
     <string name="err_cmd_unauthorized">Your session ended. Sign in again.</string>
     <string name="err_cmd_generic">Something went wrong. Try again.</string>

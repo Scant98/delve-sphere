@@ -65,6 +65,9 @@ class CounterViewModel(private val repo: PosRepository, private val saved: Saved
     fun pay(orderId: String, method: PaymentMethod, amount: Long, reference: String?) =
         runner.run { repo.pay(orderId, method, amount, reference) }
 
+    /** Order-level discount in TZS (0 removes it); SPEC section 3. */
+    fun setDiscount(orderId: String, amount: Long, reason: String?) = runner.run { repo.setDiscount(orderId, amount, reason) }
+
     fun voidOrder(orderId: String, reason: String) = runner.run(onSuccess = ::closeDetail) { repo.voidOrder(orderId, reason) }
 
     fun voidItem(orderId: String, itemId: String) = runner.run { repo.voidItem(orderId, itemId) }

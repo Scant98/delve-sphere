@@ -11,12 +11,17 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -31,6 +36,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -43,6 +50,7 @@ import com.delve.pos.domain.Business
 import com.delve.pos.domain.Order
 import com.delve.pos.domain.OrderStatus
 import com.delve.pos.domain.OrderType
+import com.delve.pos.domain.Role
 import com.delve.pos.domain.Vertical
 import com.delve.pos.domain.balance
 import com.delve.pos.ui.common.BusyButton
@@ -52,6 +60,7 @@ import com.delve.pos.ui.common.ComposerActions
 import com.delve.pos.ui.common.EmptyState
 import com.delve.pos.ui.common.Pill
 import com.delve.pos.ui.common.SaleComposer
+import com.delve.pos.ui.common.TouchTarget
 import com.delve.pos.ui.common.elapsedText
 import com.delve.pos.ui.common.rememberNowMs
 import com.delve.pos.domain.Money
@@ -94,6 +103,8 @@ fun CounterScreen(repo: PosRepository) {
     val toPay = remember(billing, open) { ordersToPay(billing, open) }
     val orderLookup = remember(billing, open, today) { (billing + open + today).associateBy { it.id } }
     val role = session?.staff?.role
+    // Pay and Discount share the same roles (cashier/manager/owner, SPEC section 5); the waiter module never gets here.
+    val canPay = role != null && role != Role.Waiter && role != Role.Kitchen
     val summary = daySummary(today)
 
     BackHandler(enabled = detailId != null && tab != CounterTab.NewSale) { vm.closeDetail() }
@@ -142,16 +153,20 @@ fun CounterScreen(repo: PosRepository) {
                         val detail = detailId?.let { orderLookup[it] }
                         val emptyText = if (tab == CounterTab.ToPay) R.string.counter_nothing_to_pay else R.string.counter_nothing_today
                         val listPane: @Composable (Modifier) -> Unit = { m ->
-                            OrderList(list, tableNames, staffNames, now, selectedId = if (wide) detailId else null, emptyText = emptyText, onClick = { vm.openDetail(it.id) }, modifier = m)
+                            Column(m) {
+                                if (tab == CounterTab.Today) ShareSummaryButton(biz, today, Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp))
+                                OrderList(list, tableNames, staffNames, now, selectedId = if (wide) detailId else null, emptyText = emptyText, onClick = { vm.openDetail(it.id) }, modifier = Modifier.weight(1f).fillMaxWidth())
+                            }
                         }
                         val detailPane: @Composable (Modifier) -> Unit = { m ->
                             if (detail == null) Box(m, contentAlignment = Alignment.Center) { Text(stringResource(R.string.counter_select_order), color = MaterialTheme.colorScheme.onSurfaceVariant) }
                             else OrderDetail(
                                 business = biz, order = detail, tableName = detail.tableId?.let(tableNames::get), staffName = staffNames[detail.staffId] ?: detail.staffName,
-                                canVoid = role?.isManagerOrOwner == true, canPay = role != null && role != com.delve.pos.domain.Role.Waiter && role != com.delve.pos.domain.Role.Kitchen, busy = busy,
+                                canVoid = role?.isManagerOrOwner == true, canPay = canPay, busy = busy,
                                 onBack = if (wide) null else vm::closeDetail, onPay = { vm.openPay(detail.id) },
                                 onVoidOrder = { reason -> vm.voidOrder(detail.id, reason) }, onVoidItem = { itemId -> vm.voidItem(detail.id, itemId) },
                                 modifier = m,
+                                canDiscount = canPay, onDiscount = { amount, reason -> vm.setDiscount(detail.id, amount, reason) },
                             )
                         }
                         if (wide) Row(Modifier.fillMaxSize()) { listPane(Modifier.weight(0.8f).fillMaxSize()); detailPane(Modifier.weight(1.2f).fillMaxSize()) }
@@ -170,7 +185,29 @@ fun CounterScreen(repo: PosRepository) {
             staffName = staffNames[payOrder.staffId] ?: payOrder.staffName, busy = busy,
             onPay = { m, amount, ref -> vm.pay(payOrder.id, m, amount, ref) },
             onDismiss = { vm.closePay(); if (payOrder.status == OrderStatus.Paid) vm.closeDetail() },
+            canDiscount = canPay, onDiscount = { amount, reason -> vm.setDiscount(payOrder.id, amount, reason) },
         )
+    }
+}
+
+/** Today tab: shares the plain-text day summary (SPEC section 9) through the same share sheet as a receipt. Built on tap, from local data. */
+@Composable
+private fun ShareSummaryButton(business: Business, today: List<Order>, modifier: Modifier = Modifier) {
+    val ctx = LocalContext.current
+    val res = LocalResources.current
+    OutlinedButton(
+        onClick = {
+            val s = SummaryStrings(
+                heading = res.getString(R.string.summary_heading), date = res.getString(R.string.summary_date), paidOrders = res.getString(R.string.summary_paid_orders),
+                gross = res.getString(R.string.summary_gross), vat = { rate -> res.getString(R.string.vat_incl, rate) }, discounts = res.getString(R.string.summary_discounts),
+                byMethod = res.getString(R.string.summary_by_method), generated = res.getString(R.string.summary_generated), method = { m -> res.getString(m.labelRes()) },
+            )
+            shareText(ctx, DaySummaryText.build(business, today, System.currentTimeMillis(), s), res.getString(R.string.summary_share_subject, business.name))
+        },
+        modifier = modifier.fillMaxWidth().heightIn(min = TouchTarget), shape = MaterialTheme.shapes.medium,
+    ) {
+        Icon(Icons.Filled.Share, null, Modifier.size(18.dp))
+        Text(stringResource(R.string.action_share_summary), Modifier.padding(start = 8.dp), style = MaterialTheme.typography.titleSmall)
     }
 }
 

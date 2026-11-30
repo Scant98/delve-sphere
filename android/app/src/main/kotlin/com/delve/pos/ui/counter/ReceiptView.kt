@@ -88,6 +88,7 @@ fun rememberReceiptText(business: Business, order: Order, tableName: String?, st
                 vat = { rate -> res.getString(R.string.vat_incl, rate) }, paid = g(R.string.receipt_paid), change = g(R.string.receipt_change),
                 balance = g(R.string.receipt_balance), noteLabel = g(R.string.note_label), notFiscal = g(R.string.receipt_not_fiscal),
                 method = { m -> res.getString(m.labelRes()) },
+                subtotal = g(R.string.subtotal), discount = g(R.string.discount),
             ),
         )
     }

@@ -7,7 +7,9 @@ import com.delve.pos.domain.Snapshot
 import com.delve.pos.domain.Staff
 import com.delve.pos.domain.Business
 import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.serialization.KSerializer
@@ -107,7 +109,8 @@ class ApiClient(
             .build()
         return try {
             http.newCall(request).await().use { resp ->
-                val text = resp.body.string()
+                // The callback resumes us on the caller's dispatcher (often Main); a chunked body is still read from the socket here.
+                val text = withContext(Dispatchers.IO) { resp.body.string() }
                 if (resp.isSuccessful) ApiResult.Ok(text, resp.code) else parseError(resp.code, text)
             }
         } catch (e: IOException) {

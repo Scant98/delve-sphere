@@ -46,17 +46,19 @@ import com.delve.pos.ui.common.toLines
 import com.delve.pos.ui.common.totals
 
 /**
- * One order for the cashier: lines, VAT, payments, and the actions. Open/billing: Pay (+ Void for manager/owner, only without payments).
- * Paid: receipt + share. Void: the reason.
+ * One order for the cashier: lines, VAT, payments, and the actions. Open/billing: Pay (+ Discount before the first payment;
+ * + Void for manager/owner, only without payments). Paid: receipt + share. Void: the reason.
  */
 @Composable
 fun OrderDetail(
     business: Business, order: Order, tableName: String?, staffName: String?, canVoid: Boolean, canPay: Boolean, busy: Boolean,
     onBack: (() -> Unit)?, onPay: () -> Unit, onVoidOrder: (String) -> Unit, onVoidItem: (String) -> Unit, modifier: Modifier = Modifier,
+    canDiscount: Boolean = false, onDiscount: (Long, String?) -> Unit = { _, _ -> },
 ) {
     val c = MaterialTheme.colorScheme
     var voidReason by rememberSaveable { mutableStateOf(false) }
     var voidItemId by rememberSaveable { mutableStateOf<String?>(null) }
+    var discountDialog by rememberSaveable { mutableStateOf(false) }
     val active = order.status == OrderStatus.Open || order.status == OrderStatus.Billing
     val title = orderTitle(order, tableName)
 
@@ -111,16 +113,29 @@ fun OrderDetail(
                     stringResource(R.string.action_pay, Money.format(order.balance)), onClick = onPay,
                     enabled = order.total > 0, busy = busy, modifier = Modifier.fillMaxWidth(),
                 )
-                if (canVoid && order.payments.isEmpty()) OutlinedButton(
-                    onClick = { voidReason = true }, enabled = !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = c.error), shape = MaterialTheme.shapes.medium,
-                ) { Text(stringResource(R.string.action_void_order)) }
+                // Discount and Void both need an order without payments (SPEC section 5).
+                val showDiscount = canDiscount && order.payments.isEmpty() && order.subtotal > 0
+                val showVoid = canVoid && order.payments.isEmpty()
+                if (showDiscount || showVoid) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (showDiscount) OutlinedButton(
+                        onClick = { discountDialog = true }, enabled = !busy, modifier = Modifier.weight(1f).heightIn(min = 52.dp),
+                        shape = MaterialTheme.shapes.medium,
+                    ) { Text(stringResource(R.string.action_discount)) }
+                    if (showVoid) OutlinedButton(
+                        onClick = { voidReason = true }, enabled = !busy, modifier = Modifier.weight(1f).heightIn(min = 52.dp),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = c.error), shape = MaterialTheme.shapes.medium,
+                    ) { Text(stringResource(R.string.action_void_order)) }
+                }
             }
             order.status == OrderStatus.Paid -> ReceiptCard(business, order, tableName, staffName)
             else -> Text(stringResource(R.string.void_reason_shown, order.voidReason ?: "-"), color = c.onSurfaceVariant)
         }
     }
 
+    if (discountDialog) DiscountDialog(
+        subtotal = order.subtotal, currentDiscount = order.discount, currentReason = order.discountReason,
+        onApply = { amount, reason -> discountDialog = false; onDiscount(amount, reason) }, onDismiss = { discountDialog = false },
+    )
     if (voidReason) TextPromptDialog(
         title = stringResource(R.string.void_order_title), label = stringResource(R.string.void_reason_label), initial = "",
         confirmLabel = stringResource(R.string.action_void_order), required = true, maxLength = 200,

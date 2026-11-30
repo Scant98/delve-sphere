@@ -47,6 +47,16 @@ fun nextStatus(status: ItemStatus): ItemStatus? = when (status) {
     else -> null
 }
 
+/** Ids of the items currently in status `new` (the alert watches only this column). */
+fun newItemIds(items: List<KitchenItem>): Set<String> = items.filter { it.item.status == ItemStatus.New }.map { it.item.id }.toSet()
+
+/**
+ * Items that entered `new` since the previous board state: in [currentNewIds] but not in [previousNewIds].
+ * A null [previousNewIds] is the first list after opening the board (the initial snapshot never alerts).
+ */
+fun newlyNew(previousNewIds: Set<String>?, currentNewIds: Set<String>): Set<String> =
+    if (previousNewIds == null) emptySet() else currentNewIds - previousNewIds
+
 /**
  * Remembers which keys (item ids) were already on screen so an item that appears later can be highlighted for [highlightMs].
  * The first update is the baseline (opening the screen must not flash everything).

@@ -1,7 +1,9 @@
 package com.delve.pos.ui.kitchen
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -11,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -18,6 +21,8 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -37,6 +42,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -50,6 +56,7 @@ import com.delve.pos.domain.OrderType
 import com.delve.pos.ui.common.CollectMessages
 import com.delve.pos.ui.common.EmptyState
 import com.delve.pos.ui.common.Pill
+import com.delve.pos.ui.common.TouchTarget
 import com.delve.pos.ui.common.elapsedText
 import com.delve.pos.ui.common.rememberNowMs
 import com.delve.pos.ui.theme.accentFill
@@ -70,10 +77,20 @@ fun KitchenScreen(repo: PosRepository) {
     val tracker = remember { FreshTracker(highlightMs = 15_000) }
     var fresh by remember { mutableStateOf(emptySet<String>()) }
     var tab by rememberSaveable { mutableIntStateOf(0) }
+    val soundOn by repo.kitchenSound.collectAsStateWithLifecycle()
+    // Ids in `new` at the last list; null until the first list (the snapshot shown on opening never beeps). Reset with the screen.
+    var knownNew by remember { mutableStateOf<Set<String>?>(null) }
     CollectMessages(vm.runner, snackbar)
     KeepScreenOn()
     LaunchedEffect(tickets, now, loaded != null) {
         if (loaded != null) fresh = tracker.update(items.map { it.item.id }.toSet(), now) // by item id: moving to Preparing/Ready is not "new"
+    }
+    LaunchedEffect(loaded) {
+        val list = loaded ?: return@LaunchedEffect
+        val current = newItemIds(list)
+        val entered = newlyNew(knownNew, current)
+        knownNew = current
+        if (entered.isNotEmpty() && soundOn) playNewTicketTone() // one tone per batch, however many items a ticket has
     }
 
     Scaffold(
@@ -81,32 +98,50 @@ fun KitchenScreen(repo: PosRepository) {
         snackbarHost = { SnackbarHost(snackbar) },
     ) { inner ->
         BoxWithConstraints(Modifier.padding(inner).fillMaxSize()) {
-            if (maxWidth >= 720.dp) {
-                Row(Modifier.fillMaxSize().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    COLUMNS.forEach { status ->
-                        Column(Modifier.weight(1f)) {
-                            Text(
-                                "${stringResource(status.columnRes())} (${tickets[status].orEmpty().size})",
-                                Modifier.padding(horizontal = 8.dp, vertical = 10.dp), style = MaterialTheme.typography.titleLarge,
-                            )
-                            TicketList(status, tickets[status].orEmpty(), now, fresh, vm)
+            val wide = maxWidth >= 720.dp
+            Column(Modifier.fillMaxSize()) {
+                Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.weight(1f)) {
+                        if (!wide) PrimaryTabRow(selectedTabIndex = tab, containerColor = MaterialTheme.colorScheme.surface) {
+                            COLUMNS.forEachIndexed { i, status ->
+                                Tab(
+                                    selected = tab == i, onClick = { tab = i }, modifier = Modifier.heightIn(min = 56.dp),
+                                    text = { Text("${stringResource(status.columnRes())} (${tickets[status].orEmpty().size})", style = MaterialTheme.typography.titleSmall) },
+                                )
+                            }
                         }
                     }
+                    SoundToggle(soundOn, onToggle = { repo.setKitchenSound(!soundOn) })
                 }
-            } else {
-                Column(Modifier.fillMaxSize()) {
-                    PrimaryTabRow(selectedTabIndex = tab, containerColor = MaterialTheme.colorScheme.surface) {
-                        COLUMNS.forEachIndexed { i, status ->
-                            Tab(
-                                selected = tab == i, onClick = { tab = i }, modifier = Modifier.heightIn(min = 56.dp),
-                                text = { Text("${stringResource(status.columnRes())} (${tickets[status].orEmpty().size})", style = MaterialTheme.typography.titleSmall) },
-                            )
+                if (wide) {
+                    Row(Modifier.fillMaxSize().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        COLUMNS.forEach { status ->
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    "${stringResource(status.columnRes())} (${tickets[status].orEmpty().size})",
+                                    Modifier.padding(horizontal = 8.dp, vertical = 10.dp), style = MaterialTheme.typography.titleLarge,
+                                )
+                                TicketList(status, tickets[status].orEmpty(), now, fresh, vm)
+                            }
                         }
                     }
+                } else {
                     TicketList(COLUMNS[tab], tickets[COLUMNS[tab]].orEmpty(), now, fresh, vm)
                 }
             }
         }
+    }
+}
+
+/** Mute / unmute the new-ticket tone (persisted per device, SPEC section 9). */
+@Composable
+private fun SoundToggle(on: Boolean, onToggle: () -> Unit) {
+    IconButton(onClick = onToggle, modifier = Modifier.padding(horizontal = 4.dp).size(TouchTarget)) {
+        Icon(
+            painterResource(if (on) R.drawable.ic_volume_up else R.drawable.ic_volume_off),
+            stringResource(if (on) R.string.kitchen_sound_on else R.string.kitchen_sound_off),
+            tint = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 

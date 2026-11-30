@@ -37,6 +37,31 @@
     <string name="pay_confirm">Thibitisha</string>
     <string name="pay_success_title">Imelipwa yote</string>
 
+    <!-- Discount -->
+    <string name="action_discount">Punguzo</string>
+    <string name="discount_title">Punguzo</string>
+    <string name="subtotal">Jumla ndogo</string>
+    <string name="discount">Punguzo</string>
+    <string name="discount_with_reason">Punguzo (%1$s)</string>
+    <string name="discount_percent">%1$d%%</string>
+    <string name="discount_amount">Kiasi cha punguzo (TZS)</string>
+    <string name="discount_reason">Sababu (si lazima)</string>
+    <string name="discount_total_after">Jumla baada ya punguzo</string>
+    <string name="discount_err_too_big">Punguzo haliwezi kuzidi jumla ndogo.</string>
+    <string name="action_apply_discount">Weka</string>
+    <string name="action_remove_discount">Ondoa punguzo</string>
+
+    <!-- Day summary -->
+    <string name="action_share_summary">Tuma muhtasari</string>
+    <string name="summary_share_subject">Muhtasari wa siku - %1$s</string>
+    <string name="summary_heading">Muhtasari wa siku</string>
+    <string name="summary_date">Tarehe</string>
+    <string name="summary_paid_orders">Oda zilizolipwa</string>
+    <string name="summary_gross">Mauzo jumla</string>
+    <string name="summary_discounts">Punguzo</string>
+    <string name="summary_by_method">Mapato kwa njia ya malipo</string>
+    <string name="summary_generated">Imetolewa</string>
+
     <!-- Receipt (also the shared text) -->
     <string name="receipt_no_label">Risiti namba %1$s</string>
     <string name="receipt_pending">inasubiri</string>

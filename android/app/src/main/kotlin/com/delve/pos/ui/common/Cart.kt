@@ -20,7 +20,8 @@ data class LineUi(
     val isDraft get() = status == ItemStatus.Draft
 }
 
-data class Totals(val total: Long, val vat: Long)
+/** [subtotal]/[discount] only matter when a discount is set (SPEC section 3); a plain cart has subtotal == total. */
+data class Totals(val total: Long, val vat: Long, val subtotal: Long = total, val discount: Long = 0, val discountReason: String? = null)
 
 /** Pure cart math (SPEC section 3 via [Money]); immutable, so it is trivially testable and safe to keep in saved state. */
 object Cart {
@@ -59,4 +60,4 @@ fun Order.toLines(): List<LineUi> = items.filter { !it.voided }.map { it.toUi() 
 
 fun OrderItem.toUi() = LineUi(id, productId, name, unitPrice, qty, note?.ifBlank { null }, status)
 
-val Order.totals get() = Totals(total, vat)
+val Order.totals get() = Totals(total, vat, subtotal, discount, discountReason)

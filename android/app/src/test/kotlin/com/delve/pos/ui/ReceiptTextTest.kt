@@ -2,6 +2,7 @@ package com.delve.pos.ui
 
 import com.delve.pos.Fixtures
 import com.delve.pos.domain.ItemStatus
+import com.delve.pos.domain.Money
 import com.delve.pos.domain.Order
 import com.delve.pos.domain.OrderItem
 import com.delve.pos.domain.OrderStatus
@@ -23,6 +24,7 @@ class ReceiptTextTest {
         vat = { "VAT $it% (incl.)" }, paid = "Paid", change = "Change", balance = "Balance due", noteLabel = "Note",
         notFiscal = "Not a TRA fiscal receipt",
         method = { m -> when (m) { PaymentMethod.MPesa -> "M-Pesa"; PaymentMethod.Cash -> "Cash"; else -> m.id } },
+        subtotal = "Subtotal", discount = "Discount",
     )
     private val business = Fixtures.business.copy(
         name = "Mama Ntilie Bistro", tin = "123-456-789", address = "Samora Ave, Dar es Salaam", phone = "+255 700 000 000", receiptFooter = "Asante, karibu tena!",
@@ -79,6 +81,27 @@ class ReceiptTextTest {
         assertEquals("** Not a TRA fiscal receipt **", lines.last())
         assertFalse(text.contains("Cancelled thing"))
         assertFalse(text.contains("Balance due"))
+    }
+
+    @Test fun discountRowsAppearOnlyWhenDiscounted() {
+        val plain = ReceiptText.build(business, paid(), "T3", null, en)
+        assertFalse(plain.contains("Subtotal")); assertFalse(plain.contains("Discount"))
+
+        // 17,500 - 1,750 = 15,750; the two 10,000 payments now give 4,250 change
+        val discounted = paid().copy(discount = 1_750, discountReason = "Regular").withTotals(18)
+        val text = ReceiptText.build(business, discounted, "T3", null, en)
+        val lines = text.lines()
+        val i = lines.indexOfFirst { it.startsWith("Subtotal") }
+        assertTrue(i > 0)
+        assertTrue(lines[i].endsWith("TZS 17,500"))
+        assertTrue(lines[i + 1], lines[i + 1].startsWith("Discount (Regular)") && lines[i + 1].endsWith("TZS -1,750"))
+        assertTrue(lines[i + 2], lines[i + 2].startsWith("TOTAL") && lines[i + 2].endsWith("TZS 15,750"))
+        assertTrue(text.contains("VAT 18% (incl.)") && text.contains(Money.format(Money.vat(15_750, 18))))
+        assertTrue(text.contains("Change") && text.contains("TZS 4,250"))
+        lines.forEach { assertTrue("too wide: '$it'", it.length <= ReceiptText.WIDTH) }
+
+        val noReason = ReceiptText.build(business, paid().copy(discount = 500).withTotals(18), "T3", null, en)
+        assertTrue(noReason.lines().any { it.startsWith("Discount ") && !it.contains("(") && it.endsWith("TZS -500") })
     }
 
     @Test fun everyLineFitsTheWidth() {

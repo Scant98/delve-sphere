@@ -130,6 +130,37 @@ class OrderCommandsTest {
         cmd.voidItem(o.id, itemId); assertEquals(0L, store.orders[o.id]!!.order.total)
     }
 
+    @Test fun `discount is for cashiers only, before any payment and within the subtotal, and zero clears it`() = runBlocking {
+        val o = cmd.createOrder(OrderType.Counter, null, null, null, listOf(NewItem("p-chips", 2))) // 16,000
+        rejected("forbidden") { cmd.setDiscount(o.id, 1_600) } // waiter
+        role = Role.Cashier
+        rejected("invalid") { cmd.setDiscount(o.id, 16_001) }
+        rejected("invalid") { cmd.setDiscount(o.id, -1) }
+        rejected("not_found") { cmd.setDiscount("ghost", 1) }
+        cmd.setDiscount(o.id, 1_600, "  regular  ")
+        var local = store.orders[o.id]!!.order
+        assertEquals(1_600L, local.discount); assertEquals(16_000L, local.subtotal); assertEquals(14_400L, local.total); assertEquals("regular", local.discountReason)
+        val e = store.outbox.values.last()
+        assertEquals("POST", e.method); assertEquals("/orders/${o.id}/discount", e.path); assertEquals("""{"amount":1600,"reason":"regular"}""", e.body)
+        cmd.setDiscount(o.id, 0, "ignored with zero")
+        local = store.orders[o.id]!!.order
+        assertEquals(0L, local.discount); assertEquals(null, local.discountReason); assertEquals(16_000L, local.total)
+        assertEquals("""{"amount":0}""", store.outbox.values.last().body)
+        cmd.pay(o.id, PaymentMethod.Cash, 1_000)
+        rejected("has_payments") { cmd.setDiscount(o.id, 500) }
+        cmd.pay(o.id, PaymentMethod.Cash, 15_000)
+        rejected("order_closed") { cmd.setDiscount(o.id, 500) }
+    }
+
+    @Test fun `a discounted order is paid in full at the discounted total`() = runBlocking {
+        role = Role.Manager
+        val o = cmd.createOrder(OrderType.Counter, null, null, null, listOf(NewItem("p-chips", 2)))
+        cmd.setDiscount(o.id, 1_600, null) // 10 %
+        cmd.pay(o.id, PaymentMethod.Cash, 14_400)
+        val local = store.orders[o.id]!!.order
+        assertEquals(OrderStatus.Paid, local.status); assertEquals(14_400L, local.paid); assertEquals(0L, local.paid - local.total)
+    }
+
     @Test fun `queued ops decode back to the same command (basis of rebase)`() = runBlocking {
         val o = cmd.createOrder(OrderType.Counter, null, "Asha", null, listOf(NewItem("p-chips")))
         val op = PosJson.decodeFromString(Op.serializer(), store.outbox.values.single().op)

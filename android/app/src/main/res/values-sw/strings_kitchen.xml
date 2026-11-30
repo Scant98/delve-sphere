@@ -14,4 +14,6 @@
     <string name="action_ready">Tayari</string>
     <string name="action_start_all">Anza zote</string>
     <string name="action_all_ready">Zote tayari</string>
+    <string name="kitchen_sound_on">Sauti ya oda mpya imewashwa. Gusa kuzima.</string>
+    <string name="kitchen_sound_off">Sauti ya oda mpya imezimwa. Gusa kuwasha.</string>
 </resources>

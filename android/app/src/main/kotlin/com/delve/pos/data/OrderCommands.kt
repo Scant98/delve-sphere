@@ -92,6 +92,16 @@ class OrderCommands(
         Op.Pay(orderId, newId(), method, amount, reference?.ifBlank { null }, s.staff.id, now(), store.skipKitchenProductIds())
     }
 
+    /** Order-level discount (SPEC section 3): cashier/manager/owner, open/billing orders, before any payment, 0..subtotal. `0` clears it. */
+    suspend fun setDiscount(orderId: String, amount: Long, reason: String? = null) = mutate(orderId) { order ->
+        val s = requireSession()
+        if (s.staff.role == Role.Waiter || s.staff.role == Role.Kitchen) throw CommandRejected("forbidden")
+        if (order.status.isClosed) throw CommandRejected("order_closed")
+        if (order.payments.isNotEmpty()) throw CommandRejected("has_payments")
+        if (amount < 0 || amount > order.subtotal) throw CommandRejected("invalid", "discount must be between 0 and the subtotal")
+        Op.SetDiscount(orderId, amount, reason?.trim()?.ifBlank { null }?.take(MAX_DISCOUNT_REASON)?.takeIf { amount > 0 })
+    }
+
     suspend fun voidOrder(orderId: String, reason: String? = null) = mutate(orderId) { order ->
         val s = requireSession()
         if (!s.staff.role.isManagerOrOwner) throw CommandRejected("forbidden")
@@ -142,4 +152,6 @@ class OrderCommands(
     }
 
     private fun requireSession(): Session = session() ?: throw CommandRejected("unauthorized", "not logged in")
+
+    companion object { const val MAX_DISCOUNT_REASON = 100 }
 }

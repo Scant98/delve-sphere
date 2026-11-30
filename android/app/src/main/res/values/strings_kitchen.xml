@@ -14,4 +14,6 @@
     <string name="action_ready">Ready</string>
     <string name="action_start_all">Start all</string>
     <string name="action_all_ready">All ready</string>
+    <string name="kitchen_sound_on">New-ticket sound is on. Tap to mute.</string>
+    <string name="kitchen_sound_off">New-ticket sound is muted. Tap to unmute.</string>
 </resources>

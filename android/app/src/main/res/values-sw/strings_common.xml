@@ -8,7 +8,7 @@
     <string name="err_cmd_forbidden">Huruhusiwi kufanya hili.</string>
     <string name="err_cmd_nothing_to_send">Hakuna kipya cha kutuma jikoni.</string>
     <string name="err_cmd_product_unavailable">Bidhaa hii haipatikani kwa sasa.</string>
-    <string name="err_cmd_has_payments">Oda hii ina malipo tayari, haiwezi kufutwa.</string>
+    <string name="err_cmd_has_payments">Oda hii ina malipo tayari, haiwezi kufutwa wala kupewa punguzo.</string>
     <string name="err_cmd_empty_order">Oda ni tupu. Ongeza bidhaa kwanza.</string>
     <string name="err_cmd_unauthorized">Kikao chako kimeisha. Ingia tena.</string>
     <string name="err_cmd_generic">Hitilafu imetokea. Jaribu tena.</string>
