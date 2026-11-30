@@ -45,6 +45,7 @@ closedAt); the small catalog (business/staff/category/product/table) is one gene
 4. **Rebase**: server state always wins, but still-pending outbox ops are re-applied on top of every snapshot/event/response for their order
    (`Optimistic.apply`, pure + idempotent), so offline work never disappears from the screen.
 5. `ConnectivityManager` callback kicks the flusher/stream immediately when the network returns.
+6. `ApiClient` reads response bodies on `Dispatchers.IO`: OkHttp resumes the coroutine on the caller's dispatcher (Main for UI-started calls such as logout) and a chunked body is still read from the socket at that point.
 
 ## Using the repository from a module screen
 Screens take only `PosRepository`. Read with `repo.xyz.collectAsStateWithLifecycle(initial)`; write with the suspend commands (they throw
@@ -61,9 +62,15 @@ Show `Money.format(x)` for amounts; never compute VAT yourself (`Order.total/vat
 ## Module screens (`ui/waiter`, `ui/counter`, `ui/kitchen`, shared `ui/common`)
 - **Waiter**: floor (tables by zone, free / occupied + total + age / billing, "Ready" badges, takeaway checks) -> order screen. A new order lives in a local cart (saved state) and is only created when it is sent
   to the kitchen (create + send, single-flight), so backing out never leaves empty orders. Drafts of an existing order are real draft items. Sent items are locked for waiters; manager/owner can void them.
-- **Counter**: *To pay* (billing first, then open, longest waiting first), *New sale* (quick sale: counter/takeaway; retail = the whole app), *Today* (receipts). Pay sheet: split payments, keypad, quick cash,
+- **Counter**: *To pay* (billing first, then open, longest waiting first), *New sale* (quick sale: counter/takeaway; retail = the whole app), *Today* (receipts + **Share summary**). Pay sheet: split payments, keypad, quick cash,
   reference for non-cash, live change; then receipt preview + **Share receipt** (text, built from local data; "Not a TRA fiscal receipt"). Debug builds also log the share text under tag `DELVE_RECEIPT`.
+- **Discount** (SPEC section 3): order detail and pay sheet offer **Discount** until the first payment (cashier/manager/owner; never in the waiter module). `DiscountDialog`: 5/10/15/20 % chips
+  (`PayMath.percentOf`, half up, the TZS amount is what is sent), typed amount, optional reason (<= 100), live total, **Remove discount**. `Op.SetDiscount` -> `POST /orders/:id/discount`, optimistic
+  `withTotals` (discount clamped to the subtotal, VAT on the discounted total). Subtotal / Discount (reason) / Total rows appear only when `discount > 0` (detail, pay sheet, receipt text). Orders from an
+  older server decode with `subtotal = Σ lines`, `discount = 0`.
+- **Day summary**: Today tab **Share summary** -> `DaySummaryText.build` (business, EAT date, paid orders, gross, VAT, discounts, takings per method with change netted off cash like the server reports) through the same share intent as the receipt.
 - **Kitchen**: New / Preparing / Ready (tabs on phones, columns from 720 dp), age colours (>10 min warn, >20 min critical), new-ticket highlight, keeps the screen on.
+  **New-ticket sound**: a short `ToneGenerator` beep (no assets) when an item enters `new` after the first list (`newlyNew`, pure); mute/unmute icon on the board, persisted per device (`Settings.kitchenSound`, default on).
 - ViewModels (`WaiterViewModel`, `CounterViewModel`, `KitchenViewModel`) are thin: UI state in `SavedStateHandle`, commands through `CommandRunner` (single-flight `run` for Send/Pay/Charge, serialized `queue` for taps; every
   `CommandRejected` code becomes a snackbar via `errorRes`). Pure, unit-tested logic: `Cart`, `PayMath`, `ReceiptText`, `KitchenBoard`, `TableGrouping`, `CounterSort`.
 - Run the Compose UI tests (no server needed): `./gradlew connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.delve.pos.ui.ModuleScreensUiTest`.
@@ -99,6 +106,8 @@ event application (idempotency, ordering, stale versions, rebase, snapshot), SSE
 via curl appears live), `09`/`10` (offline indicator, Swahili), `11` (reconnect), `12` (release build rejects `http://`).
 `80`-`84` theme picker (login, each theme) and the light login; `85`-`88` Mist: new sale, M-Pesa split pay sheet, Today list with method chips, receipt
 with "Paid by M-Pesa, Cash"; `89`-`92` Carbon: in-app picker, same receipt, pay sheet after the server disabled Card + HaloPesa (only enabled channels offered).
+`93`-`98` discount + day summary: dialog (10 %, reason), order detail and pay sheet with Subtotal / Discount / Total, receipt with the discount rows, Today tab **Share summary** and the share sheet;
+`99`-`101` kitchen: sound toggle on, a new ticket arriving (tone played), muted.
 
 ## Out of scope / known gaps
 No TRA fiscal integration, direct mobile-money/card APIs, ESC/POS printing, inventory, split-item bills, multi-branch (SPEC section 10). Sync only runs while the app process is alive

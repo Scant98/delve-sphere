@@ -24,6 +24,12 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   // Dev only: LAN hosts (phones, the Android app) allowed to reach dev resources/HMR. Comma-separated, e.g. 192.168.1.20
   allowedDevOrigins: process.env.DEV_ORIGINS?.split(",").map((s) => s.trim()).filter(Boolean),
+  experimental: {
+    // Dev only: don't restore Turbopack's compile state from .next/dev/cache between `next dev` runs. When a dev server is
+    // killed abruptly (low memory, Ctrl-C mid-write) the restored state can be inconsistent, and the browser then reloads
+    // endlessly ("HMR hash mismatch"). A cold start costs a few seconds; production builds keep their cache.
+    turbopackFileSystemCacheForDev: false,
+  },
   async headers() {
     return [
       { source: "/api/:path*", headers: [...common, { key: "Content-Security-Policy", value: "default-src 'none'; frame-ancestors 'none'" }] },

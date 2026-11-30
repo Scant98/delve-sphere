@@ -29,7 +29,7 @@ JSON, camelCase, epoch-ms times, integer TZS. Errors: `{ "error": "<code>", "mes
 | 409 | `order_closed` `overpay` `empty_order` `nothing_to_send` `product_unavailable` `invalid_transition` `has_payments` `not_paid` `id_conflict` `username_taken` `last_owner` `self_delete` |
 | 410 `gone` | event cursor outside retention (or ahead of the server) -> re-fetch `/snapshot` |
 | 413 | body > 256 KB |
-| 422 `invalid` | well-formed but not allowed (retail `dine_in`, unknown table/product, SSRF-rejected webhook URL, report range > 93 days) |
+| 422 `invalid` | well-formed but not allowed (retail `dine_in`, unknown table/product, discount above the subtotal, SSRF-rejected webhook URL, report range > 93 days) |
 | 429 `rate_limited` | login failures (has `Retry-After`), too many SSE streams |
 
 Success statuses: creating calls (`POST /orders`, `/orders/:id/items`, `/orders/:id/payments`, catalog `PUT`) return **201 when something was created, 200 on an idempotent replay** (same body, no side effects). Everything else is 200. List endpoints (`GET /orders`, `GET /webhooks`, `.../deliveries`) return bare JSON arrays. `DELETE`s return `{"ok":true}`.
@@ -68,6 +68,9 @@ curl -s -XPOST $B/orders/$ORDER/bill -H "$AUTH"
 
 # 5. cashier takes a split payment (cash + M-Pesa); the last one closes the order and assigns receiptNo
 CASH=$(curl -s $B/auth/login -H 'content-type: application/json' -d '{"businessCode":"DEMO","username":"cashier","pin":"333333"}' | jq -r .token)
+#    optional order-level discount first (cashier/manager/owner; before any payment): total = subtotal - amount, VAT on the new total
+curl -s $B/orders/$ORDER/discount -H "authorization: Bearer $CASH" -H 'content-type: application/json' \
+  -d '{"amount":2000,"reason":"Mteja wa kawaida"}'      # amount 0 clears it; 422 if amount > subtotal, 409 has_payments after a payment
 curl -s $B/orders/$ORDER/payments -H "authorization: Bearer $CASH" -H 'content-type: application/json' \
   -d "{\"id\":\"$(uuid)\",\"method\":\"cash\",\"amount\":5000}"
 curl -s $B/orders/$ORDER/payments -H "authorization: Bearer $CASH" -H 'content-type: application/json' \
@@ -142,9 +145,36 @@ def verify_delve(secret: str, raw_body: bytes, headers: dict, tolerance_s: int =
 - **Staff**: `DELETE /staff/:id` deactivates and emits `staff.upserted` with `active:false` (so clients can show/reactivate it). Managers can only manage cashier/waiter/kitchen accounts; only owners create/edit owners and managers; nobody can demote/deactivate themselves or the last owner. Changing a PIN or deactivating revokes that user's sessions.
 - **Catalog `DELETE`** archives; archiving a category archives its products. `PUT` on an archived id un-archives it. Product/table `PUT` is full replacement (omitted booleans reset to their defaults).
 - **Items**: editing/voiding items that would push `total` below what is already paid is `409 has_payments`. Voided drafts stay `draft`.
+- **Discounts** (`POST /orders/:id/discount {amount, reason?}`): one amount per order, stored as given and clamped to the current `subtotal` whenever items change (voiding items below the discount shrinks it; its reason is dropped when it reaches 0). Re-sending the same amount+reason is a no-op 200. Orders and receipts carry `subtotal`, `discount`, `discountReason?`; `total`, VAT, `overpay`/`paid` checks and reports use the discounted total, and `reports/summary.discounts` is Σ `discount` over the paid orders in range.
 - **VAT** is computed on read from `total` and the business rate; a paid order freezes its rate at payment time, so later rate changes never alter a receipt.
 - `tableId` on a non-`dine_in` order is ignored (not an error) so an offline client can never lose an order over it.
 - Login IP rate limiting needs `TRUST_PROXY=1` (client IP = `X-Real-IP` or last `X-Forwarded-For`, set by your reverse proxy). Without it only the per-user limit applies. `LOGIN_IP_LIMIT` (default 5) can be raised for restaurants where all staff share one NAT address.
+
+## Books
+
+Contract: SPEC §11; shapes: `src/lib/books.ts`. Owner/manager only (`setup`, settings, `close`, `reopen`: owner). Nothing here is ever sent to `/events` or webhooks.
+
+```bash
+# start the books (once); repeatable until a month is closed
+curl -X POST $B/books/setup -H "Authorization: Bearer $T" -H 'content-type: application/json' \
+  -d '{"from":"2026-11-01","balances":[{"code":"1000","amount":5000000},{"code":"2000","amount":450000}]}'
+# pay rent from the bank
+curl -X POST $B/books/money ... -d '{"id":"<uuid>","kind":"out","date":"2026-11-10","account":"1000","code":"6100","amount":600000,"memo":"Shop rent"}'
+# every statement for a month, beside the month before
+curl "$B/books/statements?from=2026-11-01&to=2026-11-30&compare=previous" -H "Authorization: Bearer $T"
+```
+
+| 409 code | Meaning |
+|---|---|
+| `books_not_set_up` | call `POST /books/setup` first |
+| `month_closed` `not_latest` `already_closed` `checks_failed` | month-end rules |
+| `has_entries` | set-up would move the start past existing entries |
+| `not_reversible` | sales, opening, reversals, or something still stands on it |
+| `duplicate_bill` `overpay` `product_linked` `has_stock` `not_enough` `counted` | suppliers and stock (`counted`: a stock count has already settled that day) |
+| `nothing_due` `earlier_month_due` `sdl_changed` `already_paid` `already_declared` `already_disposed` `depreciation_after` | payroll, assets, tax |
+| `system_account` `account_in_use` | chart of accounts |
+
+Statutory rates are in one file, `src/lib/payroll.ts`: check them each July. Back up before the first deploy of this version: migration v4 only adds tables and columns and runs by itself at start.
 
 ## Platform admin
 

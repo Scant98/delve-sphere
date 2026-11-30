@@ -28,10 +28,14 @@ cd ../android && export JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64
 
 **Payment channels**: each business enables the modes it accepts (cash, M-Pesa, Tigo Pesa / Mixx by Yas, Airtel Money, HaloPesa, card) in Settings; every paid order shows its mode of payment in lists, detail, receipt and reports. Orders and reports export to CSV.
 
+**Discounts and kitchen alerts**: a cashier or manager can give an order-level discount before payment (amount or percent preset; receipts show Subtotal / Discount / Total, reports total the discounts given); the kitchen board beeps when a new ticket arrives, with a per-device mute.
+
+**Books and financial statements** (web back-office, owner/manager; `SPEC.md` §11): one double-entry ledger per business. Till sales post themselves in the same transaction as the payment, so statements are live and always agree with the till. Profit & loss, balance sheet, cash flow, changes in equity, trial balance and property & equipment, for a month, quarter, year or any dates, with comparatives, CSV and a printable A4 pack. Around it: money in/out/transfers and cash counts, suppliers and bills, stock with counts, people, absences and payroll (PAYE, NSSF, WCF, SDL), assets and depreciation, VAT returns and income tax, month-end checks and closing. To start: open **Accounts & set-up**, choose the first day and enter what the business owned and owed.
+
 New customer: `npm run provision -- --name "Mgahawa X" --vertical restaurant --owner-name Asha --username asha --pin 123456 --sample` (or the `/provision` page).
 
 ## Test
-`cd web && npm test` (56: API, roles, tenant isolation, SSE, webhooks, SSRF) · `npm run test:start` (same against the production build) · `cd android && ./gradlew testDebugUnitTest lintDebug` (97 unit tests). Emulator evidence: `android/docs/evidence/`.
+`cd web && npm test` (170: API, roles, tenant isolation, SSE, webhooks, SSRF, and the books: ledger, statements, registers, month end) · `npm run test:start` (same against the production build) · `cd android && ./gradlew testDebugUnitTest lintDebug` (97 unit tests). Emulator evidence: `android/docs/evidence/`.
 
 ## Production notes
 - Run **one** Node process (`npm run build && npm start`) behind HTTPS (Caddy/nginx), set `TRUST_PROXY=1`, a strong `PROVISION_KEY`, persistent `DATA_DIR`, and back up the SQLite file (e.g. nightly `sqlite3 .backup`). Scaling out needs Postgres — not built.
@@ -41,4 +45,4 @@ New customer: `npm run provision -- --name "Mgahawa X" --vertical restaurant --o
 ## Not in v1 — decide before selling to tax-registered customers
 - **TRA fiscal receipts (EFD/VFD): not implemented.** Receipts are internal and say so. VAT-registered businesses in Tanzania need a TRA-compliant fiscal solution; the `order.upserted:paid` webhook is the integration point.
 - Mobile-money/card payments are **recorded** (cashier types the transaction ref), not initiated or verified with M-Pesa/Tigo/Airtel/Halo APIs.
-- No Bluetooth/ESC-POS printing (receipt is shared as text; printable page at `/receipt/<orderId>` on web), no inventory, no hotel/industrial verticals, no multi-branch, no WorkManager background sync (sync runs while the app is open).
+- No Bluetooth/ESC-POS printing (receipt is shared as text; printable page at `/receipt/<orderId>` on web), no hotel/industrial verticals, no multi-branch, no WorkManager background sync (sync runs while the app is open).
