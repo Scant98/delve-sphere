@@ -66,7 +66,8 @@ const delay = (ms: number) => ({ "--delay": `${ms}ms` }) as CSSProperties;
 
 export default async function Home() {
   const signedIn = (await cookies()).has("delve_session");
-  const account = signedIn ? { href: "/live", label: "Open back office" } : { href: "/login", label: "Log in" };
+  // SITE_ONLY=1: public website preview with the POS switched off, so there is nothing to log in to.
+  const account = process.env.SITE_ONLY === "1" ? null : signedIn ? { href: "/live", label: "Open back office" } : { href: "/login", label: "Log in" };
 
   return (
     <div className={`site min-h-dvh bg-paper text-ink ${figtree.className}`}>
@@ -83,11 +84,11 @@ export default async function Home() {
             </ul>
           </nav>
           <div className="ml-auto flex items-center gap-3">
-            <Link href={account.href} className={`${btn.navOutline} max-sm:hidden`}>{account.label}</Link>
+            {account && <Link href={account.href} className={`${btn.navOutline} max-sm:hidden`}>{account.label}</Link>}
             <a href={DEMO_HREF} className={`${btn.navInk} max-sm:hidden`}>Book a demo</a>
             <MobileMenu>
               {NAV.map((n) => <a key={n.href} href={n.href} className="block rounded-xl px-4 py-3 text-ink hover:bg-band">{n.label}</a>)}
-              <Link href={account.href} className="block rounded-xl px-4 py-3 text-ink hover:bg-band sm:hidden">{account.label}</Link>
+              {account && <Link href={account.href} className="block rounded-xl px-4 py-3 text-ink hover:bg-band sm:hidden">{account.label}</Link>}
               <a href={DEMO_HREF} className={`${btn.navInk} mt-2 w-full`}>Book a demo</a>
             </MobileMenu>
           </div>
@@ -224,7 +225,7 @@ export default async function Home() {
           </div>
           <FooterLinks title="Platform" links={[["Waiter app", "#features"], ["Counter", "#features"], ["Kitchen board", "#features"], ["Statements", "#features"]]} />
           <FooterLinks title="Businesses" links={[["Restaurants and cafés", "#businesses"], ["Shops and dukas", "#businesses"], ["Payments", "#payments"]]} />
-          <FooterLinks title="Account" links={[[account.label, account.href], ["Book a demo", DEMO_HREF]]} />
+          <FooterLinks title="Account" links={[...(account ? [[account.label, account.href] as [string, string]] : []), ["Book a demo", DEMO_HREF]]} />
         </Container>
         <Container>
           <div className="flex flex-col gap-3 border-t border-white/10 py-8 text-sm text-fog/60 md:flex-row md:justify-between">

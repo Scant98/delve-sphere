@@ -1,16 +1,26 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 
-// Optimistic redirect only: checks that a session cookie exists. Real auth is enforced by /api/v1.
+// Back-office pages: optimistic redirect to /login when there is no session cookie. Real auth is enforced by /api/v1.
+const APP = /^\/(live|kitchen|orders|menu|tables|staff|reports|settings|statements|money|suppliers|stock|people|assets|tax|month-end|journal|books|receipt)(\/|$)/;
+
 export function proxy(request: NextRequest) {
-  if (!request.cookies.has("delve_session")) {
+  const path = request.nextUrl.pathname;
+  // SITE_ONLY=1 (public website preview): only the marketing home page and its assets are served; the POS is switched off.
+  if (process.env.SITE_ONLY === "1") {
+    if (path === "/") return NextResponse.next();
+    if (path.startsWith("/api/")) return NextResponse.json({ error: { code: "not_found", message: "Not available on this site" } }, { status: 404 });
+    return NextResponse.redirect(new URL("/", request.url));
+  }
+  if (APP.test(path) && !request.cookies.has("delve_session")) {
     const url = new URL("/login", request.url);
-    url.searchParams.set("next", request.nextUrl.pathname);
+    url.searchParams.set("next", path);
     return NextResponse.redirect(url);
   }
   return NextResponse.next();
 }
 
 export const config = {
-  matcher: ["/live", "/kitchen", "/orders/:path*", "/menu", "/tables", "/staff", "/reports", "/settings", "/statements", "/money", "/suppliers", "/stock", "/people", "/assets", "/tax", "/month-end", "/journal", "/books", "/receipt/:path*"],
+  // Everything except build output and static files (images, icons) under public/.
+  matcher: ["/((?!_next/static|_next/image|.*\\.(?:png|webp|jpg|jpeg|svg|ico|txt|xml)$).*)"],
 };
