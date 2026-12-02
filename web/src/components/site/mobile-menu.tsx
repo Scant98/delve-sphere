@@ -22,7 +22,7 @@ export function MobileMenu({ children }: { children: ReactNode }) {
         <Glyph d={GLYPH.menu} />
       </summary>
       <nav aria-label="Mobile" onClick={(e) => { if ((e.target as HTMLElement).closest("a") && ref.current) ref.current.open = false; }}
-        className="absolute right-0 top-13 w-64 rounded-2xl bg-paper p-2 shadow-[0_1.5rem_3rem_-1rem_rgb(0_24_26/0.35)] ring-1 ring-ink/10">
+        className="absolute right-0 top-13 max-h-[calc(100dvh-6rem)] w-72 overflow-y-auto rounded-2xl bg-paper p-2 shadow-[0_1.5rem_3rem_-1rem_rgb(0_24_26/0.35)] ring-1 ring-ink/10">
         {children}
       </nav>
     </details>

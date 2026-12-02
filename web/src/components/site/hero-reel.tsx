@@ -1,144 +1,14 @@
 "use client";
-import Image from "next/image";
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
-import { btn, DEMO_HREF, GLYPH } from "./parts";
+import { btn, DEMO_HREF } from "./parts";
+import { SceneKitchen, SceneOffline, ScenePay, SceneSystem } from "./scenes";
 
-/* Home page hero: a motion-graphics reel in the manner of a product film. Each slide is a short scene built from real DELVE
-   screenshots on a fixed 1000x460 design canvas. --u is one design pixel, so scenes scale with the stage (by height, cropping
-   the sides on phones). Animations live in globals.css (`reel-*`), only run with no reduced-motion preference, and restart
-   each time a scene becomes active. Without motion every scene simply shows its final frame. */
+/* Home page hero: a reel of motion-graphics scenes (scenes.tsx) in the manner of a product film, with a copy band and a pager
+   that counts down each slide. Animations restart each time a scene becomes active. */
 
 const DUR = 8000;
-
-/** Design pixels -> CSS length. */
 const u = (n: number) => `calc(var(--u) * ${n})`;
-const at = (x: number, y: number, w?: number, extra: CSSProperties = {}): CSSProperties => ({ left: u(x), top: u(y), ...(w ? { width: u(w) } : {}), ...extra });
-const d = (s: number, extra: Record<string, string | number> = {}) => ({ "--d": `${s}s`, ...extra }) as CSSProperties;
-
-function Shot({ src, alt, x, y, w, rot = 0, delay = 0, priority = false, z = 10 }: { src: string; alt: string; x: number; y: number; w: number; rot?: number; delay?: number; priority?: boolean; z?: number }) {
-  return (
-    <div className="r-in r-float absolute" style={{ ...at(x, y, w), rotate: `${rot}deg`, zIndex: z, ...d(delay, { "--f": `${5 + (x % 3)}s` }) }}>
-      <div className="bg-reef shadow-[0_2.5rem_4rem_-1.5rem_rgb(0_0_0/0.8)] ring-1 ring-white/10" style={{ padding: u(5), borderRadius: u(26) }}>
-        <Image src={src} alt={alt} width={540} height={1200} priority={priority} sizes="(min-width: 1024px) 230px, 170px" className="h-auto w-full" style={{ borderRadius: u(21) }} />
-      </div>
-    </div>
-  );
-}
-
-/** A floating UI chip (pill) that pops in. */
-function Chip({ x, y, delay, tone = "glass", icon, children, className = "r-pop" }: { x: number; y: number; delay: number; tone?: "glass" | "brand" | "warn" | "paper"; icon?: ReactNode; children: ReactNode; className?: string }) {
-  const tones = {
-    glass: "bg-white/12 text-white ring-1 ring-white/20 backdrop-blur-md",
-    brand: "bg-brand text-ink",
-    warn: "bg-[#d9a441] text-ink",
-    paper: "bg-card text-ink",
-  };
-  return (
-    <div className={`${className} absolute z-30 flex items-center whitespace-nowrap rounded-full font-semibold shadow-[0_1rem_2rem_-0.75rem_rgb(0_0_0/0.6)] ${tones[tone]}`}
-      style={{ ...at(x, y), gap: u(8), padding: `${u(9)} ${u(16)}`, fontSize: u(15), ...d(delay) }}>
-      {icon}{children}
-    </div>
-  );
-}
-
-const ico = (path: string) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ width: u(18), height: u(18) }}><path d={path} /></svg>;
-const BELL = "M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8M10 20a2 2 0 0 0 4 0";
-const WIFI_OFF = "M2 2l20 20M8.5 16.5a5 5 0 0 1 7 0M5 12.9a10 10 0 0 1 5.2-2.8M19 12.9a10 10 0 0 0-2.3-1.6M2 8.8a15 15 0 0 1 4.3-2.6M22 8.8A15 15 0 0 0 11 5M12 20h.01";
-const CLOUD = "M7 18a5 5 0 1 1 .9-9.9A6 6 0 0 1 19 9.5a4.5 4.5 0 0 1-.5 8.5z";
-
-/** A dot (or card) travelling dx design px to the right along an arc of height `arc` (0 = straight). */
-function Flyer({ x, y, dx, arc = 0, t, delay, loop = false, children }: { x: number; y: number; dx: number; arc?: number; t: number; delay: number; loop?: boolean; children: ReactNode }) {
-  return (
-    <div className={`${loop ? "r-pulse" : "r-fly"} absolute z-40`} style={{ ...at(x, y), ...d(delay, { "--dx": u(dx), "--t": `${t}s` }) }}>
-      <div style={{ "--arc": u(arc) } as CSSProperties}>{children}</div>
-    </div>
-  );
-}
-const Dot = () => <span className="block rounded-full bg-brand-hi shadow-[0_0_1rem_0.25rem_rgb(25_181_184/0.7)]" style={{ width: u(10), height: u(10), marginLeft: u(-5), marginTop: u(-5) }} />;
-
-function Ripple({ x, y, delays }: { x: number; y: number; delays: number[] }) {
-  return delays.map((s) => (
-    <span key={s} aria-hidden="true" className="r-ring absolute z-0 rounded-full border-2 border-brand-hi" style={{ ...at(x - 90, y - 90, 180), height: u(180), ...d(s) }} />
-  ));
-}
-
-function Line({ x1, y1, x2, y2, delay, flow = false }: { x1: number; y1: number; x2: number; y2: number; delay: number; flow?: boolean }) {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 1000 460" className="absolute inset-0 z-0 size-full" preserveAspectRatio="none">
-      <line x1={x1} y1={y1} x2={x2} y2={y2} pathLength={1} className={flow ? "r-draw r-dash" : "r-draw"} style={d(delay)} stroke="rgb(25 181 184 / 0.55)" strokeWidth={2} strokeLinecap="round" vectorEffect="non-scaling-stroke" />
-    </svg>
-  );
-}
-
-/* ---------- the four scenes ---------- */
-
-function SceneSystem() {
-  return (
-    <>
-      <Line x1={250} y1={250} x2={500} y2={250} delay={0.9} flow />
-      <Line x1={500} y1={250} x2={750} y2={250} delay={1.1} flow />
-      <Shot src="/site/waiter-floor-live.webp" alt="Waiter app floor plan with occupied tables and a ready order" x={150} y={70} w={160} rot={-6} delay={0.25} priority />
-      <Shot src="/site/counter-cash-change.webp" alt="Counter taking cash and working out the change" x={410} y={40} w={180} delay={0} priority z={20} />
-      <Shot src="/site/kitchen-new-ticket.webp" alt="Kitchen board with new tickets" x={690} y={70} w={160} rot={6} delay={0.45} priority />
-      <Flyer x={310} y={250} dx={100} t={1.4} delay={1.6} loop><Dot /></Flyer>
-      <Flyer x={590} y={250} dx={100} t={1.4} delay={2.1} loop><Dot /></Flyer>
-      <Chip x={410} y={4} delay={1.2} icon={<span className="r-live block rounded-full bg-brand-hi" style={{ width: u(9), height: u(9) }} />}>Live on every screen</Chip>
-      <Chip x={165} y={360} delay={1.7} tone="paper" icon={<span className="text-sea">{ico(GLYPH.check)}</span>}>T3 sent to kitchen</Chip>
-      <Chip x={455} y={392} delay={2.2} tone="brand" icon={ico(GLYPH.check)}>Paid · change worked out</Chip>
-      <Chip x={680} y={36} delay={2.7} tone="paper" icon={<span className="text-sea">{ico(BELL)}</span>}>New ticket</Chip>
-    </>
-  );
-}
-
-function SceneKitchen() {
-  return (
-    <>
-      <Shot src="/site/waiter-cart.webp" alt="Waiter app with an order for table T3 ready to send to the kitchen" x={190} y={40} w={175} rot={-4} delay={0} />
-      <Ripple x={722} y={230} delays={[2.9, 3.5, 4.1]} />
-      <Shot src="/site/kitchen-new-ticket.webp" alt="Kitchen board showing the new ticket" x={635} y={40} w={175} rot={4} delay={0.2} />
-      <Flyer x={290} y={190} dx={380} arc={120} t={1.5} delay={1.3}>
-        <div className="rounded-2xl bg-card text-ink shadow-[0_1.5rem_3rem_-1rem_rgb(0_0_0/0.7)]" style={{ width: u(170), padding: `${u(12)} ${u(14)}`, marginLeft: u(-85), marginTop: u(-35), fontSize: u(14) }}>
-          <p className="font-semibold" style={{ fontSize: u(16) }}>Table T3</p>
-          <p className="text-ink-soft">2 dishes · 1 note</p>
-        </div>
-      </Flyer>
-      <Chip x={170} y={380} delay={1.0} tone="paper" icon={<span className="text-sea">{ico(GLYPH.check)}</span>}>Sent to kitchen</Chip>
-      <Chip x={600} y={380} delay={2.9} tone="brand" icon={ico(BELL)}>Beep · new ticket</Chip>
-    </>
-  );
-}
-
-const METHODS = [["Cash", 180, 95], ["M-Pesa", 160, 175], ["Tigo Pesa", 180, 255], ["Airtel Money", 640, 95], ["HaloPesa", 660, 175], ["Card", 640, 255]] as const;
-function ScenePay() {
-  return (
-    <>
-      <Shot src="/site/pay-mpesa-split.webp" alt="Pay sheet taking part of a bill by M-Pesa with its transaction reference" x={412} y={36} w={176} delay={0} z={20} />
-      {METHODS.map(([m, x, y], i) => (
-        <Chip key={m} x={x} y={y} delay={0.5 + i * 0.18} className={m === "Cash" || m === "M-Pesa" ? "r-pop r-hl" : "r-pop"}>{m}</Chip>
-      ))}
-      <Chip x={392} y={392} delay={2.7} tone="paper" icon={<span className="text-sea">{ico(GLYPH.check)}</span>}>Paid in full · M-Pesa + Cash</Chip>
-    </>
-  );
-}
-
-function SceneOffline() {
-  return (
-    <>
-      <Line x1={420} y1={240} x2={690} y2={240} delay={0.6} />
-      <Shot src="/site/offline-pending.webp" alt="Waiter app marked offline with an order waiting to sync" x={240} y={40} w={175} rot={-3} delay={0} z={20} />
-      <div className="r-pop absolute z-10 flex flex-col items-center justify-center rounded-full bg-reef text-brand-hi ring-1 ring-white/15" style={{ ...at(690, 170, 140), height: u(140), gap: u(4), ...d(0.4) }}>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ width: u(44), height: u(44) }}><path d={CLOUD} /></svg>
-        <span className="font-semibold text-white" style={{ fontSize: u(14) }}>Back office</span>
-      </div>
-      <Chip x={455} y={150} delay={0.9} tone="warn" icon={ico(WIFI_OFF)} className="r-blip">Offline · saved on the phone</Chip>
-      <Chip x={470} y={150} delay={3.6} tone="brand" icon={ico(GLYPH.check)}>Back online · synced</Chip>
-      <Flyer x={430} y={240} dx={250} t={1.1} delay={3.7} loop><Dot /></Flyer>
-      <Flyer x={430} y={240} dx={250} t={1.1} delay={4.07} loop><Dot /></Flyer>
-      <Flyer x={430} y={240} dx={250} t={1.1} delay={4.44} loop><Dot /></Flyer>
-      <Chip x={680} y={330} delay={4.4} tone="paper" icon={<span className="text-sea">{ico(GLYPH.check)}</span>}>Nothing lost</Chip>
-    </>
-  );
-}
+const d = (s: number) => ({ "--d": `${s}s` }) as CSSProperties;
 
 /* ---------- slides ---------- */
 
@@ -217,7 +87,7 @@ export function HeroReel() {
   const go = (i: number) => { elapsed.current = 0; ring.current?.style.setProperty("stroke-dashoffset", "1"); setSecs(DUR / 1000); setActive(i); };
 
   return (
-    <section ref={root} aria-roledescription="carousel" aria-label="DELVE at a glance" className={`relative bg-ink text-white ${paused ? "reel-paused" : ""}`}
+    <section ref={root} aria-roledescription="carousel" aria-label="DELVE at a glance" className={`relative isolate bg-ink text-white ${paused ? "reel-paused" : ""}`}
       onFocus={(e) => setFocused(e.target.matches(":focus-visible"))} onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setFocused(false); }}>
 
       {/* Stage */}

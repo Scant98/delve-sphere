@@ -360,3 +360,19 @@ html[data-theme="mist"] dialog::backdrop {
   .reel-paused .reel-on,
   .reel-paused .reel-on * { animation-play-state: paused !important; }
 }
+
+/* ---------- Site pages: menus, pictures, FAQ, stats, payment tiles ---------- */
+@keyframes menu-in { from { opacity: 0; transform: translateY(0.5rem); } }
+@keyframes faq-in { from { opacity: 0; transform: translateY(-0.4rem); } }
+@keyframes tile-glow {
+  0%, 18%, 100% { background: var(--color-card); color: var(--color-ink); }
+  4%, 14% { background: var(--color-lagoon); color: #fff; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .site .menu-in { animation: menu-in 0.35s cubic-bezier(0.16, 1, 0.3, 1) both; }
+  .site details[open] .faq-a { animation: faq-in 0.35s ease-out both; }
+  .site .pic-in { transition: transform 1.1s cubic-bezier(0.16, 1, 0.3, 1) 0.12s; }
+  .site .reveal-pending .pic-in { transform: translateY(4rem); }
+  .site .tile-cycle { animation: tile-glow 9s ease-in-out infinite; animation-delay: calc(var(--i) * 1.5s); }
+  .site .reveal-pending .tile-cycle { animation-play-state: paused; }
+}

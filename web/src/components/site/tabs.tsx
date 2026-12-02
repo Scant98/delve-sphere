@@ -1,13 +1,39 @@
 "use client";
-import { useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent } from "react";
 import { Glyph, GLYPH, RisingPhone } from "./parts";
 
 export interface Reason { id: string; label: string; title: string; body: string; points: string[]; img: string; alt: string }
 
-/** Pill tabs over a split panel: text on the left, the matching screen on the right. Arrow keys move between tabs. */
+const DUR = 7000;
+const REDUCED = "(prefers-reduced-motion: reduce)";
+const subscribeReduced = (fn: () => void) => { const m = matchMedia(REDUCED); m.addEventListener("change", fn); return () => m.removeEventListener("change", fn); };
+
+/** Pill tabs over a split panel: text on the left, the matching screen on the right. Arrow keys move between tabs.
+ *  Advances on its own with a fill across the active pill, holding while off screen, under the pointer or keyboard focus. */
 export function ReasonTabs({ reasons }: { reasons: Reason[] }) {
   const [active, setActive] = useState(0);
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
+  const root = useRef<HTMLDivElement>(null);
+  const fill = useRef<HTMLSpanElement>(null);
+  const [visible, setVisible] = useState(false);
+  const [held, setHeld] = useState(false);
+  const reduced = useSyncExternalStore(subscribeReduced, () => matchMedia(REDUCED).matches, () => false);
+  const running = visible && !held && !reduced;
+
+  useEffect(() => {
+    const io = new IntersectionObserver(([e]) => setVisible(e.isIntersecting), { threshold: 0.3 });
+    if (root.current) io.observe(root.current);
+    return () => io.disconnect();
+  }, []);
+  useEffect(() => {
+    const el = fill.current;
+    if (!el || !running) return;
+    el.style.transition = "none"; el.style.transform = "scaleX(0)";
+    void el.offsetWidth;
+    el.style.transition = `transform ${DUR}ms linear`; el.style.transform = "scaleX(1)";
+    const t = setTimeout(() => setActive((a) => (a + 1) % reasons.length), DUR);
+    return () => { clearTimeout(t); el.style.transition = "none"; };
+  }, [active, running, reasons.length]);
 
   const onKey = (e: KeyboardEvent) => {
     const d = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
@@ -19,12 +45,14 @@ export function ReasonTabs({ reasons }: { reasons: Reason[] }) {
   };
 
   return (
-    <>
+    <div ref={root} onPointerEnter={(e) => e.pointerType === "mouse" && setHeld(true)} onPointerLeave={() => setHeld(false)}
+      onFocus={(e) => setHeld(e.target.matches(":focus-visible"))} onBlur={() => setHeld(false)}>
       <div role="tablist" aria-label="Why DELVE" onKeyDown={onKey} className="no-scrollbar -mx-5 mt-10 flex gap-3 overflow-x-auto px-5 pb-1">
         {reasons.map((r, n) => (
           <button key={r.id} ref={(el) => { tabs.current[n] = el; }} type="button" role="tab" id={`tab-${r.id}`} aria-selected={n === active} aria-controls={`panel-${r.id}`} tabIndex={n === active ? 0 : -1} onClick={() => setActive(n)}
-            className={`h-11 shrink-0 whitespace-nowrap rounded-full px-5 text-[0.95rem] font-medium transition-[background-color,border-color,color] duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white ${n === active ? "bg-paper text-ink" : "border border-white/25 text-white/75 hover:border-white/60 hover:text-white"}`}>
+            className={`relative h-11 shrink-0 overflow-hidden whitespace-nowrap rounded-full px-5 text-[0.95rem] font-medium transition-[background-color,border-color,color] duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white ${n === active ? "bg-paper text-ink" : "border border-white/25 text-white/75 hover:border-white/60 hover:text-white"}`}>
             {r.label}
+            {n === active && <span ref={fill} aria-hidden="true" className="absolute inset-x-0 bottom-0 h-[3px] origin-left bg-sea" style={{ transform: running ? "scaleX(0)" : "scaleX(1)" }} />}
           </button>
         ))}
       </div>
@@ -46,6 +74,6 @@ export function ReasonTabs({ reasons }: { reasons: Reason[] }) {
           <RisingPhone src={r.img} alt={r.alt} className="h-[22rem] bg-reef md:h-auto" />
         </div>
       ))}
-    </>
+    </div>
   );
 }
