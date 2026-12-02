@@ -271,3 +271,92 @@ html[data-theme="mist"] dialog::backdrop {
     transform: translateY(2rem);
   }
 }
+
+/* ---------- Home hero reel (components/site/hero-reel.tsx) ----------
+   --u is one pixel of the 1000x460 scene canvas: it fills the stage height, and on narrow screens is capped by the width
+   (the sides crop: keep text chips between x=160 and x=840 so they stay whole on a 375px phone). Base styles are each scene's final frame; the motion only exists under no-preference. */
+.reel-stage {
+  container-type: size;
+  --u: calc(min(100cqh * 0.88, 100cqw * 0.66) / 460);
+  --ease: cubic-bezier(0.16, 1, 0.3, 1);
+}
+.reel-grid {
+  background-image: radial-gradient(rgb(255 255 255 / 0.09) 1px, transparent 1.5px);
+  background-size: 28px 28px;
+  mask-image: radial-gradient(60% 70% at 50% 45%, #000, transparent);
+}
+.reel-scene {
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.7s ease, visibility 0s linear 0.7s;
+}
+.reel-scene.reel-on {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 0.7s ease;
+}
+.r-fly, .r-ring, .r-blip { opacity: 0; }       /* transient: not part of the final frame */
+.r-pulse { display: none; }
+.r-hl { background: var(--color-brand); color: var(--color-ink); }
+
+@keyframes reel-cam { from { transform: scale(1); } to { transform: scale(1.05); } }
+@keyframes reel-in { from { opacity: 0; transform: translateY(calc(var(--u) * 48)) scale(0.94); } }
+@keyframes reel-float { 50% { translate: 0 calc(var(--u) * -7); } }
+@keyframes reel-pop {
+  0% { opacity: 0; transform: scale(0.6); }
+  60% { opacity: 1; transform: scale(1.05); }
+  100% { opacity: 1; transform: scale(1); }
+}
+@keyframes reel-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes reel-dash { to { stroke-dashoffset: -0.12; } }
+@keyframes reel-ring {
+  0% { opacity: 0.8; transform: scale(0.35); }
+  100% { opacity: 0; transform: scale(1.5); }
+}
+@keyframes reel-x {
+  0% { opacity: 0; translate: 0 0; }
+  8%, 88% { opacity: 1; }
+  100% { opacity: 0; translate: var(--dx) 0; }
+}
+@keyframes reel-y {
+  0%, 100% { translate: 0 0; }
+  12.5%, 87.5% { translate: 0 calc(var(--arc) * -0.4375); }
+  25%, 75% { translate: 0 calc(var(--arc) * -0.75); }
+  37.5%, 62.5% { translate: 0 calc(var(--arc) * -0.9375); }
+  50% { translate: 0 calc(var(--arc) * -1); }
+}
+@keyframes reel-blip {
+  0% { opacity: 0; transform: scale(0.6); }
+  8% { opacity: 1; transform: scale(1.05); }
+  12%, 85% { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: scale(0.9); }
+}
+@keyframes reel-hl {
+  from { background: rgb(255 255 255 / 0.12); color: #fff; }
+  to { background: var(--color-brand); color: var(--color-ink); }
+}
+@keyframes reel-live { 50% { opacity: 0.25; } }
+@keyframes reel-glow {
+  0%, 100% { transform: translate(-50%, -50%) scale(1); }
+  50% { transform: translate(-44%, -54%) scale(1.15); }
+}
+@keyframes reel-copy { from { opacity: 0; transform: translateY(1.25rem); } }
+
+@media (prefers-reduced-motion: no-preference) {
+  .reel-on .r-cam { animation: reel-cam 8.6s linear both; }
+  .reel-on .r-glow { animation: reel-glow 12s ease-in-out infinite; }
+  .reel-on .r-in { animation: reel-in 1s var(--ease) var(--d, 0s) both, reel-float var(--f, 6s) ease-in-out calc(var(--d, 0s) + 1s) infinite; }
+  .reel-on .r-pop { animation: reel-pop 0.6s var(--ease) var(--d, 0s) both; }
+  .reel-on .r-hl { animation: reel-pop 0.6s var(--ease) var(--d, 0s) both, reel-hl 0.5s ease 2.2s both; }
+  .reel-on .r-blip { animation: reel-blip 2.9s ease var(--d, 0s) both; }
+  .reel-on .r-draw { stroke-dasharray: 1; animation: reel-draw 0.9s ease-in-out var(--d, 0s) both; }
+  .reel-on .r-draw.r-dash { stroke-dasharray: 0.03 0.03; animation: reel-draw 0.9s ease-in-out var(--d, 0s) both, reel-dash 1.2s linear infinite; }
+  .reel-on .r-ring { animation: reel-ring 1.8s ease-out var(--d, 0s) 3 both; }
+  .reel-on .r-fly { animation: reel-x var(--t) linear var(--d, 0s) both; }
+  .reel-on .r-fly > * { animation: reel-y var(--t) linear var(--d, 0s) both; }
+  .reel-on .r-pulse { display: block; animation: reel-x var(--t) linear var(--d, 0s) infinite both; }
+  .reel-on .r-live { animation: reel-live 1.4s ease-in-out infinite; }
+  .reel-copy.reel-on .r-copy { animation: reel-copy 0.8s var(--ease) var(--d, 0s) both; }
+  .reel-paused .reel-on,
+  .reel-paused .reel-on * { animation-play-state: paused !important; }
+}

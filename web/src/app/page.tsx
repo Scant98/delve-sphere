@@ -5,7 +5,8 @@ import { cookies } from "next/headers";
 import Image from "next/image";
 import Link from "next/link";
 import { Carousel, type Slide } from "@/components/site/carousel";
-import { btn, Container, DEMO_HREF, Glyph, GLYPH, Phone, RisingPhone } from "@/components/site/parts";
+import { btn, Container, DEMO_HREF, Glyph, GLYPH, RisingPhone } from "@/components/site/parts";
+import { HeroReel } from "@/components/site/hero-reel";
 import { MobileMenu } from "@/components/site/mobile-menu";
 import { RevealOnScroll } from "@/components/site/reveal";
 import { ReasonTabs, type Reason } from "@/components/site/tabs";
@@ -96,25 +97,7 @@ export default async function Home() {
       </header>
 
       <main>
-        {/* Hero */}
-        <section className="relative overflow-hidden bg-ink text-white">
-          <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[radial-gradient(55%_65%_at_78%_60%,rgb(0_152_155/0.30),transparent_70%)]" />
-          <Container className="relative grid gap-6 pt-16 md:pt-20 lg:min-h-[41rem] lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-10 lg:pt-0">
-            <div className="lg:self-center lg:pb-10">
-              <h1 className="rise max-w-[9.5em] text-[2.6rem] font-semibold leading-[1.04] tracking-[-0.025em] sm:text-5xl lg:text-[3.6rem]">Your whole business in one system</h1>
-              <p className="rise mt-6 max-w-[42ch] text-lg leading-relaxed text-fog/85" style={delay(90)}>Orders, kitchen, payments and books, live on every phone and laptop. Keeps selling when the internet drops.</p>
-              <div className="rise mt-9 flex flex-wrap gap-3" style={delay(180)}>
-                <a href={DEMO_HREF} className={btn.brand}>Book a demo</a>
-                <a href="#platform" className={btn.ghostLight}>See how it works</a>
-              </div>
-            </div>
-            <div className="relative flex h-[23rem] justify-center sm:h-[30rem] lg:h-auto">
-              <Phone src="/site/waiter-floor-live.webp" alt="Waiter app floor plan with occupied tables and a ready order" priority className="rise absolute left-[2%] top-16 w-[38%] max-w-[15.5rem] -rotate-[7deg] sm:left-[8%] lg:top-28" />
-              <Phone src="/site/kitchen-new-ticket.webp" alt="Kitchen board with new tickets" priority className="rise absolute right-[2%] top-16 w-[38%] max-w-[15.5rem] rotate-[7deg] sm:right-[8%] lg:top-28" />
-              <Phone src="/site/counter-cash-change.webp" alt="Counter taking cash and working out the change" priority className="rise absolute top-4 z-10 w-[42%] max-w-[17rem] lg:top-14" />
-            </div>
-          </Container>
-        </section>
+        <HeroReel />
 
         {/* Platform */}
         <section id="platform" className="scroll-mt-[4.5rem] overflow-hidden bg-band py-20 md:py-28">
