@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import type { SiteLink } from "@/lib/site";
-import { DemoBand, DemoStrip, Faq, Heading, MoreGrid, Section, SplitRows, Triplet, type Row } from "./blocks";
+import { BigScreen, DemoBand, DemoStrip, Faq, Heading, MoreGrid, Section, SplitRows, Triplet, type Row } from "./blocks";
 import { btn, DEMO_HREF } from "./parts";
 import { SceneHero, type SceneName } from "./scene-hero";
 import { FeatureSteps, type Step } from "./steps";
@@ -13,6 +13,7 @@ export interface TopicPage {
   triplet?: { title: string; items: { icon: string; title: string; body: string }[] };
   faq: [string, string][];
   more: { title: string; items: SiteLink[] };
+  showcase?: { eyebrow?: string; title: string; body: string; img: string; alt: string; path: string };   // a big screen that grows on scroll
   extra?: ReactNode;          // an optional page-specific section after the rows
 }
 
@@ -46,6 +47,8 @@ export function TopicPageView({ page }: { page: TopicPage }) {
           <div className="mt-20"><DemoStrip /></div>
         </Section>
       )}
+
+      {page.showcase && <BigScreen {...page.showcase} />}
 
       {page.extra}
 

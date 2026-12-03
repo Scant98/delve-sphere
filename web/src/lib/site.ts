@@ -14,6 +14,9 @@ const I = {
   shop: "M4 9l1-5h14l1 5M4 9h16v11H4zM4 9a2.7 2.7 0 0 0 5.3 0 2.7 2.7 0 0 0 5.4 0A2.7 2.7 0 0 0 20 9M10 20v-5h4v5",
   pay: "M3 7h18v10H3zM3 11h18M7 15h3",
   trust: "M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6zM8.5 12l2.5 2.5 4.5-5",
+  flow: "M4 6h6v5H4zM14 13h6v5h-6zM10 8.5h4a3 3 0 0 1 3 3V13",
+  offline: "M2 8.8a15 15 0 0 1 20 0M5 12.9a10 10 0 0 1 14 0M8.5 16.5a5 5 0 0 1 7 0M12 20h.01",
+  code: "M8 8l-5 4 5 4M16 8l5 4-5 4M13.5 5l-3 14",
 };
 
 export const PRODUCTS: SiteLink[] = [
@@ -32,5 +35,11 @@ export const SOLUTIONS: SiteLink[] = [
   { href: "/trust", title: "Security and reliability", blurb: "Offline, PINs, roles and a record of every change.", icon: I.trust, img: "/site/roles.webp" },
 ];
 
+export const PLATFORM: SiteLink[] = [
+  { href: "/how-it-works", title: "How it works", blurb: "Follow one order from the table to the books.", icon: I.flow, img: "/site/bo-live.webp" },
+  { href: "/offline", title: "Works offline", blurb: "Keeps selling when the internet drops, then syncs.", icon: I.offline, img: "/site/offline-synced.webp" },
+  { href: "/developers", title: "Developers", blurb: "A JSON API, live events and signed webhooks.", icon: I.code, img: "/site/bo-orders.webp" },
+];
+
 /** Paths served when SITE_ONLY=1 (the public website preview). */
-export const SITE_PATHS = ["/", ...PRODUCTS.map((p) => p.href), ...SOLUTIONS.map((s) => s.href)];
+export const SITE_PATHS = ["/", ...PRODUCTS.map((p) => p.href), ...SOLUTIONS.map((s) => s.href), ...PLATFORM.map((p) => p.href)];

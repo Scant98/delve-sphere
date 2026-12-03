@@ -376,3 +376,54 @@ html[data-theme="mist"] dialog::backdrop {
   .site .tile-cycle { animation: tile-glow 9s ease-in-out infinite; animation-delay: calc(var(--i) * 1.5s); }
   .site .reveal-pending .tile-cycle { animation-play-state: paused; }
 }
+
+/* ---------- Word reveals, ticker, scroll-driven zoom and drift (words.tsx, blocks.tsx) ---------- */
+.site .w-word { display: inline-block; }
+@keyframes marquee { to { transform: translateX(-50%); } }
+@keyframes scroll-zoom {
+  from { transform: scale(0.82) translateY(3rem); opacity: 0.5; }
+  to { transform: none; opacity: 1; }
+}
+@keyframes scroll-drift {
+  from { translate: 0 2.5rem; }
+  to { translate: 0 -1.5rem; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .site .w-word {
+    transition: opacity 0.7s cubic-bezier(0.16, 1, 0.3, 1), transform 0.7s cubic-bezier(0.16, 1, 0.3, 1);
+    transition-delay: calc(var(--delay, 0ms) + var(--w) * 45ms);
+  }
+  .site .reveal-pending .w-word { opacity: 0; transform: translateY(0.45em); }
+  .reel-copy.reel-on .w-word { animation: reel-copy 0.8s var(--ease, cubic-bezier(0.16, 1, 0.3, 1)) calc(var(--w) * 55ms) both; }
+
+  .site .marquee-track { animation: marquee var(--dur, 40s) linear infinite var(--dir, normal); }
+  .site .marquee:hover .marquee-track { animation-play-state: paused; }
+
+  @supports (animation-timeline: view()) {
+    .site .scroll-zoom { animation: scroll-zoom linear both; animation-timeline: view(); animation-range: entry 0% cover 42%; }
+    .site .scroll-drift { animation: scroll-drift linear both; animation-timeline: view(); animation-range: cover 0% cover 100%; }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .site .marquee-track { flex-wrap: wrap; width: auto; justify-content: center; row-gap: 0.75rem; }
+  .site .marquee-track > [aria-hidden="true"] { display: none; }
+  .site .marquee { mask-image: none; }
+}
+
+/* ---------- Developer page: typing code lines and the retry timeline (code.tsx) ---------- */
+@property --p { syntax: "<number>"; inherits: true; initial-value: 1; }
+@keyframes retry-run { 0% { --p: 0; } 78%, 100% { --p: 1; } }
+@keyframes caret { 50% { opacity: 0; } }
+.site .retry-fill { transform: scaleX(var(--p)); }
+.site .retry-node { opacity: clamp(0, (var(--p) - var(--at)) * 40 + 1, 1); scale: clamp(0, (var(--p) - var(--at)) * 40 + 1, 1); }
+@media (prefers-reduced-motion: no-preference) {
+  .site .code-line { transition: opacity 0.35s ease, transform 0.35s ease; transition-delay: calc(150ms + var(--l) * 90ms); }
+  .site .reveal-pending .code-line { opacity: 0; transform: translateX(-0.5rem); }
+  .site .code-caret { animation: caret 1s steps(1) infinite; }
+  .site .retry { animation: retry-run 7s linear infinite; }
+  .site .reveal-pending .retry { animation-play-state: paused; }
+}
+
+/* Scroll story stage (story.tsx): the wide-screen stage is nearly square, so fit more of the canvas width than the heroes do. */
+.reel-stage.story-stage { --u: calc(min(100cqh * 0.88, 100cqw * 0.66) / 460); }
+@media (min-width: 1024px) { .reel-stage.story-stage { --u: calc(min(100cqh * 0.86, 100cqw * 0.58) / 460); } }

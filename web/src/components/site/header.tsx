@@ -3,13 +3,14 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { PRODUCTS, SOLUTIONS, type SiteLink } from "@/lib/site";
+import { PLATFORM, PRODUCTS, SOLUTIONS, type SiteLink } from "@/lib/site";
 import { btn, DEMO_HREF, Glyph } from "./parts";
 import { MobileMenu } from "./mobile-menu";
 
 const MENUS = [
   { id: "products", label: "Products", items: PRODUCTS, lead: "One system for the whole business", feature: PRODUCTS[4] },
   { id: "businesses", label: "Businesses", items: SOLUTIONS, lead: "Made for how Tanzania does business", feature: SOLUTIONS[0] },
+  { id: "platform", label: "Platform", items: PLATFORM, lead: "How the pieces fit together", feature: PLATFORM[0] },
 ] as const;
 
 /** Site header with mega-menus (hover or click, Escape or outside click closes) and a disclosure menu on small screens. */

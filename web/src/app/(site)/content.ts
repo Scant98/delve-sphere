@@ -2,9 +2,9 @@
 // recorded not processed, back office in English only, no multi-branch, no customer names or made-up statistics.
 import { GLYPH } from "@/components/site/parts";
 import type { TopicPage } from "@/components/site/topic-page";
-import { PRODUCTS, SOLUTIONS } from "@/lib/site";
+import { PLATFORM, PRODUCTS, SOLUTIONS } from "@/lib/site";
 
-const others = (href: string) => [...PRODUCTS, ...SOLUTIONS].filter((p) => p.href !== href).slice(0, 6);
+const others = (href: string) => [...PRODUCTS, ...SOLUTIONS, ...PLATFORM].filter((p) => p.href !== href).slice(0, 6);
 const ICON = {
   pin: "M7 11V8a5 5 0 0 1 10 0v3M5 11h14v10H5zM12 15v2",
   devices: "M4 5h11v10H4zM2 19h15M17 9h5v11h-5zM19 17h1",
@@ -123,6 +123,7 @@ export const PAGES: Record<string, TopicPage> = {
       { icon: ICON.globe, title: "Any browser", body: "Nothing to install. Open it on a laptop, tablet or phone." },
       { icon: ICON.link, title: "Connects out", body: "Signed webhooks send each order and payment to tools you already use." },
     ] },
+    showcase: { eyebrow: "The owner's view", title: "The whole day on one screen", body: "Today's takings, the floor and every open order, updating by itself as staff work.", img: "/site/bo-live.webp", alt: "Live back office: today's sales, the floor and open orders", path: "live" },
     faq: [
       ["Is the back office in Swahili?", "The back office is in English for now. The phone apps run in Swahili or English."],
       ["Can I see several branches together?", "Not yet. Each DELVE business is one location."],
@@ -150,6 +151,7 @@ export const PAGES: Record<string, TopicPage> = {
       { icon: ICON.history, title: "Reversed, never edited", body: "Mistakes are undone with a reversing entry, on the record." },
       { icon: ICON.lock, title: "Closed means closed", body: "A closed month's figures cannot change unless the owner reopens it." },
     ] },
+    showcase: { eyebrow: "Statements", title: "Figures that add up to the shilling", body: "Every line in every statement is the sum of posted entries. Nothing is typed into a report.", img: "/site/bo-statements.webp", alt: "Profit and loss and balance sheet in the back office", path: "statements" },
     faq: [
       ["Do I still need an accountant?", "DELVE keeps the books and works out VAT and an income tax estimate, but tax returns remain yours and your accountant's to file. The income tax figure is an estimate, not a TRA filing."],
       ["Does DELVE file VAT with TRA?", "No. DELVE works out the month's VAT and records the return in the books. You file the same figures with TRA."],
@@ -173,6 +175,7 @@ export const PAGES: Record<string, TopicPage> = {
       { icon: ICON.books, title: "One set of books", body: "Bills, stock, payroll and depreciation all post to the same ledger." },
       { icon: ICON.receipt, title: "Advances recovered", body: "Staff advances come back out of the next payroll." },
     ] },
+    showcase: { eyebrow: "Stock", title: "Know what's on the shelf and what it's worth", body: "Quantities, average cost and value for every stock item, kept up to date as bills and counts are recorded.", img: "/site/bo-stock.webp", alt: "Stock register with quantities, average cost and value", path: "stock" },
     faq: [
       ["Which payroll rates does DELVE use?", "PAYE bands, NSSF 10% plus 10%, WCF 0.5%, and SDL 3.5% once ten or more people are employed, as checked in November 2026. Each charge can be switched off for your business."],
       ["How is stock valued?", "At weighted average cost. Between counts, purchases count as cost of sales; a count sets the stock figure and posts the difference."],
@@ -200,6 +203,7 @@ export const PAGES: Record<string, TopicPage> = {
       { icon: GLYPH.kitchen, title: "Kitchen", body: "The kitchen board and nothing else." },
       { icon: GLYPH.receipt, title: "Cashiers", body: "The counter, payments and discounts." },
     ] },
+    showcase: { eyebrow: "Back office", title: "Follow service from anywhere", body: "See which tables are busy, what's still in the kitchen and what's been paid, as it happens.", img: "/site/bo-live.webp", alt: "Live back office with the floor and open orders", path: "live" },
     faq: [
       ["How many phones do I need?", "As many as you have people taking orders, plus one for the kitchen and one for the counter. Any Android phone or tablet will do."],
       ["Can the owner check in from home?", "Yes. The back office runs in any browser and shows the day live."],
@@ -226,6 +230,7 @@ export const PAGES: Record<string, TopicPage> = {
       { icon: ICON.split, title: "Any payment", body: "Cash, mobile money and card, split any way." },
       { icon: ICON.books, title: "Books included", body: "Sales, VAT and stock post to the ledger themselves." },
     ] },
+    showcase: { eyebrow: "Reports", title: "See how the money came in", body: "Sales by day, by payment method and by staff member, from the same records as the till, with a CSV export.", img: "/site/bo-reports.webp", alt: "Sales reports in the back office", path: "reports" },
     faq: [
       ["Can I use barcodes?", "Not yet. Products are found by search or by category."],
       ["Can I give a regular customer a discount?", "Yes. Cashiers can take an amount or a percentage off a sale and note why."],
@@ -282,6 +287,34 @@ export const PAGES: Record<string, TopicPage> = {
       ["What stops someone guessing a PIN?", "Repeated wrong PINs for a username are locked out for a while, and every person has their own PIN."],
       ["What happens when someone leaves?", "Deactivate their login in the back office and they can no longer sign in. Their past orders keep their name."],
       ["Can staff see the takings or the books?", "No. Staff see their own work. The back office and books are for owners and managers."],
+    ],
+    more: { title: "Explore the platform", items: PRODUCTS },
+  },
+
+  offline: {
+    hero: { scene: "offline", eyebrow: "Platform · Works offline", title: "Keeps selling when the internet drops",
+      body: "Orders and payments are saved on the phone first. When the network comes back, everything is sent by itself, in the order it happened, and nothing is counted twice.",
+      secondary: { href: "/how-it-works", label: "How it works" } },
+    steps: { title: "What happens when the network goes", items: [
+      { title: "The phone shows it's offline", body: "A banner says the phone is offline, and every order and payment made from then on is saved on the phone first.", img: "/site/offline-pending.webp", alt: "Waiter app marked offline with an order waiting to sync" },
+      { title: "Staff keep working", body: "Waiters keep taking orders and the counter keeps taking payment. A badge shows how much is still waiting to go.", img: "/site/swahili-offline.webp", alt: "Waiter app in Swahili while offline" },
+      { title: "Back online, it syncs by itself", body: "When the connection returns, the waiting changes are sent one by one, in the order they were made. No one has to press anything.", img: "/site/offline-synced.webp", alt: "Waiter app back online with everything synced" },
+      { title: "The back office catches up live", body: "As each change arrives, the back office updates on its own, without a refresh.", img: "/site/bo-live.webp", alt: "Live back office with today's orders", kind: "screen" },
+    ] },
+    rows: { title: "Built so nothing is lost or doubled", items: [
+      { title: "Every sale carries its own ID", body: "Each order, item and payment is given its ID on the phone that made it. If a send is retried after a dropped connection, the server sees the same ID and records it only once.", points: ["No double payments after a retry", "No duplicate orders", "Sent in the order they were made"], img: "/site/pay-mpesa-ref.webp", alt: "Pay sheet with an M-Pesa transaction reference" },
+      { title: "Problems are shown, not hidden", body: "If the server refuses a change when it arrives, the phone shows it in a banner so someone can look at it or discard it, and the next refresh from the server puts the phone right.", img: "/site/waiter-cart.webp", alt: "Waiter app order screen" },
+    ] },
+    triplet: { title: "Offline by design", items: [
+      { icon: ICON.wifi, title: "Saved on the phone first", body: "Every change is stored on the phone before it is sent anywhere." },
+      { icon: ICON.history, title: "Sent in order", body: "Changes go to the server in the order they happened." },
+      { icon: ICON.lock, title: "Recorded once", body: "A change sent twice is only ever recorded once." },
+    ] },
+    faq: [
+      ["Does every screen work offline?", "The waiter, counter and kitchen apps on Android phones and tablets do. The back office is a web page and needs a connection."],
+      ["Will the kitchen see an order made while the waiter's phone was offline?", "Not until that phone reconnects. Phones don't talk to each other directly, so an order reaches the kitchen board once it has reached the server."],
+      ["Can someone sign in while offline?", "Signing in needs a connection. Once someone is signed in, the phone keeps working without one."],
+      ["What if the same order was changed on two phones?", "The server's copy wins. Each phone is brought into line with it as soon as it syncs."],
     ],
     more: { title: "Explore the platform", items: PRODUCTS },
   },

@@ -2,7 +2,8 @@ import type { CSSProperties } from "react";
 import type { Metadata } from "next";
 import { Carousel, type Slide } from "@/components/site/carousel";
 import Link from "next/link";
-import { DemoBand, MoreGrid } from "@/components/site/blocks";
+import { DemoBand, Marquee, MoreGrid } from "@/components/site/blocks";
+import { Words } from "@/components/site/words";
 import { Container, Glyph, GLYPH, RisingPhone } from "@/components/site/parts";
 import { Stats } from "@/components/site/stats";
 import { PRODUCTS } from "@/lib/site";
@@ -47,6 +48,8 @@ const STATS = [
   { value: 15, label: "Checks before a month closes", body: "So the figures you report stay put." },
 ];
 
+const TICKER = ["Works offline", "Swahili and English", "M-Pesa", "Tigo Pesa / Mixx by Yas", "Airtel Money", "HaloPesa", "Cash", "Card", "Split bills", "Kitchen board", "A PIN for every person", "VAT worked out", "Payroll", "Stock", "Month-end checks", "Signed webhooks"];
+
 const delay = (ms: number) => ({ "--delay": `${ms}ms` }) as CSSProperties;
 
 export default function Home() {
@@ -55,18 +58,22 @@ export default function Home() {
     <>
         <HeroReel />
 
+        {/* Ticker */}
+        <section aria-label="What DELVE does" className="border-b border-ink/10 bg-paper py-8"><Marquee rows={[TICKER]} /></section>
+
         {/* Platform */}
         <section id="platform" className="scroll-mt-[4.5rem] overflow-hidden bg-band py-20 md:py-28">
           <Carousel slides={SLIDES}>
             <h2 className="max-w-[24ch] text-[2.1rem] font-semibold leading-[1.08] tracking-[-0.02em] md:text-5xl">From the table to the books</h2>
             <p className="mt-5 max-w-[56ch] text-lg leading-relaxed text-ink-soft">One system connects every phone, tablet and laptop in the business. A sale made anywhere shows up everywhere.</p>
+            <Link href="/how-it-works" className="group mt-6 inline-flex items-center gap-2 font-semibold text-sea">Follow an order through DELVE<Glyph d={GLYPH.right} className="size-4 transition-transform group-hover:translate-x-1" /></Link>
           </Carousel>
         </section>
 
         {/* In numbers */}
         <section className="bg-reef py-20 text-white md:py-24">
           <Container>
-            <h2 data-reveal className="max-w-[24ch] text-[1.9rem] font-semibold leading-[1.15] tracking-[-0.015em] md:text-[2.4rem]">One system, built around how you work</h2>
+            <h2 data-reveal className="max-w-[24ch] text-[1.9rem] font-semibold leading-[1.15] tracking-[-0.015em] md:text-[2.4rem]"><Words text="One system, built around how you work" /></h2>
             <div data-reveal style={delay(80)} className="mt-12"><Stats items={STATS} /></div>
           </Container>
         </section>
@@ -74,7 +81,7 @@ export default function Home() {
         {/* Why */}
         <section id="why" className="scroll-mt-[4.5rem] bg-ink py-20 text-white md:py-28">
           <Container>
-            <h2 data-reveal className="max-w-[22ch] text-[2.1rem] font-semibold leading-[1.08] tracking-[-0.02em] md:text-5xl">Why owners choose DELVE</h2>
+            <h2 data-reveal className="max-w-[22ch] text-[2.1rem] font-semibold leading-[1.08] tracking-[-0.02em] md:text-5xl"><Words text="Why owners choose DELVE" /></h2>
             <div data-reveal style={delay(80)}><ReasonTabs reasons={REASONS} /></div>
           </Container>
         </section>
@@ -83,7 +90,7 @@ export default function Home() {
         <section id="payments" className="scroll-mt-[4.5rem] py-20 md:py-28">
           <Container className="grid items-center gap-12 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-16">
             <div data-reveal>
-              <h2 className="max-w-[16ch] text-[2.1rem] font-semibold leading-[1.08] tracking-[-0.02em] md:text-[2.75rem]">Takes the money your customers already use</h2>
+              <h2 className="max-w-[16ch] text-[2.1rem] font-semibold leading-[1.08] tracking-[-0.02em] md:text-[2.75rem]"><Words text="Takes the money your customers already use" /></h2>
               <p className="mt-5 max-w-[46ch] text-lg leading-relaxed text-ink-soft">Each business switches on the methods it accepts. Split one bill across several, and every receipt and report shows how it was paid.</p>
               <p className="mt-6 max-w-[46ch] text-sm leading-relaxed text-ink-soft">DELVE records each payment and its reference. It does not move the money.</p>
               <Link href="/payments" className="group mt-7 inline-flex items-center gap-2 font-semibold text-sea">More about payments<Glyph d={GLYPH.right} className="size-4 transition-transform group-hover:translate-x-1" /></Link>
@@ -101,7 +108,7 @@ export default function Home() {
           <Container>
             <div data-reveal>
               <p className="text-lg font-medium text-brand-hi">Security</p>
-              <h2 className="mt-2 max-w-[26ch] text-[1.9rem] font-semibold leading-[1.15] tracking-[-0.015em] md:text-[2.4rem]">Built to be trusted with your money and your numbers</h2>
+              <h2 className="mt-2 max-w-[26ch] text-[1.9rem] font-semibold leading-[1.15] tracking-[-0.015em] md:text-[2.4rem]"><Words text="Built to be trusted with your money and your numbers" /></h2>
               <Link href="/trust" className="group mt-6 inline-flex items-center gap-2 font-semibold text-brand-hi">How DELVE keeps things right<Glyph d={GLYPH.right} className="size-4 transition-transform group-hover:translate-x-1" /></Link>
             </div>
             <ul data-reveal style={delay(100)} className="mt-14 grid gap-x-10 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
@@ -118,7 +125,7 @@ export default function Home() {
         {/* Businesses */}
         <section id="businesses" className="scroll-mt-[4.5rem] py-20 md:py-28">
           <Container>
-            <h2 data-reveal className="max-w-[26ch] text-[2.1rem] font-semibold leading-[1.08] tracking-[-0.02em] md:text-5xl">Made for restaurants and shops</h2>
+            <h2 data-reveal className="max-w-[26ch] text-[2.1rem] font-semibold leading-[1.08] tracking-[-0.02em] md:text-5xl"><Words text="Made for restaurants and shops" /></h2>
             <div className="mt-12 grid gap-6 md:grid-cols-2">
               <Link href="/restaurants" data-reveal className="group flex flex-col overflow-hidden rounded-2xl bg-lagoon text-white transition-[translate,box-shadow] duration-300 hover:-translate-y-1 hover:shadow-[0_2rem_3rem_-2rem_rgb(0_24_26/0.6)]">
                 <div className="p-8 md:p-10">

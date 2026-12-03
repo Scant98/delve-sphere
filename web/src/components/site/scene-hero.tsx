@@ -1,14 +1,9 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
-import { SceneBooks, SceneCounter, SceneKitchen, SceneKitchenBoard, SceneLive, SceneOffline, ScenePay, ScenePeople, SceneRoles, SceneShop, SceneStock, SceneSystem } from "./scenes";
-
-/** Scenes by name, so server pages can choose one without importing client code into their own module graph. */
-const SCENES = {
-  system: SceneSystem, kitchen: SceneKitchen, pay: ScenePay, offline: SceneOffline, books: SceneBooks, stock: SceneStock,
-  people: ScenePeople, live: SceneLive, kitchenBoard: SceneKitchenBoard, counter: SceneCounter, shop: SceneShop, roles: SceneRoles,
-};
-export type SceneName = keyof typeof SCENES;
+import { SCENES, type SceneName } from "./scene-map";
+import { Words } from "./words";
+export type { SceneName };
 
 const LOOP = 9000;
 const REDUCED = "(prefers-reduced-motion: reduce)";
@@ -54,7 +49,7 @@ export function SceneHero({ scene, eyebrow, title, body, children }: { scene: Sc
             {eyebrow && (eyebrow.href
               ? <Link href={eyebrow.href} className="text-[0.95rem] font-medium text-brand-hi hover:text-white">{eyebrow.label}</Link>
               : <p className="text-[0.95rem] font-medium text-brand-hi">{eyebrow.label}</p>)}
-            <h1 className="mt-2 max-w-[14em] text-[2.3rem] font-semibold leading-[1.04] tracking-[-0.025em] sm:text-5xl lg:text-[3.4rem]">{title}</h1>
+            <h1 className="mt-2 max-w-[14em] text-[2.3rem] font-semibold leading-[1.04] tracking-[-0.025em] sm:text-5xl lg:text-[3.4rem]"><Words text={title} /></h1>
           </div>
           <div className="r-copy lg:pt-8" style={{ "--d": "0.08s" } as CSSProperties}>
             <p className="max-w-[46ch] text-lg leading-relaxed text-fog/85">{body}</p>

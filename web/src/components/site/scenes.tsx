@@ -242,3 +242,47 @@ export function SceneRoles() {
     </>
   );
 }
+
+const CODE = [
+  ["POST", "https://your-system/delve"],
+  ["X-Delve-Event", "order.upserted"],
+  ["X-Delve-Signature", "sha256=9f2c…e41a"],
+  ["", ""],
+  ["type", "\"order.upserted\""],
+  ["action", "\"paid\""],
+  ["seq", "1842"],
+  ["data", "{ number: 702, total: 27000 … }"],
+] as const;
+
+/** A signed webhook: the request writes itself out line by line, travels to "your system", and is checked and accepted. */
+export function SceneWebhook() {
+  return (
+    <>
+      <Line x1={520} y1={230} x2={650} y2={230} delay={1.9} flow />
+      <div className="r-in absolute z-20 overflow-hidden bg-[#06292b] font-mono text-white shadow-[0_2.5rem_5rem_-1.5rem_rgb(0_0_0/0.85)] ring-1 ring-white/12"
+        style={{ ...at(165, 60, 355), borderRadius: u(16), fontSize: u(13.5), ...d(0) }}>
+        <div className="flex items-center bg-[#0d3335]" style={{ height: u(26), gap: u(6), paddingInline: u(12) }}>
+          {[0, 1, 2].map((i) => <span key={i} className="rounded-full bg-white/25" style={{ width: u(8), height: u(8) }} />)}
+          <span className="ml-auto text-white/50" style={{ fontSize: u(11) }}>webhook delivery</span>
+        </div>
+        <div style={{ padding: `${u(14)} ${u(16)}`, lineHeight: 1.75 }}>
+          {CODE.map(([k, v], i) => k === "" ? <div key={i} style={{ height: u(10) }} /> : (
+            <div key={i} className="r-pop truncate" style={{ ...d(0.35 + i * 0.16), transformOrigin: "left center" }}>
+              <span className={i === 0 ? "font-bold text-brand-hi" : "text-brand-hi/80"}>{k}{i > 0 ? ":" : ""}</span>{" "}
+              <span className={i > 3 ? "text-[#f3d28a]" : "text-white/85"}>{v}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+      <Flyer x={525} y={230} dx={120} t={0.9} delay={2.1} loop><Dot /></Flyer>
+      <Flyer x={525} y={230} dx={120} t={0.9} delay={2.4} loop><Dot /></Flyer>
+      <div className="r-pop absolute z-10 flex flex-col items-center justify-center rounded-3xl bg-reef text-brand-hi ring-1 ring-white/15" style={{ ...at(655, 150, 170), height: u(160), gap: u(8), ...d(1.6) }}>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ width: u(40), height: u(40) }}><path d="M4 5h16v10H4zM8 19h8M12 15v4" /></svg>
+        <span className="font-semibold text-white" style={{ fontSize: u(14) }}>Your system</span>
+      </div>
+      <Chip x={600} y={60} delay={2.6} tone="paper" icon={tick}>Signature checked</Chip>
+      <Chip x={630} y={390} delay={3.1} tone="brand" icon={ico(GLYPH.check)}>200 OK · delivered</Chip>
+      <Chip x={170} y={395} delay={3.6}>Retried if it fails</Chip>
+    </>
+  );
+}
