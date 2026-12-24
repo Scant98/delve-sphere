@@ -50,7 +50,6 @@ import com.delve.pos.domain.Business
 import com.delve.pos.domain.Order
 import com.delve.pos.domain.OrderStatus
 import com.delve.pos.domain.OrderType
-import com.delve.pos.domain.Role
 import com.delve.pos.domain.Vertical
 import com.delve.pos.domain.balance
 import com.delve.pos.ui.common.BusyButton
@@ -104,7 +103,7 @@ fun CounterScreen(repo: PosRepository) {
     val orderLookup = remember(billing, open, today) { (billing + open + today).associateBy { it.id } }
     val role = session?.staff?.role
     // Pay and Discount share the same roles (cashier/manager/owner, SPEC section 5); the waiter module never gets here.
-    val canPay = role != null && role != Role.Waiter && role != Role.Kitchen
+    val canPay = role?.canPay == true
     val summary = daySummary(today)
 
     BackHandler(enabled = detailId != null && tab != CounterTab.NewSale) { vm.closeDetail() }

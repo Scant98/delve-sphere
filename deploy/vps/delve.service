@@ -1,0 +1,25 @@
+[Unit]
+Description=DELVE POS
+After=network.target
+
+[Service]
+User=delve
+Group=delve
+WorkingDirectory=/opt/delve/current
+Environment=NODE_ENV=production HOSTNAME=127.0.0.1 PORT=3000 TRUST_PROXY=1 DATA_DIR=/var/lib/delve NEXT_TELEMETRY_DISABLED=1
+EnvironmentFile=-/etc/delve/platform.env
+StateDirectory=delve
+StateDirectoryMode=0700
+UMask=0077
+ExecStart=/usr/local/bin/node server.js
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=30
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/opt/delve/current/.next/cache
+
+[Install]
+WantedBy=multi-user.target

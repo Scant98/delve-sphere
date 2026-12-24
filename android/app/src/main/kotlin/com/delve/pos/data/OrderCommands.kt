@@ -83,7 +83,7 @@ class OrderCommands(
 
     suspend fun pay(orderId: String, method: PaymentMethod, amount: Long, reference: String? = null) = mutate(orderId) { order ->
         val s = requireSession()
-        if (s.staff.role == Role.Waiter || s.staff.role == Role.Kitchen) throw CommandRejected("forbidden")
+        if (!s.staff.role.canPay) throw CommandRejected("forbidden")
         if (order.status.isClosed) throw CommandRejected("order_closed")
         if (order.total <= 0) throw CommandRejected("empty_order")
         if (amount <= 0) throw CommandRejected("invalid", "amount must be > 0")
@@ -95,7 +95,7 @@ class OrderCommands(
     /** Order-level discount (SPEC section 3): cashier/manager/owner, open/billing orders, before any payment, 0..subtotal. `0` clears it. */
     suspend fun setDiscount(orderId: String, amount: Long, reason: String? = null) = mutate(orderId) { order ->
         val s = requireSession()
-        if (s.staff.role == Role.Waiter || s.staff.role == Role.Kitchen) throw CommandRejected("forbidden")
+        if (!s.staff.role.canPay) throw CommandRejected("forbidden")
         if (order.status.isClosed) throw CommandRejected("order_closed")
         if (order.payments.isNotEmpty()) throw CommandRejected("has_payments")
         if (amount < 0 || amount > order.subtotal) throw CommandRejected("invalid", "discount must be between 0 and the subtotal")

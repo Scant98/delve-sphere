@@ -57,4 +57,10 @@ object Eat {
 
     /** Epoch millis of 00:00 East Africa Time for the day containing [now]. */
     fun startOfDay(now: Long): Long = Math.floorDiv(now + OFFSET_MS, DAY_MS) * DAY_MS - OFFSET_MS
+
+    /** "HH:mm" East Africa Time (24-hour, as on the web) for [at] epoch millis. */
+    fun clock(at: Long): String {
+        val minutes = Math.floorMod(at + OFFSET_MS, DAY_MS) / 60_000L
+        return "%02d:%02d".format(java.util.Locale.ROOT, minutes / 60, minutes % 60)
+    }
 }

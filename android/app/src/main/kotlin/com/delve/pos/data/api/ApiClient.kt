@@ -1,6 +1,8 @@
 package com.delve.pos.data.api
 
+import com.delve.pos.domain.AttendanceMe
 import com.delve.pos.domain.ChangeEvent
+import com.delve.pos.domain.ClockResult
 import com.delve.pos.domain.PosJson
 import com.delve.pos.domain.Receipt
 import com.delve.pos.domain.Snapshot
@@ -48,6 +50,7 @@ class StreamFailure(val status: Int?, cause: Throwable?) : IOException("event st
 
 @Serializable private data class ApiErrorBody(val error: String = "", val message: String = "")
 @Serializable private data class LoginRequest(val businessCode: String, val username: String, val pin: String)
+@Serializable private data class ClockRequest(val id: String, val action: String)
 @Serializable data class LoginResponse(val token: String, val staff: Staff, val business: Business)
 
 /**
@@ -69,6 +72,14 @@ class ApiClient(
     suspend fun snapshot(): ApiResult<Snapshot> = call("GET", "/snapshot", null).decode(Snapshot.serializer())
 
     suspend fun receipt(orderId: String): ApiResult<Receipt> = call("GET", "/orders/$orderId/receipt", null).decode(Receipt.serializer())
+
+    /** SPEC section 12: the caller's attendance state (online only). */
+    suspend fun attendanceMe(): ApiResult<AttendanceMe> = call("GET", "/attendance/me", null).decode(AttendanceMe.serializer())
+
+    /** SPEC section 12: clock the caller's linked employee in or out. [id] is a client UUID (idempotent for `in`). */
+    suspend fun clock(id: String, clockIn: Boolean): ApiResult<ClockResult> =
+        call("POST", "/attendance/clock", PosJson.encodeToString(ClockRequest.serializer(), ClockRequest(id, if (clockIn) "in" else "out")))
+            .decode(ClockResult.serializer())
 
     /** Raw call used by the outbox flusher; the body of a 2xx is returned as text. */
     suspend fun execute(method: String, path: String, body: String?): ApiResult<String> = call(method, path, body)

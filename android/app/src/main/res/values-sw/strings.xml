@@ -22,7 +22,7 @@
     <string name="err_server">Hitilafu ya seva: %1$s</string>
     <string name="session_expired">Kikao chako kimeisha. Ingia tena; mabadiliko ambayo hayajatumwa yamehifadhiwa.</string>
     <string name="unsynced_title">Mabadiliko yasiyotumwa kwenye kifaa hiki</string>
-    <string name="unsynced_body">Mabadiliko %1$d ya mtumiaji mwingine hayajafika kwenye seva. Kuyaondoa kunapoteza kazi hiyo.</string>
+    <string name="unsynced_body">Mabadiliko ya mtumiaji mwingine ambayo hayajatumwa: %1$d. Ukiyafuta, kazi hiyo itapotea.</string>
     <string name="action_discard_and_sign_in">Ondoa na uingie</string>
     <string name="action_cancel">Ghairi</string>
 
@@ -30,18 +30,18 @@
     <string name="conn_live">Mtandaoni</string>
     <string name="conn_connecting">Inaunganisha…</string>
     <string name="conn_offline">Nje ya mtandao</string>
-    <string name="conn_offline_pending">Nje ya mtandao · %1$d zinasubiri</string>
+    <string name="conn_offline_pending">Nje ya mtandao · Yanasubiri kutumwa: %1$d</string>
     <string name="conn_syncing">Inatuma %1$d</string>
-    <string name="failed_banner">Mabadiliko %1$d hayakutumwa na yamekataliwa na seva.</string>
+    <string name="failed_banner">Mabadiliko yaliyokataliwa na seva: %1$d</string>
     <string name="action_discard">Ondoa</string>
     <string name="action_logout">Toka</string>
     <string name="action_back">Rudi</string>
     <string name="logout_confirm_title">Toka?</string>
-    <string name="logout_confirm_pending">Mabadiliko %1$d bado hayajatumwa. Yatabaki kwenye kifaa hiki na kutumwa utakapoingia tena.</string>
+    <string name="logout_confirm_pending">Mabadiliko yanayosubiri kutumwa: %1$d. Yatabaki kwenye kifaa hiki na kutumwa utakapoingia tena.</string>
     <string name="signed_in_as">%1$s · %2$s</string>
     <string name="loading_business">Inapakia taarifa za biashara…</string>
     <string name="modules_title">Chagua sehemu ya kazi</string>
-    <string name="no_modules">Hakuna sehemu ya kazi kwa jukumu hili.</string>
+    <string name="no_modules">Akaunti hii ni ya ofisi ya nyuma kwenye wavuti (hesabu, ripoti, mahudhurio). Ingia huko kupitia kivinjari. Kuingia au kutoka kazini, tumia kitufe cha kalenda hapo juu.</string>
 
     <string name="module_waiter">Mhudumu</string>
     <string name="module_counter">Kaunta</string>
@@ -55,6 +55,8 @@
     <string name="role_cashier">Keshia</string>
     <string name="role_waiter">Mhudumu</string>
     <string name="role_kitchen">Jikoni</string>
+    <string name="role_accountant">Mhasibu</string>
+    <string name="role_unknown">Mfanyakazi</string>
 
 
     <!-- Theme (per device, SPEC section 9) -->
@@ -69,4 +71,18 @@
     <string name="theme_mist_desc">Mwanga, kwa sehemu zenye mwanga mwingi</string>
     <string name="theme_system">Mfumo</string>
     <string name="theme_system_desc">Hufuata simu: Mist mchana, Carbon kwenye hali ya giza</string>
+    <!-- Clock in / out (SPEC section 12, online only) -->
+    <string name="clock_title">Ingia / Toka kazini</string>
+    <string name="clock_out_now">Hujaingia kazini</string>
+    <string name="clock_in_since">Kazini tangu %1$s</string>
+    <string name="action_clock_in">Ingia kazini</string>
+    <string name="action_clock_out">Toka kazini</string>
+    <string name="clock_done_in">Umeingia kazini saa %1$s.</string>
+    <string name="clock_done_out">Umetoka kazini saa %1$s.</string>
+    <string name="clock_err_offline">Inahitaji intaneti. Jaribu tena ukiwa mtandaoni.</string>
+    <string name="clock_err_not_linked">Meneja wako anahitaji kuunganisha akaunti yako na rekodi yako ya mfanyakazi.</string>
+    <string name="clock_err_already_in">Ulikuwa umeshaingia kazini.</string>
+    <string name="clock_err_not_in">Ulikuwa umeshatoka kazini.</string>
+    <string name="clock_err_generic">Imeshindwa kufikia mahudhurio. Jaribu tena.</string>
+    <string name="action_try_again">Jaribu tena</string>
 </resources>

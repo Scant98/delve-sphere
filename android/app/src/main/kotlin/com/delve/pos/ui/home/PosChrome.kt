@@ -14,6 +14,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
+import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -46,7 +47,7 @@ import kotlinx.coroutines.launch
 
 /**
  * App bar + status banner shared by every screen after login: business name, connection indicator
- * (live / offline / syncing N), failed-sync banner with discard, sign out.
+ * (live / offline / syncing N), clock in / out, theme, failed-sync banner with discard, sign out.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -57,6 +58,7 @@ fun PosChrome(repo: PosRepository, title: String, onBack: (() -> Unit)? = null, 
     val scope = rememberCoroutineScope()
     var confirmLogout by remember { mutableStateOf(false) }
     var pickTheme by remember { mutableStateOf(false) }
+    var clock by remember { mutableStateOf(false) }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -73,6 +75,7 @@ fun PosChrome(repo: PosRepository, title: String, onBack: (() -> Unit)? = null, 
                 },
                 actions = {
                     ConnectionIndicator(connection, outbox.pending)
+                    IconButton(onClick = { clock = true }) { Icon(Icons.Filled.DateRange, stringResource(R.string.clock_title)) }
                     IconButton(onClick = { pickTheme = true }) { Icon(Icons.Filled.Settings, stringResource(R.string.theme_title)) }
                     IconButton(onClick = { if (outbox.pending > 0) confirmLogout = true else scope.launch { repo.logout() } }) {
                         Icon(Icons.AutoMirrored.Filled.ExitToApp, stringResource(R.string.action_logout))
@@ -89,6 +92,7 @@ fun PosChrome(repo: PosRepository, title: String, onBack: (() -> Unit)? = null, 
     }
 
     if (pickTheme) ThemePickerDialog(onDismiss = { pickTheme = false })
+    if (clock) ClockDialog(repo, onDismiss = { clock = false })
     if (confirmLogout) {
         AlertDialog(
             onDismissRequest = { confirmLogout = false },
@@ -138,4 +142,5 @@ private fun FailedBanner(outbox: OutboxStatus, onDiscard: () -> Unit) {
 private fun Role.labelRes() = when (this) {
     Role.Owner -> R.string.role_owner; Role.Manager -> R.string.role_manager; Role.Cashier -> R.string.role_cashier
     Role.Waiter -> R.string.role_waiter; Role.Kitchen -> R.string.role_kitchen
+    Role.Accountant -> R.string.role_accountant; Role.Unknown -> R.string.role_unknown
 }

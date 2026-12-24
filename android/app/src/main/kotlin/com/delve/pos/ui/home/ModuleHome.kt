@@ -18,6 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.compose.NavHost
@@ -35,12 +36,16 @@ import com.delve.pos.ui.waiter.WaiterScreen
 private const val ROUTE_MODULES = "modules"
 private const val ROUTE_MODULE = "module/{id}"
 
-/** SPEC section 4: waiter -> waiter; cashier -> counter; kitchen -> kitchen; manager/owner -> all the business's modules. */
+/**
+ * SPEC section 4: waiter -> waiter; cashier -> counter; kitchen -> kitchen; manager/owner -> all the business's modules;
+ * accountant (web back-office only) and a role this build does not know -> none.
+ */
 fun visibleModules(role: Role, business: Business): List<Module> = when (role) {
     Role.Waiter -> listOf(Module.Waiter)
     Role.Cashier -> listOf(Module.Counter)
     Role.Kitchen -> listOf(Module.Kitchen)
     Role.Owner, Role.Manager -> business.modules
+    Role.Accountant, Role.Unknown -> emptyList()
 }.filter { it in business.modules }
 
 /**
@@ -70,7 +75,9 @@ fun ModuleHome(repo: PosRepository) {
     val modules = visibleModules(staff.role, biz)
     when {
         modules.isEmpty() -> PosChrome(repo, biz.name) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(stringResource(R.string.no_modules)) }
+            Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
+                Text(stringResource(R.string.no_modules), style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center, modifier = Modifier.widthIn(max = 480.dp))
+            }
         }
         modules.size == 1 -> PosChrome(repo, biz.name) { ModuleScreen(modules.single(), repo) }
         else -> NavHost(nav, startDestination = ROUTE_MODULES) {

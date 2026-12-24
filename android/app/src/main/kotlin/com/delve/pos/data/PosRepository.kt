@@ -10,7 +10,9 @@ import com.delve.pos.data.sync.EntityKind
 import com.delve.pos.data.sync.LocalStore
 import com.delve.pos.data.sync.NO_SEQ
 import com.delve.pos.data.sync.SyncEngine
+import com.delve.pos.domain.AttendanceMe
 import com.delve.pos.domain.Business
+import com.delve.pos.domain.ClockResult
 import com.delve.pos.domain.Category
 import com.delve.pos.domain.Eat
 import com.delve.pos.domain.ItemStatus
@@ -38,6 +40,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.KSerializer
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import java.util.UUID
 
 enum class TableStatus { Free, Occupied, Billing }
 data class TableState(val table: Table, val status: TableStatus, val orders: List<Order>)
@@ -157,6 +160,10 @@ class PosRepository(
 
     /** Online only: `GET /orders/:id/receipt` (paid orders). */
     suspend fun fetchReceipt(orderId: String): ApiResult<Receipt> = api.receipt(orderId)
+
+    /** Online only (SPEC section 12): the caller's clock-in state, and clocking in / out with a fresh UUID. */
+    suspend fun attendanceMe(): ApiResult<AttendanceMe> = api.attendanceMe()
+    suspend fun clock(clockIn: Boolean): ApiResult<ClockResult> = api.clock(UUID.randomUUID().toString(), clockIn)
 
     // ---- session ----
     suspend fun login(serverUrl: String, businessCode: String, username: String, pin: String, discardUnsynced: Boolean = false): LoginResult {

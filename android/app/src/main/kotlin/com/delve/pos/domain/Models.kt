@@ -1,7 +1,12 @@
 package com.delve.pos.domain
 
 import kotlinx.serialization.SerialName
+import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.descriptors.PrimitiveKind
+import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 
@@ -9,11 +14,29 @@ import kotlinx.serialization.json.JsonElement
 
 @Serializable enum class Vertical { @SerialName("restaurant") Restaurant, @SerialName("retail") Retail }
 @Serializable enum class Module { @SerialName("waiter") Waiter, @SerialName("counter") Counter, @SerialName("kitchen") Kitchen }
-@Serializable enum class Role {
-    @SerialName("owner") Owner, @SerialName("manager") Manager, @SerialName("cashier") Cashier,
-    @SerialName("waiter") Waiter, @SerialName("kitchen") Kitchen;
+/**
+ * Staff role (SPEC section 4). Decoded by [RoleSerializer]: a role string this build does not know (a newer server)
+ * becomes [Unknown], which has no modules and no POS powers, instead of failing the whole login / snapshot / event.
+ */
+@Serializable(with = RoleSerializer::class) enum class Role(val wire: String) {
+    Owner("owner"), Manager("manager"), Accountant("accountant"), Cashier("cashier"),
+    Waiter("waiter"), Kitchen("kitchen"),
+    /** Client-only stand-in for a role this build does not know. */
+    Unknown("unknown");
 
     val isManagerOrOwner get() = this == Owner || this == Manager
+    /** May take payments and set discounts (SPEC section 5): cashier, manager, owner. */
+    val canPay get() = this == Owner || this == Manager || this == Cashier
+
+    companion object {
+        fun fromWire(value: String): Role = entries.firstOrNull { it.wire == value } ?: Unknown
+    }
+}
+
+object RoleSerializer : KSerializer<Role> {
+    override val descriptor = PrimitiveSerialDescriptor("com.delve.pos.domain.Role", PrimitiveKind.STRING)
+    override fun serialize(encoder: Encoder, value: Role) = encoder.encodeString(value.wire)
+    override fun deserialize(decoder: Decoder): Role = Role.fromWire(decoder.decodeString())
 }
 @Serializable enum class OrderType(val wire: String) {
     @SerialName("dine_in") DineIn("dine_in"), @SerialName("takeaway") Takeaway("takeaway"), @SerialName("counter") Counter("counter")
@@ -129,3 +152,16 @@ val PosJson = Json {
     explicitNulls = false
     encodeDefaults = false
 }
+
+/** SPEC section 12 attendance: one shift of the caller's linked employee. Times are epoch ms; [date] is the EAT day. */
+@Serializable data class AttendanceRecord(
+    val id: String, val employeeId: String, val date: String, val inAt: Long, val outAt: Long? = null,
+    val note: String? = null, val source: String = "clock",
+)
+/** `GET /attendance/me`. [linked] false = the login is not linked to an employee (clocking answers 409 `not_linked`). */
+@Serializable data class AttendanceMe(
+    val linked: Boolean = false, val name: String? = null, val open: AttendanceRecord? = null,
+    val today: List<AttendanceRecord> = emptyList(),
+)
+/** `POST /attendance/clock` response. */
+@Serializable data class ClockResult(val open: AttendanceRecord? = null, val record: AttendanceRecord)

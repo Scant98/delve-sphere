@@ -71,6 +71,18 @@ class OutboxFlusherTest {
         assertEquals(listOf("/api/v1/a", "/api/v1/b", "/api/v1/b", "/api/v1/c"), (1..4).map { server.takeRequest().path })
     }
 
+    @Test fun `suspension pauses the queue until the business is reactivated`() {
+        enqueue("/a"); enqueue("/b")
+        server.enqueue(MockResponse().setResponseCode(403).setBody("""{"error":"suspended","message":"Access paused"}"""))
+        assertEquals(Status.Retry, flush().status)
+        assertEquals(listOf("/a", "/b"), store.outbox.values.map { it.path })
+        assertTrue(store.outbox.values.all { it.state == OutboxState.Pending })
+        server.enqueue(ok()); server.enqueue(ok())
+        assertEquals(Status.Drained, flush().status)
+        assertTrue(store.outbox.isEmpty())
+        assertEquals(listOf("/api/v1/a", "/api/v1/a", "/api/v1/b"), (1..3).map { server.takeRequest().path })
+    }
+
     @Test fun `408 and 429 are retried, not failed`() {
         enqueue("/a")
         server.enqueue(MockResponse().setResponseCode(429)); assertEquals(Status.Retry, flush().status)

@@ -1,0 +1,54 @@
+# Design
+
+Two visual systems share one brand. The **app** (back-office web + Android POS) is dark-first with per-device themes. The **website** (`web/src/app/(site)`) has a fixed light palette of its own. Source of truth for values: `web/src/app/globals.css` (web) and `SPEC.md` §9 (both apps).
+
+## Visual theme
+
+- **App:** a quiet, deep-teal workroom. Dark surfaces stacked by lightness (abyss → surface → raised), hairline borders, one accent (Delve Teal) for actions and "live". Status colour only for state: warn (amber) and critical (rose).
+- **Website:** light paper and ink with the same teal family. Big real screenshots of the product, motion that explains how things work (page heroes, one scroll-pinned story), never decoration for its own sake.
+
+## Colour
+
+App tokens (Tailwind `@theme`, overridden per `html[data-theme]`: `carbon` default, `deep`, `steel`, `mist` light):
+
+| Token | Carbon | Role |
+|---|---|---|
+| `abyss` | `#00181A` | page background, input fill |
+| `surface` | `#041F21` | cards, sidebar |
+| `raised` | `#0A2B2D` | hover, nested emphasis |
+| `line` | `#12403F` | borders, dividers |
+| `mist` | `#DCDEDD` | body text |
+| `signal` | `#99A2A1` | secondary text (AA on every surface) |
+| `teal` / `teal-hi` | `#00989B` / `#19B5B8` | action fill / accent text, focus, active nav |
+| `warn` / `crit` | `#D9A441` / `#D27979` | needs attention / failed or refused |
+| `on-accent` | `#00181A` | text on teal or crit fills |
+
+Website tokens (fixed, never the app tokens): `paper #F6F8F8`, `band #E5ECEB`, `card #FDFEFE`, `ink #00181A`, `ink-soft #3E4F4E`, `sea #00777A`, `lagoon #00585A`, `reef #0A2B2D`, `brand #00989B`, `brand-hi #19B5B8`, `fog #DCDEDD`.
+
+Rules: every text pair clears WCAG AA 4.5:1 in all four themes; receipts stay black on white in every theme; teal means "act" or "live", never decoration.
+
+## Typography
+
+System sans (`ui-sans-serif, system-ui, …`) for everything; system mono for receipts and code. Numbers use `tabular-nums`. Money is `TZS 12,500` (grouping commas, no decimals). Hierarchy by size and weight (600 for headings), not colour. Headings use `text-wrap: balance`.
+
+## Shape and spacing
+
+- Radius: inputs and buttons `rounded-xl` (12 px), cards `rounded-2xl` (16 px), pills `rounded-full`. Android 16–20 dp.
+- Touch targets: ≥ 44 px on web (`min-h-11`), 48 dp on Android; desktop nav may drop to 36 px.
+- Page column `max-w-6xl`, padding 16 px mobile / 24 px desktop.
+
+## Components (web: `web/src/components/ui.tsx`, books: `components/books/bits.tsx`)
+
+`Button` (primary / secondary / ghost / danger, `small`, `busy`), `Card`, `PageHeader`, `Badge` (neutral / teal / warn / crit), `Field` + `Input` / `Select` / `Toggle`, `Modal`, `Confirm`, `Notice`, `Empty`, `ErrorState`, `Loading`; books add `Table` / `Th` / `Td`, `Tabs`, `Stat`, `MoneyInput`, `DateField`, `FormShell`, `BooksGate`. Reuse these before writing new primitives.
+
+## Layout
+
+Back-office: sticky 15 rem sidebar on desktop (groups: Home · Till · Business · HR · System), top bar + slide-down menu on mobile. Home leads with today and a short "needs your attention" list; deeper pages are tables with a plain-words summary on top.
+
+## Motion
+
+Short colour/opacity transitions in the app (state changes, live indicator pulse). The home page is a scroll-driven 3D house (`web/src/app/(delve)/house-scene.ts`), with still pictures of each room (`public/delve/tour/`) for reduced motion and browsers without WebGL. The POS website is three pages (`/software`, `/software/selling`, `/software/back-office`) plus `/developers`; tell each fact on one page only. It uses the motion kit in `components/site/` (scene heroes, the scroll-pinned order story, word reveals) with ease-out curves. Every animation has a `prefers-reduced-motion` alternative; reveals enhance content that is already visible. Scroll-driven animations need `overflow-clip`, not `overflow-hidden`, on ancestors.
+
+## Don't
+
+Side-stripe accent borders, gradient text, decorative glass, hero-metric tiles, identical icon-card grids, uppercase eyebrows over every section, accounting jargon in labels.

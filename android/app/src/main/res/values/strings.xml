@@ -22,7 +22,7 @@
     <string name="err_server">Server error: %1$s</string>
     <string name="session_expired">Your session ended. Sign in again; changes not yet sent are kept.</string>
     <string name="unsynced_title">Unsent changes on this device</string>
-    <string name="unsynced_body">%1$d change(s) from another user have not reached the server. Discarding them loses that work.</string>
+    <string name="unsynced_body">Unsent changes from another user: %1$d. Discarding them will permanently erase that work.</string>
     <string name="action_discard_and_sign_in">Discard and sign in</string>
     <string name="action_cancel">Cancel</string>
 
@@ -30,18 +30,18 @@
     <string name="conn_live">Live</string>
     <string name="conn_connecting">Connecting…</string>
     <string name="conn_offline">Offline</string>
-    <string name="conn_offline_pending">Offline · %1$d waiting</string>
+    <string name="conn_offline_pending">Offline · Waiting to sync: %1$d</string>
     <string name="conn_syncing">Syncing %1$d</string>
-    <string name="failed_banner">%1$d change(s) could not be sent and were rejected by the server.</string>
+    <string name="failed_banner">Changes rejected by the server: %1$d</string>
     <string name="action_discard">Discard</string>
     <string name="action_logout">Sign out</string>
     <string name="action_back">Back</string>
     <string name="logout_confirm_title">Sign out?</string>
-    <string name="logout_confirm_pending">%1$d change(s) are not sent yet. They stay on this device and are sent when you sign in again.</string>
+    <string name="logout_confirm_pending">Changes waiting to sync: %1$d. They will stay on this device and sync when you sign in again.</string>
     <string name="signed_in_as">%1$s · %2$s</string>
     <string name="loading_business">Loading business data…</string>
     <string name="modules_title">Choose a module</string>
-    <string name="no_modules">No module is available for this role.</string>
+    <string name="no_modules">This account is for the back-office on the web (books, reports, attendance). Sign in there from a browser. To clock in or out, use the calendar button at the top.</string>
 
     <string name="module_waiter">Waiter</string>
     <string name="module_counter">Counter</string>
@@ -55,6 +55,8 @@
     <string name="role_cashier">Cashier</string>
     <string name="role_waiter">Waiter</string>
     <string name="role_kitchen">Kitchen</string>
+    <string name="role_accountant">Accountant</string>
+    <string name="role_unknown">Staff</string>
 
 
     <!-- Theme (per device, SPEC section 9) -->
@@ -69,4 +71,18 @@
     <string name="theme_mist_desc">Light, for bright rooms and daylight</string>
     <string name="theme_system">System</string>
     <string name="theme_system_desc">Follows the device: Mist by day, Carbon in dark mode</string>
+    <!-- Clock in / out (SPEC section 12, online only) -->
+    <string name="clock_title">Clock in / out</string>
+    <string name="clock_out_now">You are clocked out</string>
+    <string name="clock_in_since">In since %1$s</string>
+    <string name="action_clock_in">Clock in</string>
+    <string name="action_clock_out">Clock out</string>
+    <string name="clock_done_in">Clocked in at %1$s.</string>
+    <string name="clock_done_out">Clocked out at %1$s.</string>
+    <string name="clock_err_offline">Needs the internet. Try again when you\'re online.</string>
+    <string name="clock_err_not_linked">Your manager needs to link your login to your staff record.</string>
+    <string name="clock_err_already_in">You were already clocked in.</string>
+    <string name="clock_err_not_in">You were already clocked out.</string>
+    <string name="clock_err_generic">Could not reach attendance. Try again.</string>
+    <string name="action_try_again">Try again</string>
 </resources>

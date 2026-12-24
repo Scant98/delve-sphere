@@ -8,7 +8,7 @@ import com.delve.pos.domain.PosJson
 /**
  * Replays the outbox in order (SPEC section 6).
  *  - 2xx: apply the returned order, remove the entry.
- *  - network error / 5xx / 408 / 429: keep it, stop the pass (ordering is preserved) -> [Status.Retry].
+ *  - network error / 5xx / 408 / 429 / temporary suspension: keep it, stop the pass (ordering is preserved) -> [Status.Retry].
  *  - 401: stop -> [Status.Unauthorized]; the outbox is kept for after re-login.
  *  - 409 on a *retry* of a non-idempotent command (send/bill/void/status): an earlier attempt most likely reached the
  *    server and only the response was lost (or the process died), so the state it wanted already holds -> done.
@@ -44,7 +44,7 @@ class OutboxFlusher(
                 }
                 is ApiResult.Failure -> when {
                     r.status == 401 -> return Result(Status.Unauthorized, failed)
-                    r.status >= 500 || r.status == 408 || r.status == 429 -> {
+                    r.status >= 500 || r.status == 408 || r.status == 429 || (r.status == 403 && r.code == "suspended") -> {
                         outbox.recordError(entry.id, "${r.status} ${r.code}")
                         return Result(Status.Retry, failed)
                     }

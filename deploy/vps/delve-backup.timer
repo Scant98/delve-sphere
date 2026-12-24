@@ -1,0 +1,9 @@
+[Unit]
+Description=Nightly DELVE backup
+
+[Timer]
+OnCalendar=*-*-* 02:00:00 Africa/Dar_es_Salaam
+Persistent=true
+
+[Install]
+WantedBy=timers.target
