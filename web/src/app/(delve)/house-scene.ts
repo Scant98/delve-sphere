@@ -38,6 +38,9 @@ const SHOTS: [number, V3, V3, boolean?][] = [
   [6, [-11.5, 17, 17.5], [0.2, 0, 0.4], true],
 ];
 
+/** Phones: [t, lens in degrees, shift right, shift down (share of the height)]. A close view that matches the first picture, with the room above the text card. */
+const PHONE: [number, number, number, number][] = [[0, 42, -0.05, 0], [0.55, 46, 0, 0.1], [1, 50, 0, 0.2], [3.4, 50, 0, 0.2], [4, 58, 0, 0.2], [5, 60, 0, 0.2], [6, 52, 0, 0.17]];
+
 /** Monotone cubic through the points: never swings past them, so the camera stays inside doorways. */
 function curve(ts: number[], ys: number[]) {
   const n = ts.length, d = ts.slice(1).map((t, i) => (ys[i + 1] - ys[i]) / (t - ts[i]));
@@ -60,14 +63,14 @@ async function unpack(url: string) {
 }
 /** The models, surfaces and garden photograph. Sources and licences: public/delve/house/credits.txt. */
 export async function loadKit() {
-  const at = "/delve/house/", textures = new THREE.TextureLoader(), small = Math.min(screen.width, screen.height) < 700;
+  const at = "/delve/house/", textures = new THREE.TextureLoader();
   const surface = async (name: string, colour = true) => { const tx = await textures.loadAsync(`${at}${name}.webp`); tx.wrapS = tx.wrapT = THREE.RepeatWrapping; if (colour) tx.colorSpace = THREE.SRGBColorSpace; return tx; };
-  const [models, garden, floor, oak, deck, pavers, plaster, lawn] = await Promise.all([unpack(`${at}kit.glb.gz`).then((data) => new GLTFLoader().parseAsync(data, at)), surface(small ? "garden-small" : "garden"), surface("laminate_floor_02_diff"), surface("oak_veneer_01_diff"), surface("wood_floor_deck_diff"), surface("concrete_pavers_02_diff"), surface("painted_plaster_wall_nor", false), surface("lawn")]);
+  const [models, garden, floor, oak, deck, pavers, plaster, lawn] = await Promise.all([unpack(`${at}kit.glb.gz`).then((data) => new GLTFLoader().parseAsync(data, at)), surface("garden"), surface("laminate_floor_02_diff"), surface("oak_veneer_01_diff"), surface("wood_floor_deck_diff"), surface("concrete_pavers_02_diff"), surface("painted_plaster_wall_nor", false), surface("lawn")]);
   return { models: models.scene, garden, floor, oak, deck, pavers, plaster, lawn };
 }
 export type Kit = Awaited<ReturnType<typeof loadKit>>;
 
-export function createHouse(canvas: HTMLCanvasElement, kit: Kit, onFrame: (labels: { x: number; y: number; shown: number; end: boolean }[]) => void) {
+export function createHouse(canvas: HTMLCanvasElement, kit: Kit, onFrame: (labels: { x: number; y: number; shown: number; end: boolean }[]) => void, onLost?: () => void, sharpness = Math.min(window.devicePixelRatio || 1, 1.75)) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
   renderer.toneMapping = THREE.NeutralToneMapping;
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.shadowMap.autoUpdate = false;
@@ -295,9 +298,10 @@ export function createHouse(canvas: HTMLCanvasElement, kit: Kit, onFrame: (label
 
   // ---------- camera path ----------
   const ts = SHOTS.map((s) => s[0]); let paths: ((t: number) => number)[] = [];
-  let width = 1, height = 1, ratio = Math.min(window.devicePixelRatio || 1, 1.75);
+  let width = 1, height = 1, ratio = sharpness, phone = false;
+  const lens = [1, 2, 3].map((c) => curve(PHONE.map((p) => p[0]), PHONE.map((p) => p[c])));
   function plan() {
-    const back = Math.min(1.95, Math.max(1, 1.5 / camera.aspect)), rows = SHOTS.map(([, p, l, whole]) => {
+    const back = phone ? 1 : Math.min(1.95, Math.max(1, 1.5 / camera.aspect)), rows = SHOTS.map(([, p, l, whole]) => {
       const k = whole ? back : 1, pos = p.map((v, i) => l[i] + (v - l[i]) * k), d = l.map((v, i) => v - pos[i]);
       return [...pos, Math.atan2(-d[0], -d[2]), Math.atan2(d[1], Math.hypot(d[0], d[2]))];
     });
@@ -308,16 +312,17 @@ export function createHouse(canvas: HTMLCanvasElement, kit: Kit, onFrame: (label
     width = canvas.clientWidth || 1; height = canvas.clientHeight || 1;
     renderer.setPixelRatio(ratio); renderer.setSize(width, height, false);
     camera.aspect = width / height; camera.fov = width / height < 1 ? 64 : 42;
-    // Leave room for the text: it sits on the left on wide screens and at the bottom on narrow ones.
-    if (width >= 900) camera.setViewOffset(width, height, -width * 0.17, 0, width, height); else camera.setViewOffset(width, height, 0, height * 0.2, width, height);
+    // Leave room for the text: it sits on the left on wide screens and at the bottom on phones, where `lens` sets the view.
+    phone = width < 900; if (!phone) camera.setViewOffset(width, height, -width * 0.17, 0, width, height);
     plan(); dirty = true;
   }
 
-  let target = 0, now = 0, lift = -1, open = -1, frames = 0, last = 0, slow = 0, running = 0;
+  let target = 0, now = 0, lift = -1, open = -1, frames = 0, last = 0, slow = 0, running = 0, lost = false;
   const v = new THREE.Vector3(), spots = LABELS.map((l) => ({ x: 0, y: 0, shown: 0, end: false, l }));
   function draw(time: number) {
     const t = now, s = time / 1000, evening = step(2.35, 2.95, t), inside = step(1.3, 1.7, t) * (1 - step(5.1, 5.5, t));
     camera.position.set(paths[0](t), paths[1](t), paths[2](t)); camera.rotation.set(paths[4](t), paths[3](t), 0, "YXZ");
+    if (phone) { camera.fov = lens[0](t); camera.setViewOffset(width, height, lens[1](t) * height, lens[2](t) * height, width, height); }
     sky.lerpColors(day.sky, eve.sky, evening); (backdrop.material as THREE.MeshBasicMaterial).color.copy(sky); lawnMat.color.copy(sky); for (const m of tinted) m.color.copy(sky); for (const f of foliage) f.m.color.copy(f.day).lerp(sky, 0.75 * evening); for (const { m, power } of outside) m.envMapIntensity = power * (1 - 0.86 * evening); sun.color.lerpColors(day.sun, eve.sun, evening);
     sun.intensity = 3.3 - 2.65 * evening; fill.intensity = 0.42 - 0.12 * evening + 0.7 * inside * (1 - evening); scene.environmentIntensity = 0.24 - 0.12 * evening + (0.36 - 0.24 * evening) * inside;
     renderer.toneMappingExposure = 0.92 + 0.12 * evening;
@@ -346,11 +351,15 @@ export function createHouse(canvas: HTMLCanvasElement, kit: Kit, onFrame: (label
     // A slow phone gets fewer pixels, then no more than that: the picture stays smooth.
     if (frames > 20) { slow = slow * 0.95 + dt * 0.05; if (slow > 30 && ratio > 0.8) { ratio = Math.max(0.8, ratio * 0.75); slow = 16; resize(); } }
   }
+  // The graphics chip can take the picture away. The still pictures come back in its place.
+  canvas.addEventListener("webglcontextlost", () => { cancelAnimationFrame(running); running = 0; lost = true; onLost?.(); }, { once: true });
   const watcher = new ResizeObserver(resize); watcher.observe(canvas); resize();
   return {
     goTo(t: number, jump = false) { target = Math.min(6, Math.max(0, t)); if (jump) now = target; },
-    start() { if (!running) { last = performance.now(); running = requestAnimationFrame(loop); } },
+    start() { if (!running && !lost) { last = performance.now(); running = requestAnimationFrame(loop); } },
     stop() { cancelAnimationFrame(running); running = 0; },
+    /** One picture at a fixed moment, for scripts/capture-tour.mjs. */
+    pose(t: number) { now = target = t; dirty = true; draw(1000 + t * 3000); return spots.map(({ x, y, shown, end, l }) => ({ chapter: l.chapter, text: l.text, below: l.below, x: x / width, y: y / height, shown, end })); },
     dispose() {
       cancelAnimationFrame(running); watcher.disconnect();
       scene.traverse((o) => { const x = o as THREE.Mesh; x.geometry?.dispose(); for (const m of [x.material].flat()) if (m) { (m as THREE.MeshBasicMaterial).map?.dispose(); m.dispose(); } });

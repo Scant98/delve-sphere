@@ -46,13 +46,23 @@
 .tour-frame { position: absolute; inset: 0; }
 .tour-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity .5s; }
 .tour[data-live] canvas { opacity: 1; }
-.tour-still { object-fit: cover; opacity: 0; transition: opacity .5s; }
+.tour-still { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .5s; }
 .tour-still[data-on] { opacity: 1; }
 .tour-labels span { position: absolute; top: 0; left: 0; opacity: 0; will-change: transform; }
 .tour-labels b { position: absolute; top: -2.4rem; left: -.8rem; padding: .25rem .65rem; border-radius: 1rem; background: #fff; color: #10201c; font-size: .8125rem; font-weight: 650; white-space: nowrap; }
 .tour-labels [data-end] b { left: auto; right: -.8rem; }
 .tour-labels [data-below] b { top: 1rem; }
 .tour-labels span::before { content: ""; position: absolute; left: -7px; top: -7px; width: 14px; height: 14px; border: 2px solid #10201c; border-radius: 50%; background: var(--d-signal); }
+.tour-phone-labels, .tour:not([data-live]) .tour-labels:last-child { display: none; }
+@media (max-width: 899px) and (orientation: portrait) {
+  /* The rendered pictures are 540 by 1000. The labels sit on a box of that shape that covers the stage the same way. */
+  .tour-stage { container-type: size; }
+  .tour-phone-labels { --w: max(100cqw, 54cqh); display: block; position: absolute; top: 50%; left: 50%; width: var(--w); aspect-ratio: 540 / 1000; transform: translate(-50%, -50%); }
+  .tour-phone-labels span { top: calc(var(--y) * 100%); left: calc(var(--x) * 100%); transition: opacity .25s; will-change: auto; }
+  .tour:not([data-walking]) .tour-phone-labels [data-on] { opacity: 1; }
+  .tour-stage canvas { transition: opacity .2s; }
+  .tour[data-walking] canvas { opacity: 1; transition: none; }
+}
 .tour-track { position: relative; margin-top: -100vh; margin-top: -100svh; }
 .tour-chapter { display: flex; align-items: center; min-height: 135vh; min-height: 135svh; padding-inline: max(1.5rem, calc((100% - 78rem) / 2)); pointer-events: none; }
 .tour-chapter > * { pointer-events: auto; }
@@ -115,7 +125,7 @@
   .tour-chapter { align-items: flex-end; min-height: 150vh; min-height: 150svh; padding: 0 1rem calc(25vh + 1rem); padding-bottom: calc(25svh + 1rem); }
   .tour-open { min-height: 100vh; min-height: 100svh; padding-bottom: 1.25rem; }
   .tour-open::before { background: linear-gradient(#06170f99, #06170f00 8rem), linear-gradient(0deg, #06170feb 48%, #06170fb3 64%, #06170f00 80%); }
-  .tour-still { object-position: 72% 50%; }
+  .tour-still, .tour-stage canvas { object-fit: cover; object-position: 50% 50%; }
   .tour-hero > p { margin-block: .8rem 1.1rem; font-size: 1.0625rem; }
   .tour-hint { margin-top: .9rem; }
   .tour-card { width: 100%; padding: 1.25rem; scroll-margin-top: 50svh; }

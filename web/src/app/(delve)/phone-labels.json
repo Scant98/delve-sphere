@@ -1,0 +1,57 @@
+[
+ {
+  "chapter": 1,
+  "text": "Dome camera",
+  "x": 0.6734,
+  "y": 0.0639
+ },
+ {
+  "chapter": 1,
+  "text": "Smart lock",
+  "x": 0.4141,
+  "y": 0.4084
+ },
+ {
+  "chapter": 2,
+  "text": "Ceiling access point",
+  "below": true,
+  "x": 0.7291,
+  "y": 0.0947
+ },
+ {
+  "chapter": 3,
+  "text": "Smart bulbs",
+  "x": 0.6928,
+  "y": 0.1695
+ },
+ {
+  "chapter": 4,
+  "text": "PoE switch",
+  "x": 0.0856,
+  "y": 0.2129
+ },
+ {
+  "chapter": 4,
+  "text": "Recorder",
+  "x": 0.2326,
+  "y": 0.347
+ },
+ {
+  "chapter": 4,
+  "text": "Front door, live",
+  "x": 0.799,
+  "y": 0.2144
+ },
+ {
+  "chapter": 5,
+  "text": "Back office",
+  "x": 0.8729,
+  "y": 0.0842
+ },
+ {
+  "chapter": 5,
+  "text": "DELVE POS",
+  "x": 0.2918,
+  "y": 0.2127
+ }
+]

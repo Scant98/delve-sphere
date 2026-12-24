@@ -23,6 +23,6 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  // Everything except build output and static files (images, icons, 3D models) under public/.
-  matcher: ["/((?!_next/static|_next/image|.*\\.(?:png|webp|jpg|jpeg|svg|ico|txt|xml|mp4|gz)$).*)"],
+  // Everything except build output and static files (images, icons, 3D models and pictures) under public/.
+  matcher: ["/((?!_next/static|_next/image|.*\\.(?:png|webp|jpg|jpeg|svg|ico|txt|xml|mp4|gz|bin)$).*)"],
 };
