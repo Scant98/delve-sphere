@@ -53,17 +53,18 @@
 .tour-labels [data-end] b { left: auto; right: -.8rem; }
 .tour-labels [data-below] b { top: 1rem; }
 .tour-labels span::before { content: ""; position: absolute; left: -7px; top: -7px; width: 14px; height: 14px; border: 2px solid #10201c; border-radius: 50%; background: var(--d-signal); }
+.tour-track { position: relative; margin-top: -100vh; margin-top: -100svh; }
 .tour-phone-labels, .tour:not([data-live]) .tour-labels:last-child { display: none; }
 @media (max-width: 899px) and (orientation: portrait) {
   /* The rendered pictures are 540 by 1000. The labels sit on a box of that shape that covers the stage the same way. */
-  .tour-stage { container-type: size; }
+  .tour-stage { container-type: size; height: 100lvh; }
+  .tour-track { margin-top: -100lvh; }
   .tour-phone-labels { --w: max(100cqw, 54cqh); display: block; position: absolute; top: 50%; left: 50%; width: var(--w); aspect-ratio: 540 / 1000; transform: translate(-50%, -50%); }
   .tour-phone-labels span { top: calc(var(--y) * 100%); left: calc(var(--x) * 100%); transition: opacity .25s; will-change: auto; }
   .tour:not([data-walking]) .tour-phone-labels [data-on] { opacity: 1; }
   .tour-stage canvas { transition: opacity .2s; }
   .tour[data-walking] canvas { opacity: 1; transition: none; }
 }
-.tour-track { position: relative; margin-top: -100vh; margin-top: -100svh; }
 .tour-chapter { display: flex; align-items: center; min-height: 135vh; min-height: 135svh; padding-inline: max(1.5rem, calc((100% - 78rem) / 2)); pointer-events: none; }
 .tour-chapter > * { pointer-events: auto; }
 .tour-open { position: relative; min-height: 100vh; min-height: 100svh; color: #fff; }

@@ -26,11 +26,13 @@ export function HouseTour({ chapters }: { chapters: Chapter[] }) {
   const [active, setActive] = useState(0), [live, setLive] = useState(false), [walking, setWalking] = useState(false), [shown, setShown] = useState(0), [names, setNames] = useState<{ text: string; below?: boolean }[]>([]);
   useEffect(() => {
     const el = root.current!, cards = [...el.querySelectorAll<HTMLElement>("[data-chapter]")];
-    let house: House | Walk | undefined, onFoot = false, gone = false, centres: number[] = [], seen = true;
+    let house: House | Walk | undefined, onFoot = false, gone = false, centres: number[] = [], view = innerHeight, seen = true;
     const upright = matchMedia(UPRIGHT), pocket = matchMedia("(pointer: coarse), (max-width: 899px)").matches;
-    const measure = () => { const top = el.getBoundingClientRect().top + scrollY; centres = cards.map((c) => { const r = c.getBoundingClientRect(); return r.top + scrollY - top + r.height / 2; }); };
+    const stage = el.querySelector<HTMLElement>(".tour-stage")!;
+    // The stage keeps its height when a phone hides its address bar, so the walk does not jump then.
+    const measure = () => { view = stage.offsetHeight; const top = el.getBoundingClientRect().top + scrollY; centres = cards.map((c) => { const r = c.getBoundingClientRect(); return r.top + scrollY - top + r.height / 2; }); };
     const position = () => {
-      const y = innerHeight / 2 - el.getBoundingClientRect().top;
+      const y = view / 2 - el.getBoundingClientRect().top;
       if (y <= centres[0]) return 0;
       const i = centres.findLastIndex((c) => y >= c);
       return i >= centres.length - 1 ? centres.length - 1 : i + (y - centres[i]) / (centres[i + 1] - centres[i]);
@@ -47,9 +49,10 @@ export function HouseTour({ chapters }: { chapters: Chapter[] }) {
     const calm = matchMedia("(prefers-reduced-motion: reduce)").matches || (navigator as { connection?: { saveData?: boolean } }).connection?.saveData;
     // Phones and tablets never run the 3D: it can use more memory than they give a page, and the browser then closes it.
     if (pocket) {
-      if (!calm) void import("./phone-walk").then(({ createWalk }) => {
-        if (gone) return;
-        house = createWalk(canvas.current!, chapters.length, (moving, room) => { setWalking(moving); setActive(room); });
+      if (!calm) void import("./phone-walk").then(async ({ createWalk }) => {
+        const walk = await createWalk(canvas.current!, chapters.length, (moving, room) => { setWalking(moving); setActive(room); });
+        if (gone) { walk.dispose(); return; }
+        house = walk;
         turn(); upright.addEventListener("change", turn);
       }).catch(() => {});
     } else if (!calm) void import("./house-scene").then(async ({ createHouse, loadKit, LABELS }) => {
