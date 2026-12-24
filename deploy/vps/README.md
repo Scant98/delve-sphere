@@ -79,15 +79,131 @@ The web login is `https://pos.example.com/login`, username `owner`. Platform adm
 
 ## Recovery and limits
 
-The database lives at `/var/lib/delve/delve.db`. The timer runs at 02:00 East Africa time and keeps seven verified online snapshots in `/var/lib/delve-backups`. Manual backups count toward seven. Check `sudo journalctl -u delve-backup` after the first scheduled run. Snapshots contain tenant data, session hashes and webhook secrets. Restrict access and copy backups to separate encrypted storage before relying on them. Local copies cannot recover a lost VPS.
+### What is stored and backed up
 
-Before upgrading, take a backup and retain the previous release. To recover, pause client writes, stop the backup timer and wait for any backup job to finish. Stop DELVE. Move the complete data directory including WAL and SHM files aside. Create a fresh directory owned by delve with mode 0700 and install a verified snapshot as delve.db owned by delve with mode 0600. If reverting a migration, switch /opt/delve/current to the matching release and ensure its .next/cache is writable by delve. Start DELVE, check health, log in and reconcile orders before restarting the timer and reconnecting devices. Changes after the snapshot need separate recovery. Review pending webhook deliveries before reconnecting external systems.
+`/var/lib/delve` holds several SQLite files:
+
+| File | Contents |
+|---|---|
+| `platform.db` | List of businesses, which data file each one uses, sign-in routing, audit trail |
+| `customers/<generation>.db` | One file per business: staff, sales, books, HR. The name is an internal ID, not the business code |
+| `store.db` | Hardware store: products, pictures, customers, orders. Created on the first visit to `/hardware` |
+
+The timer runs at 02:00 East Africa time. Each run saves one verified set in `/var/lib/delve-backups/platform-<time>/` with the same layout, where `<time>` is in milliseconds. The newest seven sets are kept and manual runs count toward the seven. Always restore files from the same set: `platform.db` must match the files in `customers/`. Check `sudo journalctl -u delve-backup` after the first scheduled run.
+
+To back up one business, for example before a risky change, run the following. It is saved as `customer-CODE-<time>/`, and the newest seven are kept for each business.
+
+```bash
+cd /opt/delve/current
+sudo -u delve env DATA_DIR=/var/lib/delve BACKUP_DIR=/var/lib/delve-backups /usr/local/bin/node ops/backup.mjs CODE
+```
+
+Backups contain business records, store customers, session hashes and webhook secrets. Restrict access and copy them to separate encrypted storage before relying on them. Local copies cannot recover a lost VPS.
+
+Before upgrading, run `sudo systemctl start delve-backup.service` and keep the previous release.
+
+### Restore the whole server
+
+This returns **every** business and the hardware store to the time of the backup. Changes made since then are lost unless recovered separately from the old directory. To restore one business, use the next section instead.
+
+1. Ask staff to stop selling. List the sets with `sudo ls /var/lib/delve-backups` and choose a `platform-` one. `date -d @$((TIME / 1000))` shows when it was made.
+2. Set `backup` below to that set and run. The current data is moved aside, never deleted. If `/var/lib/delve` is its own mount, move its contents aside instead of the directory.
+
+```bash
+sudo bash -c '
+  set -euo pipefail
+  backup=/var/lib/delve-backups/platform-TIME
+  test -s "$backup/platform.db" && test -d "$backup/customers"
+  systemctl stop delve-backup.timer
+  case $(systemctl show -p ActiveState --value delve-backup.service) in
+    inactive|failed) ;;
+    *) echo "A backup is running. Try again when it finishes."; exit 1 ;;
+  esac
+  systemctl stop delve.service
+  mv /var/lib/delve "/var/lib/delve.before-restore-$(date -u +%Y%m%dT%H%M%SZ)"
+  install -d -o delve -g delve -m 700 /var/lib/delve
+  cp -R "$backup/." /var/lib/delve/
+  chown -R delve:delve /var/lib/delve
+  chmod -R u=rwX,go= /var/lib/delve
+'
+```
+
+3. Check the restored files. Expect `ok` for every file and no error. Do not continue otherwise.
+
+```bash
+cd /
+sudo -u delve /usr/local/bin/node - /var/lib/delve <<'JS'
+const { DatabaseSync } = require("node:sqlite");
+const { existsSync } = require("node:fs");
+const dir = process.argv[2];
+const open = f => new DatabaseSync(dir + "/" + f, { readOnly: true });
+const check = f => {
+  const db = open(f);
+  if (db.prepare("PRAGMA integrity_check").get().integrity_check !== "ok" || db.prepare("PRAGMA foreign_key_check").get())
+    throw new Error("Damaged: " + f);
+  console.log("ok", f);
+  return db;
+};
+const customers = check("platform.db").prepare("SELECT id, code, generation FROM customers").all();
+for (const c of customers) {
+  const row = check("customers/" + c.generation + ".db").prepare("SELECT id, code FROM businesses").get();
+  if (row?.id !== c.id || row.code !== c.code) throw new Error("Wrong file for " + c.code);
+}
+if (existsSync(dir + "/store.db")) check("store.db");
+console.log("Businesses:", customers.length);
+JS
+```
+
+4. If undoing an upgrade, point `/opt/delve/current` at the matching release first and make sure its `.next/cache` is writable by delve. An older release must not open data already changed by a newer one.
+5. Start DELVE with `sudo systemctl start delve` and check `/api/v1/health`. Sign in and compare recent orders with receipts. Then run `sudo systemctl start delve-backup.timer` and let devices reconnect.
+6. Repeat any staff removals, PIN changes and suspensions made after the backup. The old staff list and sign-ins are back in force. Review pending webhook deliveries before reconnecting external systems.
+
+Keep the `delve.before-restore-` directory until the figures are agreed. It holds the same private records, so delete it afterwards.
+
+### Restore one business
+
+Other businesses and the hardware store keep their current data. The tool checks that the backup belongs to that business, signs its staff out and keeps the previous file. DELVE is briefly offline for everyone. Set `CODE` and the backup set.
+
+```bash
+cd /opt/delve/current
+sudo systemctl start delve-backup.service
+sudo systemctl stop delve
+sudo -u delve bash -c '
+  set -euo pipefail
+  code=CODE
+  backup=/var/lib/delve-backups/platform-TIME
+  file=$(/usr/local/bin/node -e "
+    const { DatabaseSync } = require(\"node:sqlite\");
+    const row = new DatabaseSync(process.argv[1] + \"/platform.db\", { readOnly: true })
+      .prepare(\"SELECT generation FROM customers WHERE code=?\").get(process.argv[2]);
+    if (!row) throw new Error(\"Business not in this backup\");
+    console.log(row.generation + \".db\");
+  " "$backup" "$code")
+  DATA_DIR=/var/lib/delve /usr/local/bin/node scripts/databases.ts restore "$code" "$backup/customers/$file"
+'
+sudo systemctl start delve
+```
+
+Expect `Restored CODE`. A `customer-CODE-<time>` set has one file in `customers/`; pass its path to the same `restore` command. The first command makes a fresh set, which can remove the oldest one, so choose the set after running it.
+
+### Move from an old single-file database
+
+Versions before separate business files used one `delve.db`. DELVE refuses to start if that file is in the data directory. With DELVE stopped, split it into a **new** directory. The old file is only read.
+
+```bash
+cd /opt/delve/current
+sudo bash -c 'umask 077; /usr/local/bin/node scripts/databases.ts split /path/to/old/delve.db /var/lib/delve.split'
+```
+
+Expect `Verified customer files:` with the number of businesses. Move `/var/lib/delve` aside, rename `/var/lib/delve.split` to `/var/lib/delve`, run `sudo chown -R delve:delve /var/lib/delve`, then follow steps 3 and 5 above.
+
+### Limits
 
 This setup has one failure point. It has no managed failover, off-host backup job or external availability alert. Test those separately before using real customer records. Fiscal receipts and provider-side payment verification remain outside this test.
 
 ## Protecting employee records
 
-The application uses ordinary SQLite. Neither the database nor the seven local snapshot files are encrypted by DELVE. Perform the following checks on the actual server **before entering personal or payroll data**. Keep a record of the results and of the last successful restore drill.
+The application uses ordinary SQLite. Neither the databases nor the local backup sets are encrypted by DELVE. Perform the following checks on the actual server **before entering personal or payroll data**. Keep a record of the results and of the last successful restore drill.
 
 ### HTTPS and access
 
@@ -140,8 +256,8 @@ Schedule the backup command after delve-backup.service succeeds using a separate
 restic check --read-data
 target=$(mktemp -d /var/lib/delve-restore.XXXXXXXX)
 restic restore latest --tag delve --target "$target"
-latest=$(find "$target" -type f -name 'delve-*.db' | sort | tail -1)
-test -n "$latest" && sqlite3 -readonly "$latest" 'PRAGMA integrity_check; PRAGMA foreign_key_check;'
+latest=$(find "$target" -type d -name 'platform-*' | sort | tail -1)
+test -n "$latest" && echo "$latest"
 ```
 
-Expect exactly ok with no foreign key violations. Verify a known payslip and employee link using an isolated test instance with outbound access blocked. Keep restored data under the same access restrictions as production. A successful local snapshot alone does not demonstrate off-server recovery.
+Run the check from step 3 of [Restore the whole server](#restore-the-whole-server) on the printed directory instead of `/var/lib/delve`, without `sudo -u delve`. Expect `ok` for every file. Verify a known payslip and employee link using an isolated test instance with outbound access blocked. Keep restored data under the same access restrictions as production. A successful local snapshot alone does not demonstrate off-server recovery.

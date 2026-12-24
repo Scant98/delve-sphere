@@ -8,6 +8,9 @@ work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
 # Build from an allowlist. Never feed Next the developer's .env.local or SQLite files.
 cp -R src public package.json package-lock.json next.config.ts tsconfig.json node_modules "$work/"
+# The build runs this first. Only this script is needed here.
+mkdir "$work/scripts"
+cp scripts/private-files.mjs "$work/scripts/"
 cd "$work"
 env -i HOME="$HOME" PATH="$PATH" NEXT_TELEMETRY_DISABLED=1 DELVE_STANDALONE=1 npm run build
 app=$work/.next/standalone
