@@ -1,10 +1,12 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { z } from "zod";
-import { get, run, tx } from "./db.ts";
+import { get, getDb, run, tx } from "./db.ts";
 import { createSession, hashPin, pinSchema } from "./auth.ts";
+import { audit, byCode, byId, inCustomer, register, registry, type Customer } from "./platform.ts";
 import { SAMPLE } from "./verticals.ts";
 import { toBusiness } from "./views.ts";
 import { text } from "./http.ts";
+import type { Role } from "../lib/types.ts";
 
 export const provisionBody = z.object({
   name: text(100), vertical: z.enum(["restaurant", "retail"]),
@@ -32,25 +34,48 @@ export function addSampleData(businessId: string, vertical: "restaurant" | "reta
 }
 
 /** Used by POST /businesses, `npm run provision` and the seed script. Returns the owner's first session token. */
-export async function createBusiness(inp: ProvisionInput, now = Date.now()) {
-  const pinHash = await hashPin(inp.owner.pin);
+export async function createBusiness(inp: ProvisionInput, now = Date.now(), options?: {
+  mode: Customer["mode"]; expiresAt: number | null; activation?: { digest: string; expiresAt: number }
+}) {
+  const hash = await hashPin(inp.owner.pin);
+  const bid = randomUUID();
+  let code = inp.code;
+  if (!code) do { code = newCode(); } while (byCode(code));
+  const c: Customer = { id: bid, code, generation: bid, createdAt: now, mode: options?.mode ?? "live", suspended: 0, expiresAt: options?.expiresAt ?? null };
+  // Publish routing metadata only after the complete customer transaction commits.
+  const db = registry();
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    register(c);
+    const result = inCustomer(c, () => {
+      getDb(true);
+      return insertBusiness(inp, now, hash, bid, c.code, options?.activation);
+    });
+    audit(bid, "created");
+    if (options?.activation) audit(bid, "handoff issued");
+    db.exec("COMMIT");
+    return result;
+  } catch (e) { db.exec("ROLLBACK"); throw e; }
+}
+
+export function insertBusiness(inp: ProvisionInput, now: number, pinHash: string, bid: string, code: string, activation?: { digest: string; expiresAt: number }) {
   return tx(() => {
-    const bid = randomUUID(), sid = randomUUID();
-    let code = inp.code;
-    if (code) { if (get("SELECT 1 FROM businesses WHERE code = ?", code)) throw new Error(`business code ${code} already exists`); }
-    else do { code = newCode(); } while (get("SELECT 1 FROM businesses WHERE code = ?", code));
+    const sid = randomUUID();
     run("INSERT INTO businesses (id, code, name, vertical, vatRatePercent, tin, createdAt) VALUES (?,?,?,?,?,?,?)",
       bid, code!, inp.name, inp.vertical, inp.vatRatePercent ?? 18, inp.tin ?? null, now);
     run("INSERT INTO staff (id, businessId, name, username, role, pinHash, createdAt) VALUES (?,?,?,?, 'owner', ?, ?)", sid, bid, inp.owner.name, inp.owner.username, pinHash, now);
     if (inp.sampleData) addSampleData(bid, inp.vertical);
-    return { business: toBusiness(get("SELECT * FROM businesses WHERE id = ?", bid)!), ownerId: sid, token: createSession(sid, bid, now) };
+    if (activation) run("INSERT INTO activation VALUES(?,?,?)", sid, activation.digest, activation.expiresAt);
+    return { business: toBusiness(get("SELECT * FROM businesses WHERE id = ?", bid)!), ownerId: sid, token: activation ? undefined : createSession(sid, bid, now) };
   });
 }
 
 /** Add a staff member to an existing business (CLI / seed). */
-export async function addStaff(businessId: string, s: { name: string; username: string; role: "owner" | "manager" | "cashier" | "waiter" | "kitchen"; pin: string }) {
+export async function addStaff(businessId: string, s: { name: string; username: string; role: Role; pin: string }) {
   const pinHash = await hashPin(s.pin);
   const sid = randomUUID();
-  run("INSERT INTO staff (id, businessId, name, username, role, pinHash, createdAt) VALUES (?,?,?,?,?,?,?)", sid, businessId, s.name, s.username, s.role, pinHash, Date.now());
+  const c = byId(businessId);
+  if (!c) throw new Error("Unknown customer");
+  inCustomer(c, () => run("INSERT INTO staff (id, businessId, name, username, role, pinHash, createdAt) VALUES (?,?,?,?,?,?,?)", sid, businessId, s.name, s.username, s.role, pinHash, Date.now()));
   return sid;
 }

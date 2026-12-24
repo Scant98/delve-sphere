@@ -1,7 +1,9 @@
 // Mirrors SPEC.md §4. Shared by server and UI. Do not diverge from the spec.
 export type Vertical = "restaurant" | "retail";
 export type Module = "waiter" | "counter" | "kitchen";
-export type Role = "owner" | "manager" | "cashier" | "waiter" | "kitchen";
+export type Role = "owner" | "manager" | "accountant" | "cashier" | "waiter" | "kitchen";
+/** Roles that use the web back-office (SPEC §4). The accountant sees the books, HR and reports, not the till. */
+export const BACK_OFFICE: Role[] = ["owner", "manager", "accountant"];
 export type OrderType = "dine_in" | "takeaway" | "counter";
 export type OrderStatus = "open" | "billing" | "paid" | "void";
 export type ItemStatus = "draft" | "new" | "preparing" | "ready" | "served";

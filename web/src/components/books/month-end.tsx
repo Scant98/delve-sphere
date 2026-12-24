@@ -48,7 +48,7 @@ export function MonthEndView() {
 }
 
 function MonthEnd({ info, reloadBooks }: { info: Info; reloadBooks: () => void }) {
-  const owner = useStore().me?.role === "owner";
+  const r = useStore().me?.role, owner = r === "owner" || r === "accountant";
   const thisMonth = info.today.slice(0, 7);
   const next = info.closedThrough ? addMonth(info.closedThrough, 1) : info.from.slice(0, 7);
   const [picked, setPicked] = useState<string | null>(null);
@@ -93,7 +93,7 @@ function MonthEnd({ info, reloadBooks }: { info: Info; reloadBooks: () => void }
           <Card className="space-y-3">
             <h2 className="text-lg font-semibold">{view.closed ? `${fmtMonth(month)} is closed` : `Close ${fmtMonth(month)}`}</h2>
             <p className="text-sm text-signal">Closing locks the month: no sale, payment, bill or wage can be dated in it afterwards. Months close in order. Anything found later is corrected with a reversing entry in an open month, so signed statements never change.</p>
-            {!owner && <Notice>Only the owner can close or reopen a month.</Notice>}
+            {!owner && <Notice>Only the owner or the accountant can close or reopen a month.</Notice>}
             {view.closed
               ? month === info.closedThrough
                 ? owner && <><p className="text-sm text-signal">This is the latest closed month, so it can be reopened. The reopening is kept on record.</p><Button disabled={loading} onClick={() => open("reopen")}>Reopen {fmtMonth(month)}</Button></>

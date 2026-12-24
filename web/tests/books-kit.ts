@@ -8,7 +8,14 @@ process.env.DATA_DIR = mkdtempSync(path.join(tmpdir(), "delve-books-"));
 process.on("exit", () => rmSync(process.env.DATA_DIR!, { recursive: true, force: true }));
 
 const { all, get, run, tx } = await import("../src/server/db.ts");
-const { createBusiness } = await import("../src/server/provision.ts");
+// Exercise domain-level ownership checks against an adversarial mixed fixture as before.
+// The HTTP suites separately exercise physical customer isolation and provisioning.
+const { DatabaseSync } = await import("node:sqlite");
+const { migrate, shared } = await import("../src/server/db.ts");
+const fixture = new DatabaseSync(":memory:");
+migrate(fixture);
+shared().db = fixture;
+const { insertBusiness } = await import("../src/server/provision.ts");
 const { createOrder, addPayment } = await import("../src/server/orders.ts");
 const ledger = { ...await import("../src/server/books/ledger.ts"), ...await import("../src/server/books/reverse.ts") };
 import type { BizRow, StaffRow } from "../src/server/auth.ts";
@@ -20,7 +27,7 @@ export const at = (day: string, hour = 12) => Date.parse(`${day}T${String(hour).
 
 export interface Kit { biz: BizRow; staff: StaffRow; products: { id: string; price: number; name: string }[] }
 export async function kit(vatRatePercent = 18, vertical: "restaurant" | "retail" = "retail"): Promise<Kit> {
-  const { business, ownerId } = await createBusiness({ name: "Test", vertical, owner: { name: "Boss", username: "boss", pin: "123456" }, sampleData: true, vatRatePercent });
+  const { business, ownerId } = insertBusiness({ name: "Test", vertical, owner: { name: "Boss", username: "boss", pin: "123456" }, sampleData: true, vatRatePercent }, Date.now(), "unused", uuid(), uuid());
   return {
     biz: get<BizRow>("SELECT * FROM businesses WHERE id = ?", business.id)!, staff: get<StaffRow>("SELECT * FROM staff WHERE id = ?", ownerId)!,
     products: all<{ id: string; price: number; name: string }>("SELECT id, price, name FROM products WHERE businessId = ? ORDER BY name", business.id),

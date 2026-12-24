@@ -4,20 +4,27 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "predev": "node scripts/private-files.mjs",
     "dev": "next dev",
+    "prebuild": "node scripts/private-files.mjs",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
     "seed": "node --env-file-if-exists=.env.local scripts/seed.ts",
     "provision": "node --env-file-if-exists=.env.local scripts/provision.ts",
+    "pretest": "node scripts/private-files.mjs",
     "test": "node --test --test-concurrency=1 src/lib/money.test.ts tests/*.test.ts",
-    "test:start": "NEXT_DIST_DIR=.next-test next build && TEST_TARGET=start npm test",
+    "test:start": "NEXT_DIST_DIR=.next-test npm run build && TEST_TARGET=start npm test",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "framer-motion": "^15.0.3",
+    "gsap": "^3.15.1",
     "next": "16.4.5",
     "react": "19.3.0",
     "react-dom": "19.3.0",
+    "sharp": "^0.35.5",
+    "three": "0.188.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
@@ -25,6 +32,7 @@
     "@types/node": "^24.19.2",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "@types/three": "^0.188.0",
     "eslint": "^9",
     "eslint-config-next": "16.4.5",
     "tailwindcss": "^4",

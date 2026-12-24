@@ -1,9 +1,10 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { SCENES, type SceneName } from "./scene-map";
-import { Checklist } from "./blocks";
+import Link from "next/link";
+import { Glyph, GLYPH } from "./parts";
 
-export interface Chapter { scene: SceneName; label: string; title: string; body: string; points?: string[] }
+export interface Chapter { scene: SceneName; label: string; title: string; body: string; link?: { href: string; label: string } }
 
 /** Scroll-driven story: the chapters scroll past a pinned motion stage, and each chapter that reaches the middle of the
  *  screen plays its own scene there. A rail fills with the reader's progress. On small screens the stage pins to the top
@@ -42,7 +43,7 @@ export function ScrollStory({ chapters }: { chapters: Chapter[] }) {
   return (
     <div ref={root} className="relative grid lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-16">
       {/* Stage: pinned to the top on phones, beside the text on wide screens */}
-      <div className="sticky top-[7.9rem] z-10 -mx-5 bg-ink px-5 pb-4 pt-3 lg:order-2 lg:top-[calc(8rem+max(1.5rem,(100dvh-8rem-36rem)/2))] lg:mx-0 lg:h-[min(36rem,calc(100dvh-11rem))] lg:self-start lg:bg-transparent lg:p-0">
+      <div className="sticky top-[4.5rem] z-10 -mx-5 bg-ink px-5 pb-4 pt-3 lg:order-2 lg:top-[calc(4.5rem+max(1.5rem,(100dvh-4.5rem-36rem)/2))] lg:mx-0 lg:h-[min(36rem,calc(100dvh-7.5rem))] lg:self-start lg:bg-transparent lg:p-0">
         <div className={`reel-stage story-stage relative h-[13.5rem] overflow-hidden rounded-2xl bg-[#03282a] ring-1 ring-white/10 sm:h-[18rem] lg:h-full ${on ? "" : "reel-paused"}`}
 >
           <div aria-hidden="true" className="reel-grid pointer-events-none absolute inset-0" />
@@ -55,9 +56,7 @@ export function ScrollStory({ chapters }: { chapters: Chapter[] }) {
               </div>
             );
           })}
-          <p className="absolute left-4 top-3 z-50 rounded-full bg-ink/70 px-3 py-1 font-mono text-xs text-fog/80 backdrop-blur" aria-hidden="true">
-            {String(active + 1).padStart(2, "0")} / {String(chapters.length).padStart(2, "0")}
-          </p>
+          <p className="absolute left-4 top-3 z-50 rounded-full bg-ink px-3 py-1 text-sm font-medium text-fog" aria-hidden="true">{chapters[active]?.label}</p>
         </div>
       </div>
 
@@ -68,15 +67,15 @@ export function ScrollStory({ chapters }: { chapters: Chapter[] }) {
         </span>
         <ol>
           {chapters.map((c, i) => (
-            <li key={i} data-chapter={i} className="relative flex min-h-[62vh] flex-col justify-center py-10 pl-12 lg:min-h-[78vh]">
+            <li key={i} data-chapter={i} className="relative flex min-h-[56vh] flex-col justify-center py-10 pl-12 lg:min-h-[64vh]">
               <span aria-hidden="true" className={`absolute left-0 top-1/2 grid size-5 -translate-y-1/2 place-items-center rounded-full ring-1 transition-colors duration-500 ${i <= active ? "bg-brand-hi ring-brand-hi" : "bg-ink ring-white/30"}`}>
                 <span className={`size-1.5 rounded-full transition-colors duration-500 ${i <= active ? "bg-ink" : "bg-white/40"}`} />
               </span>
               <div className={`transition-opacity duration-500 ${i === active ? "opacity-100" : "lg:opacity-40"}`}>
-                <p className="font-mono text-sm text-brand-hi">{String(i + 1).padStart(2, "0")} · {c.label}</p>
+                <p className="text-[0.95rem] font-medium text-brand-hi">{c.label}</p>
                 <h3 className="mt-3 max-w-[18ch] text-[1.75rem] font-semibold leading-[1.12] tracking-[-0.015em] md:text-[2.2rem]">{c.title}</h3>
                 <p className="mt-4 max-w-[44ch] text-lg leading-relaxed text-fog/80">{c.body}</p>
-                {c.points && <Checklist items={c.points} light />}
+                {c.link && <Link href={c.link.href} className="group mt-5 inline-flex min-h-11 items-center gap-2 font-semibold text-brand-hi">{c.link.label}<Glyph d={GLYPH.right} className="size-4 transition-transform group-hover:translate-x-1" /></Link>}
               </div>
             </li>
           ))}

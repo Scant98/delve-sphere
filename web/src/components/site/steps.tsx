@@ -8,7 +8,7 @@ const DUR = 6500;
 const REDUCED = "(prefers-reduced-motion: reduce)";
 const subscribeReduced = (fn: () => void) => { const m = matchMedia(REDUCED); m.addEventListener("change", fn); return () => m.removeEventListener("change", fn); };
 
-/** Numbered feature list (01–04) that advances on its own with a progress bar down the active item, and a picture that
+/** Feature list that advances on its own with a progress bar down the active item, and a picture that
  *  cross-fades to match. Clicking an item jumps to it. Holds while off screen; no autoplay with reduced motion. */
 export function FeatureSteps({ steps, tone = "dark" }: { steps: Step[]; tone?: "dark" | "light" }) {
   const [active, setActive] = useState(0);
@@ -65,8 +65,8 @@ export function FeatureSteps({ steps, tone = "dark" }: { steps: Step[]; tone?: "
               {on && <span ref={bar} aria-hidden="true" className={`absolute -left-[2px] top-0 h-full w-[2px] origin-top ${dark ? "bg-brand-hi" : "bg-sea"}`} style={{ transform: running ? "scaleY(0)" : "scaleY(1)" }} />}
               <button type="button" onClick={() => setActive(i)} aria-expanded={on}
                 className={`block w-full py-4 pl-6 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 ${dark ? "focus-visible:outline-white" : "focus-visible:outline-ink"}`}>
-                <span className={`flex gap-3 text-xl font-semibold tracking-[-0.01em] transition-colors md:text-[1.35rem] ${on ? (dark ? "text-white" : "text-ink") : (dark ? "text-white/45 hover:text-white/75" : "text-ink/45 hover:text-ink/75")}`}>
-                  <span className="tabular-nums">{String(i + 1).padStart(2, "0")}</span>{s.title}
+                <span className={`block text-xl font-semibold tracking-[-0.01em] transition-colors md:text-[1.35rem] ${on ? (dark ? "text-white" : "text-ink") : (dark ? "text-white/60 hover:text-white/85" : "text-ink/60 hover:text-ink/85")}`}>
+                  {s.title}
                 </span>
                 <span className={`grid transition-[grid-template-rows,opacity] duration-500 ease-out ${on ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"}`}>
                   <span className="overflow-hidden">

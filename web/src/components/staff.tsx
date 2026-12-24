@@ -5,7 +5,7 @@ import { api, errMsg, uuid } from "@/lib/client";
 import { useStore } from "./store";
 import { Badge, Button, Confirm, Empty, Field, Input, Modal, Notice, PageHeader, Select, Toggle } from "./ui";
 
-const ROLES: Role[] = ["owner", "manager", "cashier", "waiter", "kitchen"];
+const ROLES: Role[] = ["owner", "manager", "accountant", "cashier", "waiter", "kitchen"];
 const FLOOR: Role[] = ["cashier", "waiter", "kitchen"];
 const label = (r: string) => r[0].toUpperCase() + r.slice(1);
 
@@ -39,7 +39,7 @@ export function StaffView() {
                 <p className="text-sm text-signal">@{m.username}</p>
               </div>
               <div className="flex items-center gap-2">
-                <Badge tone={m.role === "owner" || m.role === "manager" ? "teal" : "neutral"}>{label(m.role)}</Badge>
+                <Badge tone={m.role === "owner" || m.role === "manager" || m.role === "accountant" ? "teal" : "neutral"}>{label(m.role)}</Badge>
                 {!m.active && <Badge tone="warn">Inactive</Badge>}
                 {(canManage(m) || m.id === s.me?.id) && <Button small variant="ghost" onClick={() => setEdit(m)}>Edit</Button>}
                 {m.active && m.id !== s.me?.id && canManage(m) && <Button small variant="ghost" onClick={() => setDel(m)}>Deactivate</Button>}

@@ -22,12 +22,14 @@ export function bookMonth(biz: BizRow, m: string | undefined, now: number): stri
 export const employeeBody = z.object({
   name: text(80), job: optText(80), phone: optText(30), tin: optText(30), nssfNo: optText(30), payTo: optText(120), salary: money,
   paye: z.boolean(), nssf: z.boolean(), startedOn: date, leftOn: date.nullish(),
+  staffId: id.nullish(),   // left out = keep the link as it is; null = no till login
 });
-interface EmployeeRow { id: string; name: string; job: string | null; phone: string | null; tin: string | null; nssfNo: string | null; payTo: string | null; salary: number; paye: number; nssf: number; startedOn: string; leftOn: string | null }
+interface EmployeeRow { id: string; name: string; job: string | null; email: string | null; phone: string | null; tin: string | null; nssfNo: string | null; payTo: string | null; salary: number; paye: number; nssf: number; startedOn: string; leftOn: string | null; staffId: string | null }
 const toEmployee = (r: EmployeeRow): Employee => ({
   id: r.id, name: r.name, salary: r.salary, paye: bool(r.paye), nssf: bool(r.nssf), startedOn: r.startedOn,
-  ...(r.job ? { job: r.job } : {}), ...(r.phone ? { phone: r.phone } : {}), ...(r.tin ? { tin: r.tin } : {}),
+  ...(r.email ? { email: r.email } : {}), ...(r.job ? { job: r.job } : {}), ...(r.phone ? { phone: r.phone } : {}), ...(r.tin ? { tin: r.tin } : {}),
   ...(r.nssfNo ? { nssfNo: r.nssfNo } : {}), ...(r.payTo ? { payTo: r.payTo } : {}), ...(r.leftOn ? { leftOn: r.leftOn } : {}),
+  ...(r.staffId ? { staffId: r.staffId } : {}),
 });
 const employees = (businessId: string) => all<EmployeeRow>("SELECT * FROM employees WHERE businessId = ? ORDER BY name, id", businessId);
 
@@ -36,9 +38,15 @@ export function putEmployee(biz: BizRow, employeeId: string, b: z.infer<typeof e
   books(biz);
   const ex = owned("employees", employeeId, biz);
   if (b.leftOn && b.leftOn < b.startedOn) throw unprocessable("Someone cannot leave before they started");
+  if (b.staffId) {
+    if (!get("SELECT 1 FROM staff WHERE id = ? AND businessId = ? AND active = 1", b.staffId, biz.id)) throw unprocessable("No such till login");
+    const other = get<{ name: string }>("SELECT name FROM employees WHERE staffId = ? AND id <> ?", b.staffId, employeeId);
+    if (other) throw conflict("staff_linked", `That till login is already linked to ${other.name}`);
+  }
   const v = [b.name, b.job ?? null, b.phone ?? null, b.tin ?? null, b.nssfNo ?? null, b.payTo ?? null, b.salary, b.paye ? 1 : 0, b.nssf ? 1 : 0, b.startedOn, b.leftOn ?? null];
   if (ex) run("UPDATE employees SET name = ?, job = ?, phone = ?, tin = ?, nssfNo = ?, payTo = ?, salary = ?, paye = ?, nssf = ?, startedOn = ?, leftOn = ? WHERE id = ? AND businessId = ?", ...v, employeeId, biz.id);
   else run("INSERT INTO employees (name, job, phone, tin, nssfNo, payTo, salary, paye, nssf, startedOn, leftOn, id, businessId) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)", ...v, employeeId, biz.id);
+  if (b.staffId !== undefined) run("UPDATE employees SET staffId = ? WHERE id = ? AND businessId = ?", b.staffId, employeeId, biz.id);
   return { view: toEmployee(get<EmployeeRow>("SELECT * FROM employees WHERE id = ? AND businessId = ?", employeeId, biz.id)!), created: !ex };
 }
 
@@ -59,6 +67,8 @@ export function putAbsence(biz: BizRow, absenceId: string, b: z.infer<typeof abs
   books(biz);
   owned("absences", absenceId, biz);
   const ex = absence(biz, absenceId);
+  if (ex && get("SELECT 1 FROM leave_requests WHERE businessId = ? AND absenceId = ?", biz.id, absenceId))
+    throw conflict("approved_leave", "This absence comes from approved leave. Delete it to cancel the approval before recording a correction.");
   if (b.toDate < b.fromDate) throw unprocessable("The last day is before the first");
   if (addDays(b.fromDate, 365) < b.toDate) throw unprocessable("An absence is at most 366 days");
   if (!get("SELECT 1 FROM employees WHERE id = ? AND businessId = ?", b.employeeId, biz.id)) throw unprocessable("No such employee");

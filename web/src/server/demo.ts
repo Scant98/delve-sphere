@@ -1,6 +1,6 @@
 // Demo businesses (SPEC §8). Idempotent: existing businesses are left untouched unless `reset` is set.
 // Used by `npm run seed` and, when DEMO_SEED=1, at server boot (hosted previews whose disk starts empty).
-import { get, run, tx } from "./db.ts";
+import { byCode, registry } from "./platform.ts";
 import { addStaff, createBusiness } from "./provision.ts";
 
 const DEMO = [
@@ -14,14 +14,15 @@ export const DEMO_LOGINS = "DEMO owner/111111 manager/222222 cashier/333333 wait
 
 export async function seedDemo({ reset = false, log = console.log }: { reset?: boolean; log?: (m: string) => void } = {}) {
   for (const d of DEMO) {
-    const existing = get<{ id: string }>("SELECT id FROM businesses WHERE code = ?", d.code);
+    const existing = byCode(d.code);
     if (existing && reset) {
-      tx(() => { run("DELETE FROM events WHERE businessId = ?", existing.id); run("DELETE FROM businesses WHERE id = ?", existing.id); });
+      if (existing.mode !== "demo") throw new Error("Will not reset a live customer");
+      registry().prepare("DELETE FROM customers WHERE id=?").run(existing.id); // archive old file
     } else if (existing) { log(`${d.code}: already exists (use --reset to recreate)`); continue; }
     const { business } = await createBusiness({
       code: d.code, name: d.name, vertical: d.vertical, vatRatePercent: 18, tin: d.tin, sampleData: true,
       owner: { name: "Mmiliki", username: "owner", pin: "111111" },
-    });
+    }, Date.now(), { mode: "demo", expiresAt: null });
     for (const [username, name, role, pin] of d.team) await addStaff(business.id, { username, name, role, pin });
     log(`${d.code}: created (${d.vertical})`);
   }

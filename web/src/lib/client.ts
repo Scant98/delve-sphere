@@ -25,6 +25,8 @@ export async function api<T = unknown>(path: string, init?: { method?: string; b
   }
   if (!res.ok) {
     const e = (data ?? {}) as { error?: string; message?: string };
+    if (e.error === "reauth_required" && typeof window !== "undefined")
+      window.location.replace("/login?next=" + encodeURIComponent(location.pathname));
     throw new ApiRequestError(res.status, e.error ?? "error", e.message ?? `Request failed (${res.status})`);
   }
   return data as T;

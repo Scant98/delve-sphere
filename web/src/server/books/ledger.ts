@@ -152,7 +152,8 @@ export function syncSalesDay(businessId: string, day: string, now = Date.now()) 
   const ex = get<{ id: string }>("SELECT id FROM entries WHERE businessId = ? AND ref = ?", businessId, ref);
   if (ex) {
     run("DELETE FROM entry_lines WHERE entryId = ?", ex.id);
-    if (out.length) putLines(businessId, ex.id, out); else run("DELETE FROM entries WHERE id = ?", ex.id);
+    if (out.length) putLines(businessId, ex.id, out);
+    else { run("UPDATE bank_lines SET entryId = NULL, lineN = NULL WHERE entryId = ?", ex.id); run("DELETE FROM entries WHERE id = ?", ex.id); }
   } else if (out.length) insert(businessId, { id: randomUUID(), date: day, memo: `Sales ${day}`, source: "sales", lines: out }, ref, null, now);
 }
 
@@ -178,7 +179,9 @@ export function setup(biz: BizRow, staff: StaffRow, b: z.infer<typeof setupBody>
   seedChart(biz.id);
   const start = eatDateToMs(b.from);
   run("UPDATE businesses SET booksFrom = ?, yearEndMonth = COALESCE(?, yearEndMonth) WHERE id = ?", b.from, b.yearEndMonth ?? null, biz.id);
-  run("DELETE FROM entries WHERE businessId = ? AND (source = 'opening' OR (source = 'sales' AND date < ?))", biz.id, b.from);
+  const gone = "SELECT id FROM entries WHERE businessId = ? AND (source = 'opening' OR (source = 'sales' AND date < ?))";
+  run(`UPDATE bank_lines SET entryId = NULL, lineN = NULL WHERE entryId IN (${gone})`, biz.id, b.from);   // untick statement lines first
+  run(`DELETE FROM entries WHERE id IN (${gone})`, biz.id, b.from);
 
   const lines: DraftLine[] = [];
   for (const { code, amount: n } of b.balances) {

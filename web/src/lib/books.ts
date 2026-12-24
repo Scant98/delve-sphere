@@ -119,8 +119,10 @@ export interface StockView { items: StockItem[]; value: number; ledger: number; 
 
 // ---------- people ----------
 export interface Employee {
-  id: string; name: string; job?: string; phone?: string; tin?: string; nssfNo?: string; payTo?: string; salary: number;
+  id: string; name: string; job?: string; phone?: string; email?: string; tin?: string; nssfNo?: string; payTo?: string; salary: number;
   paye: boolean; nssf: boolean; startedOn: string; leftOn?: string;
+  /** The till login that clocks in for this person (SPEC §12). */
+  staffId?: string;
 }
 export const ABSENCE_KINDS = ["annual", "sick", "maternity", "unpaid", "other"] as const;
 export interface Absence { id: string; employeeId: string; fromDate: string; toDate: string; kind: (typeof ABSENCE_KINDS)[number]; paid: boolean; note?: string }

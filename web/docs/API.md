@@ -194,3 +194,36 @@ Auth is separate from tenant auth: `POST /admin/login {key}` sets the cookie `de
 - `staff` counts active accounts. `online` = active staff seen in the last 2 minutes (`lastSeenAt` is written at most once a minute, on authenticated requests and SSE heartbeats). A login alone does not count as seen.
 - "Today" is the EAT day; `gross30d`/`byMethod` cover today and the 29 days before it; orders and gross count `paid` orders by `closedAt`. `byMethod` is net of change, like reports.
 - **Suspending** keeps all data and sessions. Login answers `403 suspended` only after correct credentials (a wrong PIN still gets `401`), every tenant route answers `403 suspended`, open event streams end at their next heartbeat (≤ 15 s). Reactivating restores existing sessions.
+
+## Hardware store
+Customers sign in with the `delve_customer` cookie, staff with the admin cookie. Money is whole TZS.
+
+| Route | Use |
+|---|---|
+| `POST /store/account`, `POST/DELETE /store/account/session` | create an account, sign in, sign out |
+| `POST /store/cart` | current prices and stock for a cart |
+| `POST /store/orders` | place an order; send `expectedTotal`, `409 price_changed` if it differs |
+| `GET/DELETE /store/orders/{invoice}` | read or cancel (before any payment) |
+| `POST /store/orders/{invoice}/payments` | "I have paid": waits for staff to confirm |
+| `PUT /store/orders/{invoice}/payments` | start online payment, returns `{url}` |
+| `POST /store/track` | `{invoice, phone}`: status only, no names, address or amounts |
+| `POST /store/account/reset` | `{login}`: email a one-hour password link; same answer whether or not the account exists |
+| `POST /admin/store/email` | `{to}`: send a test email and report the result |
+| `GET /store/pesapal` | Pesapal notification; the result is always checked with Pesapal |
+| `/admin/store/...` | products, pictures (raw image body), pricing, banners, orders, payments, customers, settings |
+
+## Staff self-service
+
+All paths below use /api/v1. Use the existing authenticated cookie or bearer token. The server derives the employee from the current login and business. Personal mutations reject unexpected fields. An unlinked login gets linked=false on GET and 409 not_linked on writes. No employee payroll, contact or leave details are added to POS snapshots, events or webhooks.
+
+| Method and path | Access | Request and result |
+|---|---|---|
+| GET /my-work | Individual login | Personal attendance, shifts, requests, contact details, this month's status (paid, pending or nothing_due) and recorded payslips. Includes remainingMs for the fresh sign-in window. |
+| PATCH /my-work | Linked employee | phone and/or email. Send null or an empty string to clear one. |
+| POST /my-work/leave | Linked employee | fromDate, toDate, kind and optional note. Returns 201 with id and pending status. Dates are inclusive, within employment and at most 366 days. |
+| GET /schedule | Owner or manager | Employee names and link indicators, today's and future shifts and leave decisions, pending first. |
+| PUT /schedule/shifts/:id | Owner or manager | Client UUID, employeeId, startsAt and endsAt in epoch milliseconds and optional note. Returns 201 on creation or 200 on edit. |
+| DELETE /schedule/shifts/:id | Owner or manager | Removes the assignment without changing attendance. |
+| POST /schedule/leave/:id | Owner or manager | status approved with boolean paid, or status declined. Optional reply. Unpaid leave requires paid=false. Repeated decisions return 409. |
+
+A 403 reauth_required means the caller must sign in again with the normal PIN flow. The 15-minute check covers these routes, People & pay reads and writes, absence changes, payroll posting and reversal, and account maintenance under /staff/:id. No automatic replay of edits after signing in. Other POS operations retain their usual session duration. POST /auth/login also accepts optional clockOnly=true for the shared web clock. That short-lived session permits only GET /attendance/me, POST /attendance/clock and sign-out. Normal app clients should omit clockOnly.

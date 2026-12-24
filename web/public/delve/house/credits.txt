@@ -1,0 +1,18 @@
+The 3D house on the DELVE home page
+===================================
+
+Car
+  "Car Concept" by Eric Chadwick, (c) 2024 Darmstadt Graphics Group GmbH.
+  Licence: CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
+  Source: https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept
+  Changes: simplified, repainted, logos and number plate removed.
+
+Sofa
+  "Glam Velvet Sofa" by Eric Chadwick, (c) 2021 Wayfair, LLC.
+  Licence: CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
+  Source: https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/GlamVelvetSofa
+  Changes: recoloured, pictures made smaller.
+
+Trees, plants, other furniture, surface pictures and the garden photograph
+  Poly Haven, https://polyhaven.com
+  Licence: CC0 (public domain). Changes: simplified and made smaller.

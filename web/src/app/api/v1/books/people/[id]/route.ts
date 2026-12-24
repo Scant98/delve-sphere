@@ -1,8 +1,8 @@
-import { json, route, pathId, MANAGERS } from "@/server/http";
+import { json, route, pathId, BOOKS } from "@/server/http";
 import { tx } from "@/server/db";
 import { employeeBody, putEmployee } from "@/server/books/people";
 
-export const PUT = route({ roles: MANAGERS }, async (c) => {
+export const PUT = route({ fresh: true, roles: BOOKS }, async (c) => {
   const id = pathId(c);
   const b = await c.body(employeeBody);
   const r = tx(() => putEmployee(c.biz, id, b));

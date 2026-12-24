@@ -1,8 +1,5 @@
 import { adminRoute } from "@/server/admin";
 import { json } from "@/server/http";
-import { createBusiness, provisionBody } from "@/server/provision";
+import { onboard, onboardingBody } from "@/server/onboarding";
 
-export const POST = adminRoute(async (c) => {
-  const { business, token } = await createBusiness(await c.body(provisionBody));
-  return json({ business, token }, 201);
-});
+export const POST = adminRoute(async c => json(await onboard(c.req, await c.body(onboardingBody)), 201));

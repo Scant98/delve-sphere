@@ -1,3 +1,4 @@
+import { blocked, customers, inCustomer, lifecycle, registry } from "./platform.ts";
 import { createHmac } from "node:crypto";
 import http from "node:http";
 import https from "node:https";
@@ -46,10 +47,11 @@ async function attempt(d: Delivery) {
   else run("UPDATE webhook_deliveries SET attempts = ?, lastStatus = ?, lastError = ?, nextAttemptAt = ? WHERE id = ?", attempts, "status" in r ? r.status : null, "error" in r ? r.error : `HTTP ${r.status}`, now + BACKOFF[attempts - 1], d.id);
 }
 
-let running = false;
+
 export async function tick() {
-  if (running) return;
-  running = true;
+  const state = shared();
+  if (state.running || blocked()) return;
+  state.running = true;
   try {
     const now = Date.now();
     const due = all<Delivery>("SELECT id, webhookId, type, body, attempts FROM webhook_deliveries WHERE status = 'pending' AND nextAttemptAt <= ? ORDER BY id LIMIT 20", now);
@@ -57,7 +59,7 @@ export async function tick() {
     const mine = due.filter((d) => Number(run("UPDATE webhook_deliveries SET nextAttemptAt = ? WHERE id = ? AND status = 'pending' AND nextAttemptAt <= ?", now + LEASE_MS, d.id, now).changes) === 1);
     await Promise.all(mine.map((d) => attempt(d).catch((e) => console.error("[webhook] attempt failed", e))));
   } catch (e) { console.error("[webhook] tick failed", e); }
-  finally { running = false; }
+  finally { state.running = false; }
 }
 
 export function maintenance(now = Date.now()) {
@@ -76,10 +78,30 @@ export function startBackground() {
   const S = shared();
   if (S.workerStarted) return;
   S.workerStarted = true;
-  S.listeners.add(() => { void tick(); });                                      // fresh events: deliver right away
-  const t1 = setInterval(() => void tick(), 1000);                               // retries + anything left over from before a restart
-  const t2 = setInterval(() => { try { maintenance(); } catch (e) { console.error("[maintenance]", e); } }, 3600_000);
-  t1.unref(); t2.unref();
-  try { maintenance(); } catch (e) { console.error("[maintenance]", e); }
-  void tick();
+  function sweep() {
+    try {
+      const now = Date.now();
+      registry().prepare("DELETE FROM session_routes WHERE expiresAt<=?").run(now);
+      registry().prepare("DELETE FROM login_failures WHERE at<?").run(now - 900000);
+      for (const customer of customers()) {
+        if (lifecycle(customer, now).blocked) continue;
+        try {
+          inCustomer(customer, () => {
+            const state = shared();
+            if (!state.workerStarted) {
+              state.listeners.add(() => { void tick(); });
+              state.workerStarted = true;
+            }
+            if (now >= Number(state.nextMaintenance ?? 0)) {
+              maintenance(now);
+              state.nextMaintenance = now + 3600000;
+            }
+            void tick();
+          });
+        } catch (e) { console.error("[customer worker]", customer.id, e); }
+      }
+    } catch (e) { console.error("[registry worker]", e); }
+  }
+  setInterval(sweep, 1000).unref();
+  sweep();
 }

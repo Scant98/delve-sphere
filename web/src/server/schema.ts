@@ -243,4 +243,77 @@ CREATE TABLE vat_returns (
   entryId TEXT NOT NULL REFERENCES entries(id) ON DELETE CASCADE, PRIMARY KEY (businessId, month)
 );
 `,
+  // v5: accountant role (staff rebuilt: SQLite cannot alter a CHECK), HR attendance, bank statement lines (SPEC §11, §12)
+  `
+CREATE TABLE staff_v5 (
+  id TEXT PRIMARY KEY, businessId TEXT NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
+  name TEXT NOT NULL, username TEXT NOT NULL,
+  role TEXT NOT NULL CHECK (role IN ('owner','manager','accountant','cashier','waiter','kitchen')),
+  active INTEGER NOT NULL DEFAULT 1, pinHash TEXT NOT NULL, createdAt INTEGER NOT NULL, lastSeenAt INTEGER,
+  UNIQUE (businessId, username)
+);
+INSERT INTO staff_v5 (id, businessId, name, username, role, active, pinHash, createdAt, lastSeenAt)
+  SELECT id, businessId, name, username, role, active, pinHash, createdAt, lastSeenAt FROM staff;
+DROP TABLE staff;
+ALTER TABLE staff_v5 RENAME TO staff;
+
+ALTER TABLE employees ADD COLUMN staffId TEXT REFERENCES staff(id);       -- the till login that clocks in for this person
+CREATE UNIQUE INDEX employees_staff ON employees(staffId) WHERE staffId IS NOT NULL;
+
+CREATE TABLE attendance (
+  id TEXT PRIMARY KEY, businessId TEXT NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
+  employeeId TEXT NOT NULL REFERENCES employees(id) ON DELETE CASCADE,
+  date TEXT NOT NULL,                                                  -- EAT day of inAt
+  inAt INTEGER NOT NULL, outAt INTEGER, note TEXT,
+  source TEXT NOT NULL CHECK (source IN ('clock','manual')), byStaffId TEXT NOT NULL,
+  createdAt INTEGER NOT NULL, updatedAt INTEGER NOT NULL, CHECK (outAt IS NULL OR outAt > inAt)
+);
+CREATE INDEX attendance_business ON attendance(businessId, date);
+CREATE INDEX attendance_employee ON attendance(employeeId, inAt);
+CREATE UNIQUE INDEX attendance_open ON attendance(employeeId) WHERE outAt IS NULL;
+
+CREATE TABLE bank_lines (
+  id TEXT PRIMARY KEY, businessId TEXT NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
+  account TEXT NOT NULL, date TEXT NOT NULL, description TEXT NOT NULL,
+  amount INTEGER NOT NULL CHECK (amount <> 0),                         -- signed: + paid in, - paid out
+  ref TEXT, fingerprint TEXT NOT NULL,                                 -- date|amount|description|nth: a re-import skips it
+  entryId TEXT REFERENCES entries(id), lineN INTEGER,                  -- the ledger line it is ticked against
+  ignored INTEGER NOT NULL DEFAULT 0, staffId TEXT NOT NULL, importedAt INTEGER NOT NULL,
+  UNIQUE (businessId, account, fingerprint)
+);
+CREATE INDEX bank_lines_account ON bank_lines(businessId, account, date);
+CREATE UNIQUE INDEX bank_lines_match ON bank_lines(entryId, lineN) WHERE entryId IS NOT NULL;
+`,
+  // v6: staff portal, clock-only sessions, assigned shifts and leave decisions
+  `
+ALTER TABLE employees ADD COLUMN email TEXT;
+ALTER TABLE sessions ADD COLUMN clockOnly INTEGER NOT NULL DEFAULT 0;
+CREATE TABLE shifts (
+  id TEXT PRIMARY KEY, businessId TEXT NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
+  employeeId TEXT NOT NULL REFERENCES employees(id) ON DELETE CASCADE,
+  startsAt INTEGER NOT NULL, endsAt INTEGER NOT NULL, note TEXT, byStaffId TEXT NOT NULL,
+  CHECK (endsAt > startsAt AND endsAt - startsAt <= 86400000)
+);
+CREATE INDEX shifts_person ON shifts(businessId, employeeId, startsAt);
+CREATE INDEX shifts_business ON shifts(businessId, startsAt);
+CREATE TABLE leave_requests (
+  id TEXT PRIMARY KEY, businessId TEXT NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
+  employeeId TEXT NOT NULL REFERENCES employees(id) ON DELETE CASCADE,
+  requestedBy TEXT NOT NULL, createdAt INTEGER NOT NULL,
+  fromDate TEXT NOT NULL, toDate TEXT NOT NULL, kind TEXT NOT NULL, note TEXT,
+  status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','approved','declined')),
+  decidedBy TEXT, decidedAt INTEGER, reply TEXT,
+  absenceId TEXT UNIQUE REFERENCES absences(id) ON DELETE SET NULL,
+  CHECK (toDate >= fromDate)
+);
+CREATE INDEX leave_person ON leave_requests(businessId, employeeId, fromDate);
+CREATE INDEX leave_queue ON leave_requests(businessId, status, createdAt);
+`,
+  // v7: one-time web activation. The raw credential is never stored.
+  `
+CREATE TABLE activation (
+  staffId TEXT PRIMARY KEY REFERENCES staff(id) ON DELETE CASCADE,
+  digest TEXT UNIQUE NOT NULL, expiresAt INTEGER NOT NULL
+);
+`,
 ];

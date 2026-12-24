@@ -5,6 +5,7 @@ import { ABSENCE_KINDS, type Absence, type Employee, type PayrollView, type Pays
 import { downloadCsv } from "@/lib/client";
 import { formatTzs } from "@/lib/money";
 import { payslip, STATUTORY } from "@/lib/payroll";
+import { useStore } from "../store";
 import { useApi } from "../use-api";
 import { Badge, Button, Card, Confirm, cx, Empty, ErrorState, Field, Input, Loading, Modal, Notice, PageHeader, Select, Toggle } from "../ui";
 import { BooksGate, DateField, fmtDay, fmtMonth, FormShell, MoneyInput, num, parseMoney, Stat, Table, Tabs, Td, Th, useSubmit } from "./bits";
@@ -46,6 +47,8 @@ function People({ info, reloadBooks }: { info: Info; reloadBooks: () => void }) 
 // ---------- people ----------
 function PeopleTab({ info, data, reload }: { info: Info; data: PeopleData; reload: () => void }) {
   const [edit, setEdit] = useState<Employee | "new" | null>(null);
+  const { staff } = useStore();
+  const login = (e: Employee) => staff.find((x) => x.id === e.staffId);
   const list = [...data.employees].sort((a, b) => Number(working(b, info.today)) - Number(working(a, info.today)) || a.name.localeCompare(b.name));
   const now = list.filter((e) => working(e, info.today) && e.startedOn <= info.today).length;
   return (
@@ -54,26 +57,31 @@ function PeopleTab({ info, data, reload }: { info: Info; data: PeopleData; reloa
       <Card>
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-semibold">People</h2><Button variant="primary" onClick={() => setEdit("new")}>Add person</Button></div>
         {list.length === 0 ? <Empty>No one yet. Add the people you pay; they do not need a till login.</Empty> : (
-          <Table caption="People" head={<><Th>Name</Th><Th right>Salary</Th><Th>Started</Th><Th>Left</Th><Th>Deductions</Th><Th><span className="sr-only">Actions</span></Th></>}>
+          <Table caption="People" head={<><Th>Name</Th><Th right>Salary</Th><Th>Started</Th><Th>Left</Th><Th>Deductions</Th><Th>Till login</Th><Th><span className="sr-only">Actions</span></Th></>}>
             {list.map((e) => (
               <tr key={e.id} className={working(e, info.today) ? undefined : "text-signal"}>
-                <Td className="min-w-36"><span className="font-medium">{e.name}</span>{e.job && <span className="block text-xs text-signal">{e.job}</span>}</Td>
+                <Td className="min-w-36"><span className="font-medium">{e.name}</span>{e.job && <span className="block text-xs text-signal">{e.job}</span>}{e.email && <span className="block text-xs text-signal">{e.email}</span>}</Td>
                 <Td right>{num(e.salary)}</Td>
                 <Td className="whitespace-nowrap">{fmtDay(e.startedOn)}</Td>
                 <Td className="whitespace-nowrap">{e.leftOn ? fmtDay(e.leftOn) : "–"}</Td>
                 <Td>{[e.paye && data.payroll.paye && "PAYE", e.nssf && data.payroll.nssf && "NSSF"].filter(Boolean).join(", ") || "None"}</Td>
+                <Td className="whitespace-nowrap">{e.staffId ? (login(e)?.username ?? "Linked") : <span className="text-signal">None</span>}</Td>
                 <Td right><Button small variant="ghost" aria-label={`Edit ${e.name}`} onClick={() => setEdit(e)}>Edit</Button></Td>
               </tr>
             ))}
           </Table>
         )}
       </Card>
-      {edit && <PersonForm info={info} charges={data.payroll} initial={edit === "new" ? undefined : edit} onClose={() => setEdit(null)} onDone={() => { setEdit(null); reload(); }} />}
+      {edit && <PersonForm info={info} charges={data.payroll} employees={data.employees} initial={edit === "new" ? undefined : edit} onClose={() => setEdit(null)} onDone={() => { setEdit(null); reload(); }} />}
     </div>
   );
 }
 
-function PersonForm({ info, charges, initial: e, onClose, onDone }: { info: Info; charges: PeopleData["payroll"]; initial?: Employee; onClose: () => void; onDone: () => void }) {
+function PersonForm({ info, charges, employees, initial: e, onClose, onDone }: { info: Info; charges: PeopleData["payroll"]; employees: Employee[]; initial?: Employee; onClose: () => void; onDone: () => void }) {
+  const { staff } = useStore();
+  const [staffId, setStaffId] = useState(e?.staffId ?? "");
+  const linkedTo = new Map(employees.filter((x) => x.staffId && x.id !== e?.id).map((x) => [x.staffId!, x.name]));
+  const logins = staff.filter((x) => x.active || x.id === e?.staffId);
   const [f, setF] = useState({ name: e?.name ?? "", job: e?.job ?? "", phone: e?.phone ?? "", tin: e?.tin ?? "", nssfNo: e?.nssfNo ?? "", payTo: e?.payTo ?? "", salary: e ? e.salary.toLocaleString("en-US") : "", startedOn: e?.startedOn ?? info.today, leftOn: e?.leftOn ?? "" });
   const [paye, setPaye] = useState(e?.paye ?? true);
   const [nssf, setNssf] = useState(e?.nssf ?? true);
@@ -84,7 +92,7 @@ function PersonForm({ info, charges, initial: e, onClose, onDone }: { info: Info
     const salary = parseMoney(f.salary);
     if (!f.name.trim()) return s.setError("Enter their name");
     if (salary === null) return s.setError("Enter the monthly salary");
-    void s.submit(`/books/people/${e?.id ?? s.id}`, { name: f.name.trim(), job: opt(f.job), phone: opt(f.phone), tin: opt(f.tin), nssfNo: opt(f.nssfNo), payTo: opt(f.payTo), salary, paye, nssf, startedOn: f.startedOn, leftOn: opt(f.leftOn) }, "PUT");
+    void s.submit(`/books/people/${e?.id ?? s.id}`, { name: f.name.trim(), job: opt(f.job), phone: opt(f.phone), tin: opt(f.tin), nssfNo: opt(f.nssfNo), payTo: opt(f.payTo), salary, paye, nssf, startedOn: f.startedOn, leftOn: opt(f.leftOn), staffId: staffId || null }, "PUT");
   }
   const input = (label: string, k: keyof typeof f, max: number, hint?: string, type?: string) => (
     <Field label={label} hint={hint}>{(id, d) => <Input id={id} aria-describedby={d} type={type} value={f[k]} onChange={(ev) => set(k)(ev.target.value)} maxLength={max} required={k === "name"} />}</Field>
@@ -102,6 +110,14 @@ function PersonForm({ info, charges, initial: e, onClose, onDone }: { info: Info
           {input("TIN", "tin", 30)}
           {input("NSSF number", "nssfNo", 30)}
           <div className="sm:col-span-2">{input("Pay to", "payTo", 100, "Bank account, or mobile money number and name.")}</div>
+          <div className="sm:col-span-2">
+            <Field label="Till login" hint="Use an individual login only. Linking grants access to this person’s shifts, leave, contact details and all payslips.">{(id, d) => (
+              <Select id={id} aria-describedby={d} value={staffId} onChange={(ev) => setStaffId(ev.target.value)}>
+                <option value="">None</option>
+                {logins.map((x) => <option key={x.id} value={x.id} disabled={linkedTo.has(x.id)}>{x.name} ({x.username}){linkedTo.has(x.id) ? `, linked to ${linkedTo.get(x.id)}` : ""}</option>)}
+              </Select>
+            )}</Field>
+          </div>
         </div>
         {([["Take PAYE", paye, setPaye, charges.paye, "PAYE"], ["Take NSSF", nssf, setNssf, charges.nssf, "NSSF"]] as const).map(([label, v, on, allowed, what]) => (
           <div key={label} className="flex items-center justify-between gap-3 text-sm">

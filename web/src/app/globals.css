@@ -259,9 +259,6 @@ html[data-theme="mist"] dialog::backdrop {
     animation: site-rise 0.9s cubic-bezier(0.16, 1, 0.3, 1) both;
     animation-delay: var(--delay, 0ms);
   }
-  .site .tab-in:not([hidden]) {
-    animation: site-fade 0.45s ease-out both;
-  }
   .site [data-reveal] {
     transition: opacity 0.8s cubic-bezier(0.16, 1, 0.3, 1), transform 0.8s cubic-bezier(0.16, 1, 0.3, 1);
     transition-delay: var(--delay, 0ms);
@@ -361,25 +358,16 @@ html[data-theme="mist"] dialog::backdrop {
   .reel-paused .reel-on * { animation-play-state: paused !important; }
 }
 
-/* ---------- Site pages: menus, pictures, FAQ, stats, payment tiles ---------- */
-@keyframes menu-in { from { opacity: 0; transform: translateY(0.5rem); } }
+/* ---------- Site pages: pictures and FAQ ---------- */
 @keyframes faq-in { from { opacity: 0; transform: translateY(-0.4rem); } }
-@keyframes tile-glow {
-  0%, 18%, 100% { background: var(--color-card); color: var(--color-ink); }
-  4%, 14% { background: var(--color-lagoon); color: #fff; }
-}
 @media (prefers-reduced-motion: no-preference) {
-  .site .menu-in { animation: menu-in 0.35s cubic-bezier(0.16, 1, 0.3, 1) both; }
   .site details[open] .faq-a { animation: faq-in 0.35s ease-out both; }
   .site .pic-in { transition: transform 1.1s cubic-bezier(0.16, 1, 0.3, 1) 0.12s; }
   .site .reveal-pending .pic-in { transform: translateY(4rem); }
-  .site .tile-cycle { animation: tile-glow 9s ease-in-out infinite; animation-delay: calc(var(--i) * 1.5s); }
-  .site .reveal-pending .tile-cycle { animation-play-state: paused; }
 }
 
-/* ---------- Word reveals, ticker, scroll-driven zoom and drift (words.tsx, blocks.tsx) ---------- */
+/* ---------- Word reveals, scroll-driven zoom and drift (words.tsx, blocks.tsx) ---------- */
 .site .w-word { display: inline-block; }
-@keyframes marquee { to { transform: translateX(-50%); } }
 @keyframes scroll-zoom {
   from { transform: scale(0.82) translateY(3rem); opacity: 0.5; }
   to { transform: none; opacity: 1; }
@@ -396,18 +384,10 @@ html[data-theme="mist"] dialog::backdrop {
   .site .reveal-pending .w-word { opacity: 0; transform: translateY(0.45em); }
   .reel-copy.reel-on .w-word { animation: reel-copy 0.8s var(--ease, cubic-bezier(0.16, 1, 0.3, 1)) calc(var(--w) * 55ms) both; }
 
-  .site .marquee-track { animation: marquee var(--dur, 40s) linear infinite var(--dir, normal); }
-  .site .marquee:hover .marquee-track { animation-play-state: paused; }
-
   @supports (animation-timeline: view()) {
     .site .scroll-zoom { animation: scroll-zoom linear both; animation-timeline: view(); animation-range: entry 0% cover 42%; }
     .site .scroll-drift { animation: scroll-drift linear both; animation-timeline: view(); animation-range: cover 0% cover 100%; }
   }
-}
-@media (prefers-reduced-motion: reduce) {
-  .site .marquee-track { flex-wrap: wrap; width: auto; justify-content: center; row-gap: 0.75rem; }
-  .site .marquee-track > [aria-hidden="true"] { display: none; }
-  .site .marquee { mask-image: none; }
 }
 
 /* ---------- Developer page: typing code lines and the retry timeline (code.tsx) ---------- */

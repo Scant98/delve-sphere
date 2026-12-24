@@ -1,9 +1,10 @@
 "use client";
 // DELVE platform admin console (SPEC §5 "Platform admin"): every tenant at a glance. Not linked from the tenant UI.
 import Image from "next/image";
+import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
-import type { Business, OrderStatus, PaymentMethod, Vertical } from "@/lib/types";
-import { api, ApiRequestError, errMsg, fmtAge, fmtDateTime } from "@/lib/client";
+import { PAYMENT_METHODS, type OrderStatus, type PaymentMethod, type Vertical } from "@/lib/types";
+import { api, ApiRequestError, errMsg, eatStamp, fmtAge, fmtDateTime } from "@/lib/client";
 import { formatTzs, METHOD_LABEL } from "@/lib/money";
 import { plural, StatusBadge } from "./order-bits";
 import { ThemePicker } from "./theme";
@@ -11,16 +12,19 @@ import { useNow } from "./store";
 import { Badge, Button, Card, Confirm, cx, Empty, ErrorState, Field, Input, Loading, Modal, Notice, PageHeader, Select } from "./ui";
 
 interface Row {
+  mode: "demo" | "live"; status: "active" | "grace" | "suspended" | "expired"; expiresAt: number | null; graceUntil: number | null;
   id: string; code: string; name: string; vertical: Vertical; suspended: boolean; createdAt: number; staff: number; online: number;
   openOrders: number; ordersToday: number; grossToday: number; gross30d: number; lastActivityAt?: number;
 }
 interface Overview {
+  unavailable: string[];
   serverTime: number;
   totals: { businesses: number; suspended: number; staff: number; online: number; openOrders: number; ordersToday: number; grossToday: number };
   businesses: Row[];
 }
 interface StaffRow { id: string; name: string; username: string; role: string; active: boolean; lastSeenAt?: number; online: boolean }
 interface Detail {
+  activationPending: boolean;
   business: Row & { tin?: string; phone?: string; address?: string; vatRatePercent: number; paymentMethods: PaymentMethod[] };
   staff: StaffRow[];
   byDay: { date: string; orders: number; gross: number }[];
@@ -56,7 +60,7 @@ function usePoll<T>(path: string | null, onDenied: (status: number) => void) {
 }
 
 const ago = (now: number, at?: number) => (at == null ? "Never" : !now || now - at < 60_000 ? "Just now" : `${fmtAge(now - at)} ago`);
-const StatusPill = ({ suspended }: { suspended: boolean }) => <Badge tone={suspended ? "crit" : "teal"}>{suspended ? "Suspended" : "Active"}</Badge>;
+const StatusPill = ({ b }: { b: Row }) => <Badge tone={b.status === "active" ? "teal" : b.status === "grace" ? "warn" : "crit"}>{b.mode} · {b.status}</Badge>;
 
 export function AdminConsole() {
   const [auth, setAuth] = useState<Auth>("in");   // optimistic: the first request decides
@@ -82,6 +86,7 @@ export function AdminConsole() {
             <span className="min-w-0"><span className="block truncate text-sm font-semibold"><span className="max-sm:hidden">Platform </span>Admin</span><span className="block truncate text-xs text-signal max-sm:hidden">All businesses on DELVE POS</span></span>
           </button>
           <div className="flex shrink-0 items-center gap-2">
+            <Link href="/admin/store" className="inline-flex min-h-9 items-center rounded-xl border border-line bg-raised px-3 text-sm hover:border-teal">Hardware store</Link>
             <Button small variant="primary" onClick={() => setCreating(true)}>New business</Button>
             <Button small onClick={signOut}>Sign out</Button>
           </div>
@@ -99,11 +104,11 @@ export function AdminConsole() {
   );
 }
 
-function Centered({ children }: { children: ReactNode }) {
+export function Centered({ children }: { children: ReactNode }) {
   return <main className="grid min-h-dvh place-items-center p-4"><div className="w-full max-w-sm">{children}</div></main>;
 }
 
-function SignIn({ onDone }: { onDone: () => void }) {
+export function SignIn({ onDone }: { onDone: () => void }) {
   const [key, setKey] = useState("");
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -151,9 +156,10 @@ function OverviewView({ data, now, onOpen }: { data: Overview; now: number; onOp
 
   return (
     <>
+      {data.unavailable.length > 0 && <Notice tone="crit">Totals exclude unavailable customer databases. Check {data.unavailable.join(", ")}.</Notice>}
       <PageHeader title="Businesses" sub={`Updated ${fmtDateTime(data.serverTime)} · refreshes every 15 s`} />
       <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat label="Businesses" value={String(t.businesses)} sub={t.suspended ? `${t.suspended} suspended` : "All active"} />
+        <Stat label="Businesses" value={String(t.businesses)} sub={t.suspended ? `${t.suspended} paused` : "All active"} />
         <Stat label="Staff online now" value={String(t.online)} sub={`of ${plural(t.staff, "active account")}`} />
         <Stat label="Sales today" value={formatTzs(t.grossToday)} sub={plural(t.ordersToday, "paid order")} />
         <Stat label="Open orders" value={String(t.openOrders)} sub="Across all businesses" />
@@ -176,7 +182,7 @@ function OverviewView({ data, now, onOpen }: { data: Overview; now: number; onOp
                 <button type="button" onClick={() => onOpen(b.id)} className="w-full rounded-2xl border border-line bg-surface p-4 text-left hover:border-teal">
                   <span className="flex items-start justify-between gap-3">
                     <span className="min-w-0"><span className="block truncate font-semibold">{b.name}</span><span className="block text-xs text-signal">{b.code} · {b.vertical}</span></span>
-                    <StatusPill suspended={b.suspended} />
+                    <StatusPill b={b} />
                   </span>
                   <span className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
                     <span className="text-signal">Today</span><span className="tnum text-right">{formatTzs(b.grossToday)}</span>
@@ -207,7 +213,7 @@ function OverviewView({ data, now, onOpen }: { data: Overview; now: number; onOp
                         <span className="block truncate font-medium text-teal-hi">{b.name}</span><span className="block text-xs text-signal">{b.code} · {b.vertical}</span>
                       </button>
                     </td>
-                    <td className="px-3 py-2"><StatusPill suspended={b.suspended} /></td>
+                    <td className="px-3 py-2"><StatusPill b={b} /></td>
                     <td className="tnum px-3 py-2 text-right">{b.staff}</td>
                     <td className={cx("tnum px-3 py-2 text-right", b.online ? "text-teal-hi" : "text-signal")}>{b.online}</td>
                     <td className="tnum px-3 py-2 text-right">{b.openOrders}</td>
@@ -255,13 +261,14 @@ function BusinessDetail({ id, now, onBack, onChanged, onDenied }: { id: string; 
         title={b.name}
         sub={`Code ${b.code} · ${b.vertical} · since ${fmtDateTime(b.createdAt)}`}
         actions={<>
-          <StatusPill suspended={b.suspended} />
+          <StatusPill b={b} />
           {b.suspended
             ? <Button variant="primary" busy={busy} onClick={() => suspend(false)}>Reactivate</Button>
             : <Button onClick={() => { setErr(null); setConfirm(true); }}>Suspend</Button>}
         </>}
       />
-      {b.suspended && <div className="mb-4"><Notice tone="crit">Suspended: nobody at this business can sign in or use the POS. Their data is kept.</Notice></div>}
+      {(b.suspended || b.status === "expired") && <div className="mb-4"><Notice tone="crit">Server access paused. Customer data is retained. Offline devices may continue recording sales until they reconnect.</Notice></div>}
+      <CustomerControls detail={data} changed={() => { reload(); onChanged(); }} onDenied={onDenied} />
       {err && !confirm && <div className="mb-4"><Notice tone="crit">{err}</Notice></div>}
       {note && <div className="mb-4"><Notice tone="teal">{note}</Notice></div>}
 
@@ -350,7 +357,7 @@ function BusinessDetail({ id, now, onBack, onChanged, onDenied }: { id: string; 
         </Card>
       </div>
 
-      {confirm && <Confirm title={`Suspend ${b.name}?`} message="Everyone at this business is signed out of the POS and back-office and cannot sign in until you reactivate it. No data is deleted." action="Suspend business" busy={busy} error={err} onConfirm={() => suspend(true)} onClose={() => setConfirm(false)} />}
+      {confirm && <Confirm title={`Suspend ${b.name}?`} message="Block server requests and pause webhook deliveries. Existing sessions can resume after reactivation. Disconnected devices may still record sales. No data is deleted." action="Suspend business" busy={busy} error={err} onConfirm={() => suspend(true)} onClose={() => setConfirm(false)} />}
       {pinFor && <ResetPin businessId={id} staff={pinFor} onClose={() => setPinFor(null)} onDone={() => { setNote(`New PIN set for ${pinFor.name}. They have been signed out everywhere.`); setPinFor(null); }} />}
     </>
   );
@@ -382,11 +389,11 @@ function ResetPin({ businessId, staff, onClose, onDone }: { businessId: string; 
 }
 
 function NewBusiness({ onClose, onCreated }: { onClose: () => void; onCreated: () => void }) {
-  const [f, setF] = useState({ name: "", vertical: "restaurant" as Vertical, ownerName: "", username: "owner", pin: "", sample: true });
+  const [f, setF] = useState({ name: "", vertical: "restaurant" as Vertical, ownerName: "", username: "owner", mode: "demo", sample: true });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formErr, setFormErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [created, setCreated] = useState<Business | null>(null);
+  const [created, setCreated] = useState<Handoff | null>(null);
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((p) => ({ ...p, [k]: v }));
 
   async function submit(e: FormEvent) {
@@ -395,14 +402,13 @@ function NewBusiness({ onClose, onCreated }: { onClose: () => void; onCreated: (
     if (!f.name.trim()) er.name = "Business name is required";
     if (!f.ownerName.trim()) er.ownerName = "Owner name is required";
     if (!/^[a-z0-9._-]{3,32}$/i.test(f.username.trim())) er.username = "3–32 letters, digits, . _ -";
-    if (!PIN_RE.test(f.pin)) er.pin = "PIN must be 4 to 8 digits";
     setErrors(er); setFormErr(null);
     if (Object.keys(er).length) return;
     setBusy(true);
     try {
-      const r = await api<{ business: Business }>("/admin/businesses", { method: "POST", body: {
-        name: f.name.trim(), vertical: f.vertical, owner: { name: f.ownerName.trim(), username: f.username.trim().toLowerCase(), pin: f.pin }, sampleData: f.sample } });
-      setCreated(r.business); onCreated();
+      const r = await api<{ handoff: Handoff }>("/admin/businesses", { method: "POST", body: {
+        name: f.name.trim(), vertical: f.vertical, owner: { name: f.ownerName.trim(), username: f.username.trim().toLowerCase() }, mode: f.mode, sampleData: f.sample } });
+      setCreated(r.handoff); onCreated();
     } catch (x) { setFormErr(errMsg(x)); }
     setBusy(false);
   }
@@ -410,27 +416,119 @@ function NewBusiness({ onClose, onCreated }: { onClose: () => void; onCreated: (
   return (
     <Modal title="New business" onClose={onClose}>
       {created ? (
-        <div className="space-y-4 text-center">
-          <Notice tone="teal">Business created.</Notice>
-          <div>
-            <p className="text-sm text-signal">Business code</p>
-            <p className="tnum select-all text-4xl font-bold tracking-widest text-teal-hi" data-testid="business-code">{created.code}</p>
-          </div>
-          <p className="text-sm text-signal">{created.name} · {created.vertical}. The owner signs in with this code, the username “{f.username.trim().toLowerCase()}” and their PIN.</p>
-          <Button variant="primary" onClick={onClose}>Done</Button>
-        </div>
+        <HandoffView data={created} close={onClose} />
       ) : (
         <form onSubmit={submit} noValidate autoComplete="off" className="space-y-4">
           {formErr && <Notice tone="crit">{formErr}</Notice>}
+          <Field label="Environment">{id => <Select id={id} value={f.mode} onChange={e => setF({ ...f, mode: e.target.value, sample: e.target.value === "demo" })}>
+            <option value="demo">Demo</option><option value="live">Live customer</option>
+          </Select>}</Field>
           <Field label="Business name" error={errors.name}>{(id, d) => <Input id={id} aria-describedby={d} value={f.name} onChange={(e) => set("name", e.target.value)} maxLength={100} />}</Field>
           <Field label="Type">{(id) => <Select id={id} value={f.vertical} onChange={(e) => set("vertical", e.target.value as Vertical)}><option value="restaurant">Restaurant (tables, waiters, kitchen)</option><option value="retail">Retail (counter only)</option></Select>}</Field>
           <Field label="Owner name" error={errors.ownerName}>{(id, d) => <Input id={id} aria-describedby={d} value={f.ownerName} onChange={(e) => set("ownerName", e.target.value)} maxLength={60} />}</Field>
           <Field label="Owner username" error={errors.username}>{(id, d) => <Input id={id} aria-describedby={d} value={f.username} onChange={(e) => set("username", e.target.value)} autoCapitalize="none" spellCheck={false} />}</Field>
-          <Field label="Owner PIN (4–8 digits)" error={errors.pin}>{(id, d) => <Input id={id} aria-describedby={d} type="password" inputMode="numeric" value={f.pin} onChange={(e) => set("pin", pinInput(e.target.value))} autoComplete="new-password" />}</Field>
           <label className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" checked={f.sample} onChange={(e) => set("sample", e.target.checked)} className="size-5 accent-teal" /> Add sample menu{f.vertical === "restaurant" ? " and tables" : ""}</label>
           <div className="flex gap-2"><Button type="submit" variant="primary" busy={busy}>Create business</Button><Button onClick={onClose}>Cancel</Button></div>
         </form>
       )}
     </Modal>
   );
+}
+
+interface Handoff {
+  appUrl: string; serverUrl: string; businessCode: string; username: string; credential: string; expiresAt: number;
+}
+function HandoffView({ data, close }: { data: Handoff; close: () => void }) {
+  return <div className="space-y-4">
+    <Notice tone="teal">Owner handoff ready. Nothing has been sent.</Notice>
+    <dl className="select-text space-y-3 rounded-xl border border-line p-4">
+      {[
+        ["Activate on the web", data.appUrl], ["Android server URL", data.serverUrl],
+        ["Business code", data.businessCode], ["Owner username", data.username], ["Activation key", data.credential],
+      ].map(([label, value]) => <div key={label}><dt className="text-sm text-signal">{label}</dt>
+        <dd className="select-all font-mono break-all" data-testid={label === "Business code" ? "business-code" : undefined}>{value}</dd></div>)}
+    </dl>
+    <p className="text-sm">Share privately. The owner opens the activation page and sets a PIN. The key works once until {eatStamp(data.expiresAt)} EAT. After closing, you can only generate a replacement.</p>
+    <Button variant="primary" onClick={close}>Done</Button>
+  </div>;
+}
+
+type Activity = {
+  audit: { at: number; action: string }[]; operations: { at: number; action: string }[];
+  deliveries: { total: number; pending: number; failed: number };
+};
+function CustomerControls({ detail, changed, onDenied }: { detail: Detail; changed: () => void; onDenied: (status: number) => void }) {
+  const b = detail.business;
+  const path = "/admin/businesses/" + b.id;
+  const [panel, setPanel] = useState<"settings" | "expiry" | "logs" | "replace" | null>(null);
+  const [handoff, setHandoff] = useState<Handoff | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const logs = usePoll<Activity>(panel === "logs" ? path + "/logs" : null, onDenied);
+  const close = () => { setPanel(null); setError(""); setHandoff(null); };
+  async function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const f = new FormData(e.currentTarget);
+    setBusy(true); setError("");
+    try {
+      if (panel === "settings") {
+        const paymentMethods = f.getAll("method");
+        if (!paymentMethods.length) throw new Error("Choose at least one payment method.");
+        await api(path + "/settings", { method: "PATCH", body: { name: f.get("name"), phone: f.get("phone"),
+          address: f.get("address"), tin: f.get("tin"), vatRatePercent: Number(f.get("vat")), paymentMethods } });
+      } else {
+        const date = f.get("expiry");
+        await api(path, { method: "PATCH", body: { mode: f.get("mode"), expiresAt: date ? Date.parse(date + ":00+03:00") : null } });
+      }
+      close(); changed();
+    } catch (e) { setError(errMsg(e)); } finally { setBusy(false); }
+  }
+  async function replace() {
+    setBusy(true);
+    try { setHandoff(await api<Handoff>(path + "/handoff", { method: "POST" })); setPanel(null); }
+    catch (e) { setError(errMsg(e)); } finally { setBusy(false); }
+  }
+  return <Card className="mb-4 space-y-3">
+    <p className="text-sm">{b.expiresAt === null ? "No automatic expiry" :
+      "Renewal " + eatStamp(b.expiresAt) + " EAT · Grace ends " + eatStamp(b.graceUntil!) + " EAT"}</p>
+    <div className="flex flex-wrap gap-2">
+      <Button small onClick={() => setPanel("settings")}>Configure customer</Button>
+      <Button small onClick={() => setPanel("expiry")}>Manage subscription</Button>
+      <Button small onClick={() => setPanel("logs")}>Activity log</Button>
+      {detail.activationPending && <Button small onClick={() => setPanel("replace")}>Replace activation key</Button>}
+    </div>
+    {(panel === "settings" || panel === "expiry") && <Modal title={panel === "settings" ? "Configure customer" : "Manage subscription"} onClose={close}>
+      <form className="space-y-4" onSubmit={submit}>
+        {error && <Notice tone="crit">{error}</Notice>}
+        {panel === "settings" ? <>
+          <Field label="Business name">{id => <Input id={id} name="name" defaultValue={b.name} required />}</Field>
+          <Field label="Phone">{id => <Input id={id} name="phone" defaultValue={b.phone} />}</Field>
+          <Field label="Address">{id => <Input id={id} name="address" defaultValue={b.address} />}</Field>
+          <Field label="TIN">{id => <Input id={id} name="tin" defaultValue={b.tin} />}</Field>
+          <Field label="VAT rate (%)">{id => <Input id={id} name="vat" type="number" required min="0" max="30" defaultValue={b.vatRatePercent} />}</Field>
+          <fieldset><legend>Payment methods</legend><div className="grid grid-cols-2 gap-2">
+            {PAYMENT_METHODS.map(m => <label key={m}><input type="checkbox" name="method" value={m} defaultChecked={b.paymentMethods.includes(m)} /> {METHOD_LABEL[m]}</label>)}
+          </div></fieldset>
+        </> : <>
+          <Field label="Environment">{id => <Select id={id} name="mode" defaultValue={b.mode}><option value="demo">Demo</option><option value="live">Live customer</option></Select>}</Field>
+          <Field label="Renewal time (EAT)" hint="Leave empty for no automatic expiry.">{id => <Input id={id} name="expiry" type="datetime-local" defaultValue={b.expiresAt ? eatStamp(b.expiresAt).replace(" ", "T") : ""} />}</Field>
+          <p className="text-sm text-signal">Access continues for 24 hours after renewal is due. Extend the date to renew. Manual suspension takes priority. Switching to live retains demo data. No payment is collected.</p>
+        </>}
+        <Button type="submit" variant="primary" busy={busy}>Save changes</Button>
+      </form>
+    </Modal>}
+    {panel === "replace" && <Confirm title="Replace activation key?" message="The previous key will stop working immediately." action="Replace" busy={busy} error={error} onClose={close} onConfirm={replace} />}
+    {handoff && <Modal title="Owner handoff" onClose={close}><HandoffView data={handoff} close={close} /></Modal>}
+    {panel === "logs" && <Modal title="Activity log" onClose={close}>
+      {logs.error ? <Notice tone="crit">{logs.error}</Notice> : !logs.data ? <Loading /> : <>
+        <p className="mb-3 text-sm text-signal">Webhook deliveries · {logs.data.deliveries.pending} pending · {logs.data.deliveries.failed} failed</p>
+        {(["audit", "operations"] as const).map(k => <section className="mb-4" key={k}>
+          <h3 className="font-semibold">{k === "audit" ? "Access and administration" : "Recent operations"}</h3>
+          {!logs.data![k].length && <p className="text-sm text-signal">No activity recorded.</p>}
+          {logs.data![k].map((item,i) => <p key={i} className="border-t border-line py-2 text-sm">
+            <span className="tnum text-signal">{eatStamp(item.at)} EAT</span> · {item.action}</p>)}
+        </section>)}
+      </>}
+    </Modal>}
+  </Card>;
 }

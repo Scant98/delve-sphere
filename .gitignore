@@ -12,3 +12,8 @@ android/local.properties
 .next-*/
 web/.next-*/
 .playwright-mcp/
+
+/dist/
+
+# supplier price lists are private; this repository is public
+/DELVE products/

@@ -211,7 +211,8 @@ describe("SSE", () => {
     const db = await import("../src/server/db.ts");
     const s = await openSse(srv, "/events", A.owner);
     await sleep(200);
-    db.tx(() => { db.emit(A.businessId, "category", uuid(), { id: "x", name: "From CLI", sort: 0 }); });
+    const { byId, inCustomer } = await import("../src/server/platform.ts");
+    inCustomer(byId(A.businessId)!, () => db.tx(() => { db.emit(A.businessId, "category", uuid(), { id: "x", name: "From CLI", sort: 0 }); }));
     await s.waitFor((e) => e.data.data?.name === "From CLI", 5000);
     s.close();
   });
@@ -254,8 +255,9 @@ describe("retention", () => {
     const db = await import("../src/server/db.ts");
     const { maintenance } = await import("../src/server/webhooks.ts");
     const before = (await api.get("/snapshot", A.owner)).body.seq;
-    db.tx(() => { db.emit(A.businessId, "category", uuid(), { id: "old", name: "old", sort: 0 }, undefined, Date.now() - 8 * 86400_000); });
-    maintenance();
+    const { byId, inCustomer } = await import("../src/server/platform.ts");
+    inCustomer(byId(A.businessId)!, () => db.tx(() => { db.emit(A.businessId, "category", uuid(), { id: "old", name: "old", sort: 0 }, undefined, Date.now() - 8 * 86400_000); }));
+    inCustomer(byId(A.businessId)!, () => maintenance());
     ok(await api.get(`/events?since=${before + 1}&format=json`, A.owner));            // at/after the horizon: fine
     errCode(await api.get("/events?since=0&format=json", A.owner), 410, "gone");      // before it: re-snapshot
     const snap = await api.get("/snapshot", A.owner); ok(snap);

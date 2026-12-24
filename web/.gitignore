@@ -44,3 +44,6 @@ next-env.d.ts
 !.env.example
 /data/
 /.next-test/
+
+# supplier costs are private; this repository is public
+/src/server/store/supplier-costs.json

@@ -6,7 +6,7 @@ import { eatDayStart } from "./time.ts";
 import { toBusiness, toCategory, toProduct, toStaff, toTable } from "./views.ts";
 import { ApiError } from "./http.ts";
 
-const isManager = (a: Auth) => a.staff.role === "owner" || a.staff.role === "manager";
+const isManager = (a: Auth) => a.staff.role === "owner" || a.staff.role === "manager" || a.staff.role === "accountant";
 
 export function snapshot(a: Auth, now = Date.now()): Snapshot {
   const bid = a.biz.id;
@@ -87,6 +87,8 @@ export function eventStream(a: Auth, since: number, signal: AbortSignal): Respon
       };
       const flush = () => {
         if (closed) return;
+        const current = sessionByHash(a.tokenHash);
+        if (!current || current.staff.role !== a.staff.role) return close();
         for (;;) {
           const evs = fetchEvents(a, last, 500);
           for (const e of evs) send(`id: ${e.seq}\nevent: change\ndata: ${JSON.stringify(e)}\n\n`);

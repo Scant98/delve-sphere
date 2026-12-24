@@ -1,5 +1,4 @@
 "use client";
-import Link from "next/link";
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { SCENES, type SceneName } from "./scene-map";
 import { Words } from "./words";
@@ -9,9 +8,9 @@ const LOOP = 9000;
 const REDUCED = "(prefers-reduced-motion: reduce)";
 const subscribeReduced = (fn: () => void) => { const m = matchMedia(REDUCED); m.addEventListener("change", fn); return () => m.removeEventListener("change", fn); };
 
-/** A page hero in the style of the home reel: one motion scene that replays every few seconds, over a copy band.
+/** A page hero with one motion scene that replays every few seconds, over a copy band.
  *  Replays only while on screen and in a visible tab; with reduced motion the scene holds its final frame. */
-export function SceneHero({ scene, eyebrow, title, body, children }: { scene: SceneName; eyebrow?: { label: string; href?: string }; title: string; body: string; children?: ReactNode }) {
+export function SceneHero({ scene, title, body, children }: { scene: SceneName; title: string; body: string; children?: ReactNode }) {
   const Scene = SCENES[scene];
   const reduced = useSyncExternalStore(subscribeReduced, () => matchMedia(REDUCED).matches, () => false);
   const [take, setTake] = useState(0);
@@ -46,10 +45,7 @@ export function SceneHero({ scene, eyebrow, title, body, children }: { scene: Sc
         <div aria-hidden="true" className="pointer-events-none absolute -top-40 left-1/4 h-80 w-[60rem] rounded-full bg-[rgb(0_152_155/0.38)] opacity-50 blur-3xl" />
         <div className="reel-copy reel-on relative mx-auto grid w-full max-w-[76rem] gap-6 px-5 pb-14 pt-6 md:pb-16 md:pt-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-16">
           <div className="r-copy">
-            {eyebrow && (eyebrow.href
-              ? <Link href={eyebrow.href} className="text-[0.95rem] font-medium text-brand-hi hover:text-white">{eyebrow.label}</Link>
-              : <p className="text-[0.95rem] font-medium text-brand-hi">{eyebrow.label}</p>)}
-            <h1 className="mt-2 max-w-[14em] text-[2.3rem] font-semibold leading-[1.04] tracking-[-0.025em] sm:text-5xl lg:text-[3.4rem]"><Words text={title} /></h1>
+            <h1 className="max-w-[14em] text-[2.3rem] font-semibold leading-[1.04] tracking-[-0.025em] sm:text-5xl lg:text-[3.4rem]"><Words text={title} /></h1>
           </div>
           <div className="r-copy lg:pt-8" style={{ "--d": "0.08s" } as CSSProperties}>
             <p className="max-w-[46ch] text-lg leading-relaxed text-fog/85">{body}</p>

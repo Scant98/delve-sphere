@@ -72,7 +72,9 @@ describe("admin auth", () => {
 
   it("cross-origin writes are rejected even with a valid cookie", async () => {
     err(await api.call("PATCH", `/admin/businesses/${A.businessId}`, { body: { suspended: true }, headers: { cookie, origin: "https://evil.example" } }), 403, "forbidden");
-    err(await api.call("POST", "/admin/login", { body: { key: ADMIN_KEY }, headers: { origin: "https://evil.example" } }), 403, "forbidden");
+    for (const origin of ["https://evil.example", "null", "invalid"]) {
+      err(await api.call("POST", "/admin/login", { body: { key: ADMIN_KEY }, headers: { origin } }), 403, "forbidden");
+    }
   });
 
   it("logout ends the session", async () => {

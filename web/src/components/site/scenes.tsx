@@ -2,7 +2,7 @@ import Image from "next/image";
 import type { CSSProperties, ReactNode } from "react";
 import { GLYPH } from "./parts";
 
-/* Motion-graphics scenes for the site's heroes (hero-reel.tsx, scene-hero.tsx). Each scene is built from real DELVE screenshots on a
+/* Motion-graphics scenes for the site's heroes (scene-hero.tsx) and the order story (story.tsx). Each scene is built from real DELVE screenshots on a
    fixed 1000x460 design canvas; --u (globals.css, .reel-stage) is one design pixel, so scenes scale with their stage. Classes r-* are
    animated in globals.css only with no reduced-motion preference, and only inside an active (.reel-on) scene; without motion
    every scene shows its final frame. Keep text chips between x=160 and x=840 so they stay whole on a 375px phone. */
@@ -16,7 +16,7 @@ export function Shot({ src, alt, x, y, w, rot = 0, delay = 0, priority = false, 
   return (
     <div className="r-in r-float absolute" style={{ ...at(x, y, w), rotate: `${rot}deg`, zIndex: z, ...d(delay, { "--f": `${5 + (x % 3)}s` }) }}>
       <div className="bg-reef shadow-[0_2.5rem_4rem_-1.5rem_rgb(0_0_0/0.8)] ring-1 ring-white/10" style={{ padding: u(5), borderRadius: u(26) }}>
-        <Image src={src} alt={alt} width={540} height={1200} priority={priority} sizes="(min-width: 1024px) 230px, 170px" className="h-auto w-full" style={{ borderRadius: u(21) }} />
+        <Image src={src} alt={alt} width={540} height={1200} preload={priority} loading={priority ? "eager" : undefined} sizes="(min-width: 1024px) 230px, 170px" className="h-auto w-full" style={{ borderRadius: u(21) }} />
       </div>
     </div>
   );
@@ -146,7 +146,7 @@ export function Screen({ src, alt, x, y, w, delay = 0, path, priority = false, z
         {[0, 1, 2].map((i) => <span key={i} className="rounded-full bg-white/25" style={{ width: u(8), height: u(8) }} />)}
         <span className="ml-auto mr-auto rounded-full bg-white/10 text-white/60" style={{ fontSize: u(11), padding: `${u(2)} ${u(14)}` }}>delve · {path}</span>
       </div>
-      <Image src={src} alt={alt} width={1120} height={860} priority={priority} sizes="(min-width: 1024px) 640px, 90vw" className="block h-auto w-full" />
+      <Image src={src} alt={alt} width={1120} height={860} preload={priority} loading={priority ? "eager" : undefined} sizes="(min-width: 1024px) 640px, 90vw" className="block h-auto w-full" />
     </div>
   );
 }
@@ -166,11 +166,6 @@ function StackScene({ screen, alt, path, chips, finale }: { screen: string; alt:
 
 export const SceneBooks = () => <StackScene screen="/site/bo-statements.webp" alt="Profit and loss for November in the DELVE back office" path="statements"
   chips={["Sales · 30 Nov", "Supplier bill · KFP-105", "Payroll · November"]} finale="Statements always up to date" />;
-export const SceneStock = () => <StackScene screen="/site/bo-stock.webp" alt="Stock register with quantities, average cost and value" path="stock"
-  chips={["Received · chicken 40 kg", "Counted · 30 Nov", "Valued at average cost"]} finale="Stock on the balance sheet" />;
-export const ScenePeople = () => <StackScene screen="/site/bo-people.webp" alt="People and pay: five staff with salaries and deductions" path="people & pay"
-  chips={["Payroll · November", "PAYE · NSSF · WCF · SDL", "Paid from the bank"]} finale="Posted to the books" />;
-
 export function SceneLive() {
   return (
     <>
@@ -215,30 +210,6 @@ export function SceneCounter() {
       </Flyer>
       <Chip x={180} y={385} delay={0.9} tone="paper" icon={tick}>Quick sale</Chip>
       <Chip x={575} y={385} delay={2.8} tone="brand" icon={ico(GLYPH.check)}>Change TZS 2,500</Chip>
-    </>
-  );
-}
-
-export function SceneShop() {
-  return (
-    <>
-      <Shot src="/site/shop-counter.webp" alt="Shop counter with product search and grocery items" x={250} y={40} w={175} rot={-4} delay={0} />
-      <Shot src="/site/duka-receipt.webp" alt="A paid shop sale with its receipt" x={575} y={40} w={175} rot={4} delay={0.3} />
-      <Flyer x={430} y={230} dx={140} t={1.0} delay={1.4} loop><Dot /></Flyer>
-      <Chip x={170} y={90} delay={0.8} tone="paper" icon={tick}>Search or tap</Chip>
-      <Chip x={420} y={392} delay={1.6} tone="brand" icon={ico(GLYPH.check)}>Paid in full · Cash</Chip>
-      <Chip x={650} y={110} delay={2.4} tone="paper" icon={tick}>Receipt shared</Chip>
-    </>
-  );
-}
-
-const ROLE_CHIPS = [["Owner", 190, 110], ["Manager", 170, 190], ["Cashier", 190, 270], ["Waiter", 650, 110], ["Kitchen", 660, 190], ["Your PIN only", 640, 270]] as const;
-export function SceneRoles() {
-  return (
-    <>
-      <Shot src="/site/roles.webp" alt="Owner choosing between the waiter, counter and kitchen modules" x={412} y={36} w={176} delay={0} z={20} />
-      {ROLE_CHIPS.map(([r, x, y], i) => <Chip key={r} x={x} y={y} delay={0.5 + i * 0.18} className={i === 5 ? "r-pop r-hl" : "r-pop"}>{r}</Chip>)}
-      <Chip x={380} y={392} delay={2.7} tone="paper" icon={tick}>Every change on the record</Chip>
     </>
   );
 }

@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { MOVED } from "./src/lib/site";
 
 const prod = process.env.NODE_ENV === "production";
 
@@ -19,6 +20,7 @@ const common = [
 ];
 
 const nextConfig: NextConfig = {
+  ...(process.env.DELVE_STANDALONE === "1" ? { output: "standalone" as const } : {}),
   // Test runs use their own distDir so they never fight the dev server's lock.
   distDir: process.env.NEXT_DIST_DIR || ".next",
   poweredByHeader: false,
@@ -29,6 +31,10 @@ const nextConfig: NextConfig = {
     // killed abruptly (low memory, Ctrl-C mid-write) the restored state can be inconsistent, and the browser then reloads
     // endlessly ("HMR hash mismatch"). A cold start costs a few seconds; production builds keep their cache.
     turbopackFileSystemCacheForDev: false,
+  },
+  // The POS pages merged into three: old links land on the section that took their place.
+  async redirects() {
+    return Object.entries(MOVED).map(([source, destination]) => ({ source, destination, permanent: true }));
   },
   async headers() {
     return [

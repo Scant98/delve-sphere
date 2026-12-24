@@ -17,7 +17,7 @@ export const productBody = z.object({
 export const tableBody = z.object({ name: text(30), seats: z.number().int().min(1).max(200), zone: optText(40), active: z.boolean().default(true) });
 export const staffBody = z.object({
   name: text(60), username: z.string().trim().toLowerCase().regex(/^[a-z0-9._-]{3,32}$/, "username: 3-32 chars a-z 0-9 . _ -"),
-  role: z.enum(["owner", "manager", "cashier", "waiter", "kitchen"]), pin: pinSchema.optional(), active: z.boolean().default(true),
+  role: z.enum(["owner", "manager", "accountant", "cashier", "waiter", "kitchen"]), pin: pinSchema.optional(), active: z.boolean().default(true),
 });
 const clearable = (max: number) => z.string().trim().max(max).nullish().transform((v) => (v === undefined ? undefined : v || null));
 export const businessBody = z.object({
@@ -105,6 +105,7 @@ export function putStaff(biz: BizRow, actor: StaffRow, sid: string, b: z.infer<t
   if (clash) throw conflict("username_taken", "Username already in use");
   if (ex) run("UPDATE staff SET name = ?, username = ?, role = ?, active = ?, pinHash = COALESCE(?, pinHash) WHERE id = ?", b.name, b.username, b.role, b01(b.active), pinHash ?? null, sid);
   else run("INSERT INTO staff (id, businessId, name, username, role, active, pinHash, createdAt) VALUES (?,?,?,?,?,?,?,?)", sid, biz.id, b.name, b.username, b.role, b01(b.active), pinHash!, Date.now());
+  if (ex && (pinHash || !b.active || ex.role !== b.role || ex.username !== b.username)) run("DELETE FROM activation WHERE staffId=?", sid);
   if (ex && (pinHash || !b.active)) revokeSessions(sid, self ? keepToken : undefined);
   const v = toStaff(get("SELECT * FROM staff WHERE id = ?", sid)!);
   emit(biz.id, "staff", sid, v);
@@ -117,6 +118,7 @@ export function deleteStaff(biz: BizRow, actor: StaffRow, sid: string) {
   if (!manageable(actor, t.role as Role)) throw forbidden("You cannot change this account");
   if (t.role === "owner" && bool(t.active) && activeOwners(biz.id) <= 1) throw conflict("last_owner", "Cannot deactivate the last owner");
   run("UPDATE staff SET active = 0 WHERE id = ?", sid);
+  run("DELETE FROM activation WHERE staffId=?", sid);
   revokeSessions(sid);
   emit(biz.id, "staff", sid, toStaff(get("SELECT * FROM staff WHERE id = ?", sid)!));
 }

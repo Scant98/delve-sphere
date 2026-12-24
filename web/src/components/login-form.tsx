@@ -1,14 +1,12 @@
 "use client";
 import Image from "next/image";
-import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
-import type { Business, Staff } from "@/lib/types";
+import { BACK_OFFICE, type Business, type Staff } from "@/lib/types";
 import { api, errMsg } from "@/lib/client";
 import { ThemePicker } from "./theme";
 import { Button, Field, Input, Notice } from "./ui";
 
 export function LoginForm() {
-  const router = useRouter();
   const [code, setCode] = useState("");
   const [username, setUsername] = useState("");
   const [pin, setPin] = useState("");
@@ -38,15 +36,10 @@ export function LoginForm() {
         method: "POST",
         body: { businessCode: code.trim().toUpperCase(), username: username.trim(), pin },
       });
-      if (r.staff.role !== "owner" && r.staff.role !== "manager") {
-        await api("/auth/logout", { method: "POST" }).catch(() => {});
-        setFormErr("The back-office is only for owners and managers. Please use the DELVE POS app on your device.");
-        setBusy(false);
-        return;
-      }
       try { localStorage.setItem("delve_code", code.trim().toUpperCase()); } catch { /* ignore */ }
       const next = new URLSearchParams(location.search).get("next");
-      router.replace(next && next.startsWith("/") && !next.startsWith("//") ? next : "/live");
+      const target = next && /^\/[a-z0-9/-]+$/i.test(next) && !next.startsWith("//") ? next : "/home";
+      window.location.replace(BACK_OFFICE.includes(r.staff.role) ? target : "/my-work");
     } catch (err) {
       setFormErr(errMsg(err));
       setBusy(false);
@@ -58,8 +51,8 @@ export function LoginForm() {
       <form onSubmit={submit} noValidate className="w-full max-w-sm space-y-5 rounded-3xl border border-line bg-surface p-6">
         <div className="text-center">
           <Image src="/delve-wordmark.png" alt="DELVE" width={887} height={539} priority className="brand-wordmark mx-auto h-24 w-auto" />
-          <h1 className="mt-1 text-xl font-semibold">Back-office sign in</h1>
-          <p className="text-sm text-signal">Owners and managers</p>
+          <h1 className="mt-1 text-xl font-semibold">Sign in to DELVE</h1>
+          <p className="text-sm text-signal">Back office and My work</p>
         </div>
         {formErr && <Notice tone="crit">{formErr}</Notice>}
         <Field label="Business code" error={errors.code}>
@@ -76,6 +69,7 @@ export function LoginForm() {
           <summary className="cursor-pointer py-1">Theme</summary>
           <div className="mt-2"><ThemePicker compact /></div>
         </details>
+        <p className="text-center text-sm"><a href="/clock" className="text-signal underline hover:text-mist">Clock in or out</a></p>
       </form>
     </main>
   );

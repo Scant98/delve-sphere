@@ -2,7 +2,7 @@
 // Client store: seeded from GET /snapshot, patched by SSE change events (SPEC §6). No state library.
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import type { Business, Category, ChangeEvent, Order, Product, Snapshot, Staff, Table } from "@/lib/types";
+import { BACK_OFFICE, type Business, type Category, type ChangeEvent, type Order, type Product, type Snapshot, type Staff, type Table } from "@/lib/types";
 import { api, ApiRequestError, errMsg } from "@/lib/client";
 
 export type Conn = "connecting" | "live" | "reconnecting";
@@ -104,7 +104,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         const who = await api<{ staff: Staff }>("/me");
         if (dead) return;
         setMe(who.staff);
-        if (who.staff.role !== "owner" && who.staff.role !== "manager") { setForbidden(true); return; }
+        if (!BACK_OFFICE.includes(who.staff.role)) { setForbidden(true); return; }
         const snap = await api<Snapshot>("/snapshot");
         if (dead) return;
         dispatch({ t: "snapshot", s: snap });

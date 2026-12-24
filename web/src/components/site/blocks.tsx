@@ -1,12 +1,10 @@
 import Image from "next/image";
 import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
-import type { SiteLink } from "@/lib/site";
-import { btn, Container, DEMO_HREF, Glyph, GLYPH } from "./parts";
+import { btn, Container, DEMO_HREF, EXTERNAL, Glyph, GLYPH } from "./parts";
 import { Words } from "./words";
 
-// Building blocks for the product and business pages (Verkada-style rhythm: split rows, a numbered list, a three-up strip,
-// a demo banner, an FAQ and cards to the rest of the platform). Motion: [data-reveal] (reveal.tsx) and the .pic-in image lift.
+// Building blocks for the POS pages: split rows, a ruled list of points, questions, a big screen and the closing demo band. Motion: [data-reveal] (reveal.tsx) and the .pic-in image lift.
 
 export const delay = (ms: number) => ({ "--delay": `${ms}ms` }) as CSSProperties;
 export const H2 = "text-[2.1rem] font-semibold leading-[1.08] tracking-[-0.02em] md:text-5xl";
@@ -16,11 +14,10 @@ export function Section({ id, tone = "paper", className = "", children }: { id?:
   return <section id={id} className={`scroll-mt-32 py-20 md:py-28 ${tones[tone]} ${className}`}><Container>{children}</Container></section>;
 }
 
-export function Heading({ eyebrow, title, body, center = false, light = false }: { eyebrow?: string; title: string; body?: string; center?: boolean; light?: boolean }) {
+export function Heading({ title, body, center = false, light = false }: { title: string; body?: string; center?: boolean; light?: boolean }) {
   return (
     <div data-reveal className={center ? "mx-auto max-w-[48rem] text-center" : ""}>
-      {eyebrow && <p className={`text-lg font-medium ${light ? "text-brand-hi" : "text-sea"}`}>{eyebrow}</p>}
-      <h2 className={`${H2} mt-2 ${center ? "" : "max-w-[24ch]"}`}><Words text={title} /></h2>
+      <h2 className={`${H2} ${center ? "" : "max-w-[24ch]"}`}><Words text={title} /></h2>
       {body && <p className={`mt-5 text-lg leading-relaxed ${center ? "mx-auto" : ""} max-w-[56ch] ${light ? "text-fog/80" : "text-ink-soft"}`}>{body}</p>}
     </div>
   );
@@ -79,61 +76,18 @@ export function Checklist({ items, light = false }: { items: string[]; light?: b
   );
 }
 
-/** Three short points with icons, divided by rules (Verkada's "built for compatibility" strip). */
-export function Triplet({ items }: { items: { icon: string; title: string; body: string }[] }) {
+/** Short points set as a ruled list: a heavy rule, a statement-sized title and a line of detail. Text only, for two
+ *  to four items. */
+export function Triplet({ items, light = false }: { items: { title: string; body: string }[]; light?: boolean }) {
   return (
-    <ul className="grid gap-10 md:grid-cols-3 md:gap-0 md:divide-x md:divide-ink/10">
+    <ul className="grid gap-x-10 gap-y-10 [grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr))]">
       {items.map((t, i) => (
-        <li key={t.title} data-reveal style={delay(i * 90)} className="text-center md:px-8">
-          <span className="mx-auto grid size-12 place-items-center rounded-full bg-lagoon/10 text-sea"><Glyph d={t.icon} className="size-6" /></span>
-          <h3 className="mt-5 text-xl font-semibold">{t.title}</h3>
-          <p className="mx-auto mt-2 max-w-[32ch] leading-relaxed text-ink-soft">{t.body}</p>
+        <li key={t.title} data-reveal style={delay(i * 90)} className={`border-t-2 pt-5 ${light ? "border-brand-hi" : "border-ink"}`}>
+          <h3 className="max-w-[18ch] text-[1.5rem] font-semibold leading-[1.15] tracking-[-0.01em]">{t.title}</h3>
+          <p className={`mt-3 max-w-[36ch] leading-relaxed ${light ? "text-fog/85" : "text-ink-soft"}`}>{t.body}</p>
         </li>
       ))}
     </ul>
-  );
-}
-
-/** A slim "request a demo" banner inside a section. */
-export function DemoStrip({ title = "See it with your own menu", body = "Book a demo and we'll set DELVE up with your products, tables and staff." }: { title?: string; body?: string }) {
-  return (
-    <div data-reveal className="flex flex-col gap-5 rounded-2xl bg-band p-7 md:flex-row md:items-center md:justify-between md:p-8">
-      <div>
-        <p className="text-lg font-semibold">{title}</p>
-        <p className="mt-1 text-ink-soft">{body}</p>
-      </div>
-      <a href={DEMO_HREF} className={btn.ink}>Book a demo</a>
-    </div>
-  );
-}
-
-/** Cards to other pages, each with its screen rising from the bottom and zooming on hover. */
-export function MoreGrid({ title, items }: { title: string; items: SiteLink[] }) {
-  return (
-    <>
-      <h2 data-reveal className={`${H2} max-w-[22ch]`}><Words text={title} /></h2>
-      <ul className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-        {items.map((it, i) => {
-          const screen = it.img.includes("/bo-");
-          return (
-            <li key={it.href} data-reveal style={delay((i % 3) * 80)}>
-              <Link href={it.href} className="group flex h-full flex-col overflow-hidden rounded-2xl bg-card ring-1 ring-ink/8 transition-[box-shadow,translate] duration-300 hover:-translate-y-1 hover:shadow-[0_1.5rem_3rem_-1.5rem_rgb(0_24_26/0.45)]">
-                <div className="p-6">
-                  <span className="grid size-10 place-items-center rounded-full bg-lagoon/10 text-sea"><Glyph d={it.icon} /></span>
-                  <h3 className="mt-4 text-xl font-semibold">{it.title}</h3>
-                  <p className="mt-1.5 leading-relaxed text-ink-soft">{it.blurb}</p>
-                  <span className="mt-4 inline-flex items-center gap-2 font-semibold text-sea">Learn more<Glyph d={GLYPH.right} className="size-4 transition-transform group-hover:translate-x-1" /></span>
-                </div>
-                <div className="relative mt-auto h-48 overflow-hidden bg-lagoon">
-                  <Image src={it.img} alt="" width={screen ? 1120 : 540} height={screen ? 860 : 1200} sizes="(min-width: 1024px) 24rem, 90vw"
-                    className={`absolute left-1/2 top-6 -translate-x-1/2 rounded-t-xl shadow-[0_-0.5rem_2rem_-1rem_rgb(0_0_0/0.6)] transition-transform duration-500 group-hover:-translate-y-2 group-hover:scale-[1.03] ${screen ? "w-[88%]" : "w-36 rounded-t-[1.4rem]"}`} />
-                </div>
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
-    </>
   );
 }
 
@@ -157,7 +111,7 @@ export function Faq({ items }: { items: [string, string][] }) {
 }
 
 /** The closing call to action, shared by every page. */
-export function DemoBand({ title = "See DELVE running your business", body = "Book a demo to see orders, payments and the books working together." }: { title?: string; body?: string }) {
+export function DemoBand({ title = "See DELVE running your business", body = "Message us on WhatsApp and we'll show you DELVE with your own products and prices." }: { title?: string; body?: string }) {
   return (
     <section id="demo" className="scroll-mt-32 bg-brand text-ink">
       <Container className="grid items-center gap-8 py-16 md:grid-cols-[minmax(0,1fr)_auto] md:py-20">
@@ -165,39 +119,18 @@ export function DemoBand({ title = "See DELVE running your business", body = "Bo
           <h2 className="max-w-[26ch] text-[2rem] font-semibold leading-[1.1] tracking-[-0.02em] md:text-[2.6rem]">{title}</h2>
           <p className="mt-3 max-w-[50ch] text-lg leading-relaxed text-ink/80">{body}</p>
         </div>
-        <a data-reveal href={DEMO_HREF} className={btn.ink}>Book a demo</a>
+        <a data-reveal href={DEMO_HREF} {...EXTERNAL} className={btn.ink}>Book a demo on WhatsApp</a>
       </Container>
     </section>
   );
 }
 
-/** A running ticker of short facts (two rows drifting opposite ways). Pauses on hover; still and wrapped with reduced motion. */
-export function Marquee({ rows, light = false }: { rows: string[][]; light?: boolean }) {
-  return (
-    <div className="space-y-3">
-      {rows.map((items, r) => (
-        <div key={r} className="marquee relative overflow-hidden [mask-image:linear-gradient(90deg,transparent,#000_7%,#000_93%,transparent)]">
-          <ul className="marquee-track flex w-max" style={{ "--dur": `${38 + r * 9}s`, "--dir": r % 2 ? "reverse" : "normal" } as CSSProperties}>
-            {[...items, ...items].map((t, i) => (
-              <li key={i} aria-hidden={i >= items.length || undefined}
-                className={`mr-3 flex shrink-0 items-center gap-2.5 rounded-full px-5 py-2.5 text-[0.95rem] font-medium ${light ? "bg-white/8 text-white ring-1 ring-white/12" : "bg-card text-ink ring-1 ring-ink/10"}`}>
-                <span className="size-1.5 rounded-full bg-brand-hi" />{t}
-              </li>
-            ))}
-          </ul>
-        </div>
-      ))}
-    </div>
-  );
-}
-
 /** A large back-office window that grows to full size as it scrolls into view (scroll-driven, where the browser supports it). */
-export function BigScreen({ eyebrow, title, body, img, alt, path, tone = "ink" }: { eyebrow?: string; title: string; body: string; img: string; alt: string; path: string; tone?: "ink" | "band" }) {
-  const light = tone === "ink";
+export function BigScreen({ id, title, body, img, alt, path, children }: { id: string; title: string; body: string; img: string; alt: string; path: string; children?: ReactNode }) {
   return (
-    <section className={`overflow-clip py-20 md:py-28 ${light ? "bg-ink text-white" : "bg-band"}`}>
+    <section id={id} className="scroll-mt-32 overflow-clip bg-ink py-20 text-white md:py-28">
       <Container>
-        <Heading eyebrow={eyebrow} title={title} body={body} center light={light} />
+        <Heading title={title} body={body} center light />
         <div className="relative mt-14 md:mt-16">
           <div aria-hidden="true" className="pointer-events-none absolute inset-x-[10%] -bottom-10 top-10 rounded-full bg-[radial-gradient(closest-side,rgb(25_181_184/0.35),transparent)] blur-2xl" />
           <div className="scroll-zoom relative mx-auto max-w-[62rem] overflow-hidden rounded-2xl bg-reef shadow-[0_3rem_6rem_-2rem_rgb(0_0_0/0.7)] ring-1 ring-white/12">
@@ -208,6 +141,7 @@ export function BigScreen({ eyebrow, title, body, img, alt, path, tone = "ink" }
             <Image src={img} alt={alt} width={1120} height={860} sizes="(min-width: 1024px) 62rem, 95vw" className="block h-auto w-full" />
           </div>
         </div>
+        {children}
       </Container>
     </section>
   );

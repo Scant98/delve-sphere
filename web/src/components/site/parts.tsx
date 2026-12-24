@@ -4,8 +4,12 @@ import type { ReactNode } from "react";
 // Public site building blocks (app/page.tsx). Colours come from the fixed site tokens in globals.css,
 // never from the app theme tokens (teal, mist, signal), which change with the per-device theme.
 
-// TODO: replace with DELVE's real sales address, phone or WhatsApp link before publishing.
-export const DEMO_HREF = "mailto:hello@example.com?subject=DELVE%20demo";
+// Sales contact: WhatsApp chat with a ready-made greeting, and the same number to call.
+export const PHONE = "+255 746 822 307";
+export const PHONE_HREF = "tel:+255746822307";
+export const DEMO_HREF = `https://wa.me/255746822307?text=${encodeURIComponent("Hello, I would like to book a demo of DELVE for my business.")}`;
+/** Spread on every link to DEMO_HREF: WhatsApp opens in a new tab. */
+export const EXTERNAL = { target: "_blank", rel: "noopener noreferrer" } as const;
 
 const BTN = "inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded-full font-semibold transition-[transform,background-color,border-color,color] duration-200 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2";
 export const btn = {
@@ -48,7 +52,7 @@ export function Glyph({ d, className = "size-5" }: { d: string; className?: stri
 export function Phone({ src, alt, className = "", priority = false }: { src: string; alt: string; className?: string; priority?: boolean }) {
   return (
     <div className={`rounded-[2rem] bg-reef p-1.5 shadow-[0_2.5rem_4rem_-1.5rem_rgb(0_24_26/0.75)] ring-1 ring-white/10 ${className}`}>
-      <Image src={src} alt={alt} width={540} height={1200} priority={priority} sizes="(min-width: 1024px) 17rem, 40vw" className="h-auto w-full rounded-[1.6rem]" />
+      <Image src={src} alt={alt} width={540} height={1200} preload={priority} loading={priority ? "eager" : undefined} sizes="(min-width: 1024px) 17rem, 40vw" className="h-auto w-full rounded-[1.6rem]" />
     </div>
   );
 }

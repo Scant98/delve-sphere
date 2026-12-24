@@ -2,14 +2,18 @@ import { createHash, randomBytes, scrypt as scryptCb, timingSafeEqual } from "no
 import { promisify } from "node:util";
 import { z } from "zod";
 import type { NextRequest } from "next/server";
+import { audit, blocked, byCode, failureKey, currentCustomer, inCustomer, registry, routeSession } from "./platform.ts";
 import { all, get, run } from "./db.ts";
+import type { Role } from "../lib/types.ts";
 
 const scrypt = promisify(scryptCb) as (pw: string, salt: Buffer, len: number, o: { N: number; r: number; p: number }) => Promise<Buffer>;
 
-export interface StaffRow { id: string; businessId: string; name: string; username: string; role: "owner" | "manager" | "cashier" | "waiter" | "kitchen"; active: number }
+export interface StaffRow { id: string; businessId: string; name: string; username: string; role: Role; active: number }
 export type BizRow = Record<string, unknown> & { id: string; vertical: "restaurant" | "retail"; vatRatePercent: number; name: string };
-export interface Auth { staff: StaffRow; biz: BizRow; tokenHash: string; via: "cookie" | "bearer" }
+export interface Auth { staff: StaffRow; biz: BizRow; tokenHash: string; via: "cookie" | "bearer"; freshUntil: number; clockOnly: boolean }
 
+export const FRESH_MS = 15 * 60_000;
+const CLOCK_MS = 90_000;
 export const SESSION_MS = 30 * 24 * 3600_000;
 export const COOKIE = "delve_session";
 const PARAMS = { N: 16384, r: 8, p: 1 };
@@ -34,9 +38,10 @@ export function safeEqual(a: string, b: string) {
   return timingSafeEqual(createHash("sha256").update(a).digest(), createHash("sha256").update(b).digest());
 }
 
-export function createSession(staffId: string, businessId: string, now = Date.now()): string {
+export function createSession(staffId: string, businessId: string, now = Date.now(), clockOnly = false): string {
   const token = randomBytes(32).toString("base64url");
-  run("INSERT INTO sessions (tokenHash, staffId, businessId, createdAt, expiresAt) VALUES (?,?,?,?,?)", sha256(token), staffId, businessId, now, now + SESSION_MS);
+  run("INSERT INTO sessions (tokenHash, staffId, businessId, createdAt, expiresAt, clockOnly) VALUES (?,?,?,?,?,?)", sha256(token), staffId, businessId, now, now + (clockOnly ? CLOCK_MS : SESSION_MS), Number(clockOnly));
+  if (currentCustomer()) routeSession(sha256(token), businessId, now + (clockOnly ? CLOCK_MS : SESSION_MS));
   run("DELETE FROM sessions WHERE expiresAt < ?", now);
   return token;
 }
@@ -50,19 +55,20 @@ export function tokenFrom(req: Request): { token: string; via: Auth["via"] } | n
   if (h && /^bearer /i.test(h)) return { token: h.slice(7).trim(), via: "bearer" };
   const c = req.headers.get("cookie");
   const m = c?.match(new RegExp(`(?:^|;\\s*)${COOKIE}=([^;]+)`));
-  return m ? { token: decodeURIComponent(m[1]), via: "cookie" } : null;
+  return m ? { token: m[1], via: "cookie" } : null;
 }
 
 /** A suspended business has no usable sessions; `allowSuspended` lets route() answer 403 `suspended` instead of 401. */
-export function sessionByHash(tokenHash: string, now = Date.now(), allowSuspended = false): { staff: StaffRow; biz: BizRow } | null {
-  const staff = get<StaffRow & { lastSeenAt: number | null }>(
-    `SELECT s.* FROM sessions x JOIN staff s ON s.id = x.staffId WHERE x.tokenHash = ? AND x.expiresAt > ? AND s.active = 1`, tokenHash, now);
+export function sessionByHash(tokenHash: string, now = Date.now(), allowSuspended = false): Omit<Auth, "tokenHash" | "via"> | null {
+  const staff = get<StaffRow & { lastSeenAt: number | null; signedInAt: number; clockOnly: number }>(
+    `SELECT s.id,s.businessId,s.name,s.username,s.role,s.active,s.lastSeenAt,x.createdAt AS signedInAt,x.clockOnly FROM sessions x JOIN staff s ON s.id = x.staffId AND s.businessId=x.businessId WHERE x.tokenHash = ? AND x.expiresAt > ? AND s.active = 1`, tokenHash, now);
   if (!staff) return null;
   const biz = get<BizRow>("SELECT * FROM businesses WHERE id = ?", staff.businessId);
+  if (biz && currentCustomer()) biz.suspended = blocked(now) ? 1 : 0;
   if (!biz || (biz.suspended && !allowSuspended)) return null;
   // last-seen for the platform admin console: at most one write a minute per staff member
   if (!biz.suspended && !((staff.lastSeenAt ?? 0) > now - 60_000)) run("UPDATE staff SET lastSeenAt = ? WHERE id = ?", now, staff.id);
-  return { staff, biz };
+  return { staff, biz, freshUntil: staff.signedInAt + FRESH_MS, clockOnly: !!staff.clockOnly };
 }
 
 export function authenticate(req: NextRequest): Auth | null {
@@ -73,9 +79,9 @@ export function authenticate(req: NextRequest): Auth | null {
   return s ? { ...s, tokenHash, via: t.via } : null;
 }
 
-export function cookieHeader(token: string | null): string {
+export function cookieHeader(token: string | null, clockOnly = false): string {
   const secure = process.env.NODE_ENV === "production" && process.env.COOKIE_SECURE !== "0" ? "; Secure" : "";
-  return `${COOKIE}=${token ?? ""}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${token ? SESSION_MS / 1000 : 0}${secure}`;
+  return `${COOKIE}=${token ?? ""}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${token ? (clockOnly ? CLOCK_MS : SESSION_MS) / 1000 : 0}${secure}`;
 }
 
 // ---- login with rate limiting ----
@@ -93,31 +99,41 @@ export function clientIp(req: Request): string | null {
 }
 
 const failures = (key: string, now: number) =>
-  get<{ n: number; first: number }>("SELECT COUNT(*) n, MIN(at) first FROM login_failures WHERE key = ? AND at > ?", key, now - WINDOW)!;
+  registry().prepare("SELECT COUNT(*) n, MIN(at) first FROM login_failures WHERE key = ? AND at > ?").get(key, now - WINDOW) as { n: number; first: number };
 
 export type LoginResult = { ok: true; token: string; staff: StaffRow; biz: BizRow } | { ok: false; limited: boolean; retryAfter?: number; suspended?: boolean };
 
-export async function login(code: string, username: string, pin: string, ip: string | null, now = Date.now()): Promise<LoginResult> {
-  const userKey = `u:${code.toUpperCase()}|${username.toLowerCase()}`;
-  const ipKey = ip ? `ip:${ip}` : null;
-  for (const [k, lim] of [[userKey, USER_LIMIT], [ipKey, ip_limit()]] as const) {
-    if (!k) continue;
-    const f = failures(k, now);
-    if (f.n >= lim) return { ok: false, limited: true, retryAfter: Math.max(1, Math.ceil((f.first + WINDOW - now) / 1000)) };
+export async function login(code: string, username: string, pin: string, ip: string | null, now = Date.now(), clockOnly = false): Promise<LoginResult> {
+  const customer = byCode(code);
+  if (customer && !currentCustomer()) return inCustomer(customer, () => login(code, username, pin, ip, now, clockOnly));
+  const userKey = failureKey(`u:${code.toUpperCase()}|${username.toLowerCase()}`);
+  const ipKey = ip ? failureKey(`ip:${ip}`) : null;
+  function limited(): LoginResult | undefined {
+    for (const [k, lim] of [[userKey, USER_LIMIT], [ipKey, ip_limit()]] as const) {
+      if (!k) continue;
+      const f = failures(k, now);
+      if (f.n >= lim) return { ok: false, limited: true, retryAfter: Math.max(1, Math.ceil((f.first + WINDOW - now) / 1000)) };
+    }
   }
-  const biz = get<BizRow>("SELECT * FROM businesses WHERE code = ?", code.toUpperCase());
+  const denied = limited();
+  if (denied) return denied;
+  const biz = customer && get<BizRow>("SELECT * FROM businesses WHERE code = ?", code.toUpperCase());
   const staff = biz ? get<StaffRow & { pinHash: string }>("SELECT * FROM staff WHERE businessId = ? AND username = ? AND active = 1", biz.id, username.toLowerCase()) : undefined;
   // always run one scrypt so unknown business/user costs the same as a wrong PIN
   const ok = await verifyPin(pin, staff?.pinHash ?? (await (dummy ??= hashPin("00000000")))) && !!staff && !!biz;
-  if (!ok || !staff || !biz) {
-    run("DELETE FROM login_failures WHERE at < ?", now - WINDOW);
-    run("INSERT INTO login_failures (key, at) VALUES (?, ?)", userKey, now);
-    if (ipKey) run("INSERT INTO login_failures (key, at) VALUES (?, ?)", ipKey, now);
+  // Other attempts, PIN resets or deactivation may have completed during scrypt.
+  const concurrentLimit = limited();
+  if (concurrentLimit) return concurrentLimit;
+  if (!ok || !staff || !biz || !get("SELECT 1 FROM staff WHERE id=? AND businessId=? AND active=1 AND pinHash=? AND username=?", staff.id, biz.id, staff.pinHash, staff.username)) {
+    registry().prepare("DELETE FROM login_failures WHERE at < ?").run(now - WINDOW);
+    registry().prepare("INSERT INTO login_failures (key, at) VALUES (?, ?)").run(userKey, now);
+    if (ipKey) registry().prepare("INSERT INTO login_failures (key, at) VALUES (?, ?)").run(ipKey, now);
     return { ok: false, limited: false };
   }
-  run("DELETE FROM login_failures WHERE key = ?", userKey);
-  if (biz.suspended) return { ok: false, limited: false, suspended: true };   // only after correct credentials: never reveals which codes exist
-  return { ok: true, token: createSession(staff.id, biz.id, now), staff, biz };
+  registry().prepare("DELETE FROM login_failures WHERE key = ?").run(userKey);
+  if (blocked()) return { ok: false, limited: false, suspended: true };   // only after correct credentials: never reveals which codes exist
+  audit(biz.id, "signed in");
+  return { ok: true, token: createSession(staff.id, biz.id, now, clockOnly), staff, biz };
 }
 
 export const staffCount = (businessId: string, role: string) =>
