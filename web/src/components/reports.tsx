@@ -124,7 +124,7 @@ function Days({ days }: { days: Summary["byDay"] }) {
       <ul className="flex h-44 min-w-full items-end gap-1" style={{ minWidth: days.length > 31 ? days.length * 14 : undefined }}>
         {days.map((d, i) => (
           <li key={d.date} className="group relative mx-auto flex h-full min-w-0 max-w-16 flex-1 flex-col justify-end" aria-label={`${d.date}: ${formatTzs(d.gross)}, ${d.orders} orders`} title={`${d.date}: ${formatTzs(d.gross)} · ${d.orders} orders`}>
-            <div className="w-full rounded-t-md bg-teal transition-colors group-hover:bg-teal-hi" style={{ height: `${Math.max(d.gross ? 2 : 0, (d.gross / max) * 100)}%` }} />
+            <div className="flex min-h-0 flex-1 items-end"><div className="w-full rounded-t-md bg-teal transition-colors group-hover:bg-teal-hi" style={{ height: `${Math.max(d.gross ? 2 : 0, (d.gross / max) * 100)}%` }} /></div>
             <span className="mt-1 h-4 text-center text-[10px] leading-4 text-signal">{i % step === 0 ? d.date.slice(5).replace("-", "/") : ""}</span>
           </li>
         ))}

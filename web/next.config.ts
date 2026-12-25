@@ -24,6 +24,7 @@ const nextConfig: NextConfig = {
   // Test runs use their own distDir so they never fight the dev server's lock.
   distDir: process.env.NEXT_DIST_DIR || ".next",
   poweredByHeader: false,
+  images: { qualities: [75, 90] },   // 90 is for pictures of the apps, which have small text
   // Dev only: LAN hosts (phones, the Android app) allowed to reach dev resources/HMR. Comma-separated, e.g. 192.168.1.20
   allowedDevOrigins: process.env.DEV_ORIGINS?.split(",").map((s) => s.trim()).filter(Boolean),
   experimental: {

@@ -12,10 +12,11 @@ const UPRIGHT = "(max-width: 899px) and (orientation: portrait)";
 function Still({ i, wanted, shown, onReady }: { i: number; wanted: boolean; shown: boolean; onReady: (i: number) => void }) {
   const picture = useRef<HTMLImageElement>(null), [loaded, setLoaded] = useState(false);
   useEffect(() => { if (wanted && (loaded || picture.current?.naturalWidth)) onReady(i); }, [i, wanted, loaded, onReady]);
-  const shared = { alt: "", sizes: "100vw", loading: "eager" as const, fetchPriority: i ? "low" as const : "high" as const };
-  const { props: { srcSet: upright } } = getImageProps({ ...shared, src: `/delve/tour/phone/${i}.webp`, width: 1080, height: 2000 });
-  const { props } = getImageProps({ ...shared, src: `/delve/tour/${i}.webp`, width: 1600, height: 1000 });
-  return <picture><source media={UPRIGHT} srcSet={upright} sizes="100vw" /><img {...props} ref={picture} onLoad={() => setLoaded(true)} alt="" className="tour-still" data-on={shown || undefined} /></picture>;
+  // The pictures fill the height, so on a tall phone they are wider than the screen. The shop has screens to read.
+  const shop = i === 5, shared = { alt: "", quality: shop ? 90 : 75, loading: "eager" as const, fetchPriority: i ? "low" as const : "high" as const };
+  const { props: { srcSet: upright, sizes } } = getImageProps({ ...shared, sizes: shop ? "max(100vw, 54vh)" : "100vw", src: `/delve/tour/phone/${i}.webp`, width: shop ? 1620 : 1080, height: shop ? 3000 : 2000 });
+  const { props } = getImageProps({ ...shared, sizes: "100vw", src: `/delve/tour/${i}.webp`, width: shop ? 2400 : 1600, height: shop ? 1500 : 1000 });
+  return <picture><source media={UPRIGHT} srcSet={upright} sizes={sizes} /><img {...props} ref={picture} onLoad={() => setLoaded(true)} alt="" className="tour-still" data-on={shown || undefined} /></picture>;
 }
 
 /** The camera rests while a chapter's text is on screen and travels in between. */

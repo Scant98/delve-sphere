@@ -44,8 +44,8 @@ export default function DelveHome() {
           <Link href="/software" className="delve-button">See everything DELVE POS does</Link>
         </div>
         <div className="home-screens">
-          <Image src="/site/bo-live.webp" alt="Back office showing today’s sales and the tables in use" width={1120} height={860} sizes="(max-width: 900px) 90vw, 55vw" />
-          <Image src="/site/shop-counter.webp" alt="The counter app on a phone with a sale in progress" width={540} height={1200} sizes="(max-width: 900px) 34vw, 17vw" />
+          <Image src="/site/bo-shop.webp" alt="Back office report for a shop: a week of sales, day by day" width={2240} height={1400} quality={90} sizes="(max-width: 900px) 90vw, 55vw" />
+          <Image src="/site/pos-shop.webp" alt="The counter app on a phone with a sale in progress" width={1080} height={2400} quality={90} sizes="(max-width: 900px) 34vw, 17vw" />
         </div>
       </div></section>
       <section className="delve-wrap home-hardware">

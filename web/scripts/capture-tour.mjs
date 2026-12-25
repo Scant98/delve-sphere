@@ -1,6 +1,6 @@
-// Renders the phone version of the home page house: npm run capture-tour [-- preview]. Needs Chrome (CHROME=path) and ffmpeg (FFMPEG=path).
+// Renders the home page house as pictures: npm run capture-tour [-- walk numbers, such as 4 5 | labels | preview folder]. Needs Chrome (CHROME=path) and ffmpeg (FFMPEG=path).
 // Phones play these instead of running the 3D, which used more memory than they allow a page.
-// Writes public/delve/tour/phone: 0-6.webp (each room, sharp), film-0..5.bin (the walk between rooms as H.264),
+// Writes public/delve/tour: 0-6.webp (each room, wide) and in phone: 0-6.webp (each room, sharp), film-0..5.bin (the walk between rooms as H.264),
 // walk-0..5.bin (fewer frames as pictures, for phones that cannot decode the film) and src/app/(delve)/phone-labels.json.
 import { spawn } from "node:child_process";
 import { createServer } from "node:http";
@@ -11,13 +11,14 @@ import { extname, join, normalize } from "node:path";
 import sharp from "sharp";
 
 const root = join(import.meta.dirname, ".."), preview = process.argv[2] === "preview", out = preview ? process.argv[3] : join(root, "public/delve/tour/phone");
+const only = preview ? [] : process.argv.slice(2).map(Number), wanted = (i) => !only.length || only.includes(i), SHOP = 5 /* has text to read on its screens, so it is kept larger */;
 const STEPS = 28, FILM = 120, BROWSERS = 3, GROUP = 6 /* as in phone-walk.ts */, FILM_SIZE = [594, 1100], ROOMS = 7, WIDTH = 540, HEIGHT = 1000;
 // Chapters rest, so frames follow the same easing as house-tour.tsx: even steps of scrolling, not of distance.
 const ease = (f) => f * f * (3 - 2 * f), times = [];
-for (let i = 0; i < ROOMS; i++) times.push({ t: i, still: i });
-if (!preview) for (let i = 0; i < ROOMS - 1; i++) for (let k = 1; k <= STEPS; k++) times.push({ t: i + ease(k / (STEPS + 1)), walk: i });
-if (!preview) for (let i = 0; i < ROOMS - 1; i++) for (let k = 0; k < FILM; k++) times.push({ t: i + ease((k + 0.5) / FILM), film: i });
-if (preview) for (let i = 0; i < ROOMS - 1; i++) for (const f of [0.25, 0.5, 0.75]) times.push({ t: i + f, still: i + f });
+for (let i = 0; i < ROOMS; i++) times.push({ t: i, still: i }, { t: i, wide: i });
+if (!preview) for (let i = 0; i < ROOMS - 1; i++) if (wanted(i)) for (let k = 1; k <= STEPS; k++) times.push({ t: i + ease(k / (STEPS + 1)), walk: i });
+if (!preview) for (let i = 0; i < ROOMS - 1; i++) if (wanted(i)) for (let k = 0; k < FILM; k++) times.push({ t: i + ease((k + 0.5) / FILM), film: i });
+if (preview) for (let i = 0; i < ROOMS - 1; i++) for (const f of [0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875]) times.push({ t: i + f, still: i + f });
 
 const page = `<!doctype html><style>body{margin:0}canvas{width:${WIDTH}px;height:${HEIGHT}px;display:block}</style><canvas></canvas>
 <script type="importmap">{"imports":{"three":"/three/build/three.module.js","three/addons/":"/three/examples/jsm/"}}</script>
@@ -30,12 +31,13 @@ try {
   const small = Object.assign(document.createElement("canvas"), { width: ${FILM_SIZE[0]}, height: ${FILM_SIZE[1]} }), pen = small.getContext("2d", { willReadFrequently: true, alpha: false });
   pen.imageSmoothingQuality = "high"; let sent;
   const part = Number(location.search.slice(1));
-  for (const [i, { t, film }] of ${JSON.stringify(times)}.entries()) {
+  for (const [i, { t, film, still, wide }] of ${JSON.stringify(times)}.entries()) {
     if ((film ?? 0) % ${BROWSERS} !== part) continue;
-    const labels = house.pose(t);
+    canvas.style.cssText = wide === undefined ? "" : "width:1600px;height:1000px";
+    const labels = house.pose(t, still !== undefined ? 3 : 2);
     if (film !== undefined) { pen.drawImage(canvas, 0, 0, small.width, small.height); const { data } = pen.getImageData(0, 0, small.width, small.height); await sent; sent = send("/frame/" + i, data); continue; }
     const picture = await new Promise((r) => { canvas.toBlob(r, "image/webp", 0.98); });
-    await send("/frame/" + i, picture); if (Number.isInteger(t)) await send("/labels/" + t, JSON.stringify(labels));
+    await send("/frame/" + i, picture); if (Number.isInteger(still)) await send("/labels/" + t, JSON.stringify(labels));
   }
   await sent; await send("/done", "");
 } catch (e) { await send("/done", String(e.stack || e)); }
@@ -87,9 +89,14 @@ server.close(); server.closeAllConnections();
 if (problem) { console.error(problem); process.exit(1); }
 
 mkdirSync(out, { recursive: true });
-await Promise.all(times.map(async (m, i) => { if (m.still !== undefined) writeFileSync(join(out, `${m.still}.webp`), await sharp(frames[i]).webp({ quality: 74, effort: 5 }).toBuffer()); }));
+await Promise.all(times.map(async (m, i) => {
+  const room = m.still ?? m.wide; if (room === undefined || (only.length && !only.some((w) => room === w || room === w + 1))) return;
+  const shop = room === SHOP, width = m.wide === undefined ? (shop ? 1620 : 1080) : shop ? 2400 : 1600;
+  writeFileSync(join(out, m.wide === undefined || preview ? "" : "..", `${preview && m.wide !== undefined ? "wide-" : ""}${room}.webp`), await sharp(frames[i]).resize(width).webp({ quality: shop ? 86 : 74, effort: 5, smartSubsample: shop }).toBuffer());
+}));
 if (!preview) {
   for (let i = 0; i < ROOMS - 1; i++) {
+    if (!wanted(i)) continue;
     // Leaves and grass make large files, so the two walks outdoors are pressed harder. They are only seen moving.
     const pictures = await Promise.all(times.flatMap((m, n) => (m.walk === i ? [sharp(frames[n]).resize(i % 5 ? 648 : 594).webp({ quality: i % 5 ? 56 : 36, effort: 6 }).toBuffer()] : [])));
     pack(`walk-${i}.bin`, pictures);

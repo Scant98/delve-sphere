@@ -13,7 +13,7 @@ export const LABELS: HouseLabel[] = [
   { chapter: 2, at: [2.4, 2.55, 1.9], text: "Ceiling access point", below: true },
   { chapter: 3, at: [0.65, 1.95, -2.6], text: "Smart bulbs" }, { chapter: 3, at: [1.5, 1.5, -4.5], text: "Light strip" },
   { chapter: 4, at: [-5.9, 1.62, -4.1], text: "PoE switch" }, { chapter: 4, at: [-5.55, 1.02, -4.1], text: "Recorder" }, { chapter: 4, at: [-4.15, 1.62, -4.4], text: "Front door, live" },
-  { chapter: 5, at: [-5.55, 1.82, 3.4], text: "Back office" }, { chapter: 5, at: [-4.72, 1.5, 3.3], text: "DELVE POS" }, { chapter: 5, at: [-4.28, 1.28, 3.4], text: "Receipt printer" },
+  { chapter: 5, at: [-5.6, 1.755, 3.45], text: "Back office" }, { chapter: 5, at: [-4.93, 1.72, 3.24], text: "DELVE POS" }, { chapter: 5, at: [-4.42, 1.33, 3.4], text: "Receipt printer" },
   { chapter: 6, at: [1.1, 2.5, 5.3], text: "Security" }, { chapter: 6, at: [2.4, 2.6, 1.9], text: "Wi-Fi" }, { chapter: 6, at: [0, 2, -2.6], text: "Lighting" }, { chapter: 6, at: [-5.9, 2, -4.3], text: "Network" }, { chapter: 6, at: [-5, 1.5, 3.3], text: "Point of sale" },
 ];
 
@@ -33,13 +33,14 @@ const SHOTS: [number, V3, V3, boolean?][] = [
   [4, [-4.75, 1.5, -0.1], [-4.92, 1.2, -4.6]],
   [4.35, [-4.1, 1.6, -0.5], [-1, 1.6, -0.3]],
   [4.65, [-3.9, 1.65, 0.5], [-4, 1.5, 4]],
-  [5, [-4.75, 1.72, 1.12], [-5.02, 1.24, 3.45]],
-  [5.35, [-4.9, 4.6, 3], [-4.2, 0.6, 2]],
+  [5, [-5.3, 1.5, 1.72], [-5.39, 1.36, 3.45]],
+  [5.2, [-5.3, 3.1, 1.9], [-5.35, 1, 3.4]],
+  [5.5, [-6.2, 7, 5.6], [-5.1, 0.8, 3]],
   [6, [-11.5, 17, 17.5], [0.2, 0, 0.4], true],
 ];
 
-/** Phones: [t, lens in degrees, shift right, shift down (share of the height)]. A close view that matches the first picture, with the room above the text card. */
-const PHONE: [number, number, number, number][] = [[0, 42, -0.05, 0], [0.55, 46, 0, 0.1], [1, 50, 0, 0.2], [3.4, 50, 0, 0.2], [4, 58, 0, 0.2], [5, 60, 0, 0.2], [6, 52, 0, 0.17]];
+/** Phones: [t, lens in degrees, shift right, shift down (share of the height), steps back in metres]. A close view that matches the first picture, with the room above the text card. */
+const PHONE: [number, number, number, number, number][] = [[0, 42, -0.05, 0, 0], [0.55, 46, 0, 0.1, 0], [1, 50, 0, 0.2, 0], [3.4, 50, 0, 0.2, 0], [4, 58, 0, 0.2, 0], [4.65, 59, 0, 0.2, 0], [5, 59, 0, 0.2, 0.72], [5.35, 58, 0, 0.2, 0], [6, 52, 0, 0.17, 0]];
 
 /** Monotone cubic through the points: never swings past them, so the camera stays inside doorways. */
 function curve(ts: number[], ys: number[]) {
@@ -187,9 +188,9 @@ export function createHouse(canvas: HTMLCanvasElement, kit: Kit, onFrame: (label
   box("trim", 0.03, 0.62, 0.62, -2.6, 1.35, -0.2); box("pale", 0.02, 0.56, 0.56, -2.62, 1.38, -0.2); box("clay", 0.02, 0.3, 0.3, -2.628, 1.51, -0.2);
   // shop: counter, till, shelves with goods
   soft("wood", 2.9, 0.92, 0.6, -5.1, 0, 3.5, 0.02); soft("pale", 3.05, 0.05, 0.75, -5.1, 0.92, 3.5, 0.02);
-  box("black", 0.82, 0.64, 0.035, -5.55, 1.12, 3.52); rod("trim", 0.03, 0.18, -5.55, 0.96, 3.56); box("trim", 0.3, 0.015, 0.22, -5.55, 0.97, 3.54);
-  soft("black", 0.21, 0.42, 0.02, -4.72, 1.02, 3.4, 0.01); box("trim", 0.14, 0.05, 0.16, -4.72, 0.97, 3.46);
-  soft("black", 0.2, 0.17, 0.24, -4.28, 0.97, 3.45, 0.03); soft("trim", 0.09, 0.05, 0.17, -6.2, 0.97, 3.4, 0.02);
+  soft("black", 1.02, 0.65, 0.035, -5.5, 1.1, 3.52, 0.012); rod("trim", 0.03, 0.18, -5.5, 0.96, 3.56); box("trim", 0.34, 0.015, 0.22, -5.5, 0.97, 3.54);
+  soft("black", 0.262, 0.57, 0.02, -4.93, 1, 3.26, 0.01); box("trim", 0.17, 0.05, 0.16, -4.93, 0.97, 3.3);
+  soft("black", 0.2, 0.17, 0.24, -4.42, 0.97, 3.45, 0.03); soft("trim", 0.09, 0.05, 0.17, -5.93, 0.97, 3.36, 0.02);
   const packet = (g: THREE.BufferGeometry, i: number, x: number, y: number, z: number, ry = 0) => { const f = g.index ? g.toNonIndexed() : g, uv = f.attributes.uv; for (let k = 0; k < uv.count; k++) uv.setXY(k, ((i % 4) + 0.02 + uv.getX(k) * 0.96) / 4, (3 - (Math.floor(i / 4) % 4) + 0.02 + uv.getY(k) * 0.96) / 4); add("goods", f, x, y, z, ry); };
   const shelf = (x: number, z: number, along: "x" | "z", len: number) => { for (let r = 0; r < 5; r++) { const y = 0.25 + r * 0.45; if (along === "z") box("wood", 0.36, 0.03, len, x, y, z); else box("wood", len, 0.03, 0.36, x, y, z);
     for (let i = 0; i < Math.floor(len / 0.15); i++) { const kind = Math.floor(i / 3 + r * 5) % 16, h = 0.17 + ((kind * 7) % 5) * 0.035, o = -len / 2 + 0.09 + i * 0.15; if ((i + r * 3) % 13 === 12) continue; for (const back of [0.09, -0.06]) { const j = back + ((i * 5 + r) % 3) * 0.008; packet(kind % 4 === 1 ? new THREE.CylinderGeometry(0.058, 0.058, h, 18).rotateY(PI) : new THREE.BoxGeometry(0.135, h, 0.11), kind, along === "z" ? x + j * (x < -5 ? 1 : -1) : x + o, y + 0.03 + h / 2, along === "z" ? z + o : z + j, along === "z" ? (x < -5 ? PI / 2 : -PI / 2) : 0); } } } };
@@ -275,9 +276,11 @@ export function createHouse(canvas: HTMLCanvasElement, kit: Kit, onFrame: (label
   for (let i = 0; i < 48; i++) ports.setMatrixAt(i, m4.makeTranslation(-6.2 + (i % 24) * 0.0255, 1.505 + Math.floor(i / 24) * 0.036, -4.147)); for (let i = 48; i < 60; i++) ports.setMatrixAt(i, m4.makeTranslation(-6.2 + (i - 48) * 0.03, 1.06, -4.147));
   scene.add(ports);
   // screens
+  /** Product screens are read, not just seen: sample them a little sharper than the graphics chip would. */
+  const crisp = (o: THREE.Mesh) => { (o.material as THREE.Material).onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace("#include <map_fragment>", "diffuseColor *= texture2D( map, vMapUv, -0.7 );"); }; };
   const screen = (tx: THREE.Texture, w: number, h: number, x: number, y: number, z: number, ry: number) => { const o = mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tx, toneMapped: false }), x, y, z); o.rotation.y = ry; return o; };
-  screen(picture("/site/bo-live.webp"), 0.78, 0.6, -5.55, 1.44, 3.501, Math.PI); screen(picture("/site/shop-counter.webp"), 0.185, 0.41, -4.72, 1.23, 3.389, Math.PI);
-  const receipt = screen(paper(), 0.1, 0.2, -4.28, 1.22, 3.4, Math.PI); receipt.rotation.x = 0.25;
+  crisp(screen(picture("/site/bo-shop.webp"), 0.984, 0.615, -5.5, 1.425, 3.501, Math.PI)); crisp(screen(picture("/site/pos-shop.webp"), 0.243, 0.54, -4.93, 1.285, 3.249, Math.PI));
+  const receipt = screen(paper(), 0.1, 0.2, -4.42, 1.22, 3.4, Math.PI); receipt.rotation.x = 0.25;
   const logo = screen(picture("/site/logo-light.png"), 0.9, 0.135, 4.6, 1.49, -0.36, 0); (logo.material as THREE.MeshBasicMaterial).transparent = true;
   const feed = new THREE.WebGLRenderTarget(640, 400, { type: THREE.HalfFloatType }), eye = new THREE.PerspectiveCamera(74, 1.6, 0.1, 80); eye.position.set(1.15, 2.35, 5.75); eye.lookAt(2.6, 0, 11);
   const feedMat = new THREE.MeshBasicMaterial({ map: feed.texture, toneMapped: false }); mesh(new THREE.PlaneGeometry(1.08, 0.675), feedMat, -4.15, 1.34, -4.578);
@@ -299,7 +302,7 @@ export function createHouse(canvas: HTMLCanvasElement, kit: Kit, onFrame: (label
   // ---------- camera path ----------
   const ts = SHOTS.map((s) => s[0]); let paths: ((t: number) => number)[] = [];
   let width = 1, height = 1, ratio = sharpness, phone = false;
-  const lens = [1, 2, 3].map((c) => curve(PHONE.map((p) => p[0]), PHONE.map((p) => p[c])));
+  const lens = [1, 2, 3, 4].map((c) => curve(PHONE.map((p) => p[0]), PHONE.map((p) => p[c])));
   function plan() {
     const back = phone ? 1 : Math.min(1.95, Math.max(1, 1.5 / camera.aspect)), rows = SHOTS.map(([, p, l, whole]) => {
       const k = whole ? back : 1, pos = p.map((v, i) => l[i] + (v - l[i]) * k), d = l.map((v, i) => v - pos[i]);
@@ -308,21 +311,23 @@ export function createHouse(canvas: HTMLCanvasElement, kit: Kit, onFrame: (label
     for (let i = 1; i < rows.length; i++) { while (rows[i][3] - rows[i - 1][3] > Math.PI) rows[i][3] -= 2 * Math.PI; while (rows[i][3] - rows[i - 1][3] < -Math.PI) rows[i][3] += 2 * Math.PI; }
     paths = [0, 1, 2, 3, 4].map((c) => curve(ts, rows.map((r) => r[c])));
   }
-  function resize() {
+  /** Twice the detail makes small text clean even on an ordinary screen. Very large windows get less, to spare the graphics chip. */
+  const finest = () => Math.max(ratio, Math.min(2, 3840 / (canvas.clientWidth || 1)));
+  function resize(pixels = sharp ? finest() : ratio) {
     width = canvas.clientWidth || 1; height = canvas.clientHeight || 1;
-    renderer.setPixelRatio(ratio); renderer.setSize(width, height, false);
+    renderer.setPixelRatio(pixels); renderer.setSize(width, height, false);
     camera.aspect = width / height; camera.fov = width / height < 1 ? 64 : 42;
     // Leave room for the text: it sits on the left on wide screens and at the bottom on phones, where `lens` sets the view.
     phone = width < 900; if (!phone) camera.setViewOffset(width, height, -width * 0.17, 0, width, height);
     plan(); dirty = true;
   }
 
-  let target = 0, now = 0, lift = -1, open = -1, frames = 0, last = 0, slow = 0, running = 0, lost = false;
+  let sharp = false, target = 0, now = 0, lift = -1, open = -1, frames = 0, last = 0, slow = 0, running = 0, lost = false;
   const v = new THREE.Vector3(), spots = LABELS.map((l) => ({ x: 0, y: 0, shown: 0, end: false, l }));
   function draw(time: number) {
     const t = now, s = time / 1000, evening = step(2.35, 2.95, t), inside = step(1.3, 1.7, t) * (1 - step(5.1, 5.5, t));
     camera.position.set(paths[0](t), paths[1](t), paths[2](t)); camera.rotation.set(paths[4](t), paths[3](t), 0, "YXZ");
-    if (phone) { camera.fov = lens[0](t); camera.setViewOffset(width, height, lens[1](t) * height, lens[2](t) * height, width, height); }
+    if (phone) { camera.translateZ(lens[3](t)); camera.fov = lens[0](t); camera.setViewOffset(width, height, lens[1](t) * height, lens[2](t) * height, width, height); }
     sky.lerpColors(day.sky, eve.sky, evening); (backdrop.material as THREE.MeshBasicMaterial).color.copy(sky); lawnMat.color.copy(sky); for (const m of tinted) m.color.copy(sky); for (const f of foliage) f.m.color.copy(f.day).lerp(sky, 0.75 * evening); for (const { m, power } of outside) m.envMapIntensity = power * (1 - 0.86 * evening); sun.color.lerpColors(day.sun, eve.sun, evening);
     sun.intensity = 3.3 - 2.65 * evening; fill.intensity = 0.42 - 0.12 * evening + 0.7 * inside * (1 - evening); scene.environmentIntensity = 0.24 - 0.12 * evening + (0.36 - 0.24 * evening) * inside;
     renderer.toneMappingExposure = 0.92 + 0.12 * evening;
@@ -347,19 +352,23 @@ export function createHouse(canvas: HTMLCanvasElement, kit: Kit, onFrame: (label
     running = requestAnimationFrame(loop);
     const dt = Math.min(100, time - last); last = time;
     now += (target - now) * (1 - Math.exp(-dt / 140)); if (Math.abs(target - now) < 0.0005) now = target;
+    // Nothing moves in the shop while its text is on screen, so its product screens get one picture at full sharpness.
+    const still = now === target && now === 5;
+    if (still && sharp && !dirty) return;
+    if (still !== sharp) { sharp = still; const r = still ? finest() : ratio; if (r !== renderer.getPixelRatio()) resize(r); }
     draw(time);
     // A slow phone gets fewer pixels, then no more than that: the picture stays smooth.
-    if (frames > 20) { slow = slow * 0.95 + dt * 0.05; if (slow > 30 && ratio > 0.8) { ratio = Math.max(0.8, ratio * 0.75); slow = 16; resize(); } }
+    if (frames > 20 && !still) { slow = slow * 0.95 + dt * 0.05; if (slow > 30 && ratio > 0.8) { ratio = Math.max(0.8, ratio * 0.75); slow = 16; resize(); } }
   }
   // The graphics chip can take the picture away. The still pictures come back in its place.
   canvas.addEventListener("webglcontextlost", () => { cancelAnimationFrame(running); running = 0; lost = true; onLost?.(); }, { once: true });
-  const watcher = new ResizeObserver(resize); watcher.observe(canvas); resize();
+  const watcher = new ResizeObserver(() => resize()); watcher.observe(canvas); resize();
   return {
     goTo(t: number, jump = false) { target = Math.min(6, Math.max(0, t)); if (jump) now = target; },
     start() { if (!running && !lost) { last = performance.now(); running = requestAnimationFrame(loop); } },
     stop() { cancelAnimationFrame(running); running = 0; },
     /** One picture at a fixed moment, for scripts/capture-tour.mjs. */
-    pose(t: number) { now = target = t; dirty = true; draw(1000 + t * 3000); return spots.map(({ x, y, shown, end, l }) => ({ chapter: l.chapter, text: l.text, below: l.below, x: x / width, y: y / height, shown, end })); },
+    pose(t: number, pixels = ratio) { if (renderer.getPixelRatio() !== pixels || canvas.clientWidth !== width) resize(pixels); now = target = t; dirty = true; draw(1000 + t * 3000); return spots.map(({ x, y, shown, end, l }) => ({ chapter: l.chapter, text: l.text, below: l.below, x: x / width, y: y / height, shown, end })); },
     dispose() {
       cancelAnimationFrame(running); watcher.disconnect();
       scene.traverse((o) => { const x = o as THREE.Mesh; x.geometry?.dispose(); for (const m of [x.material].flat()) if (m) { (m as THREE.MeshBasicMaterial).map?.dispose(); m.dispose(); } });
