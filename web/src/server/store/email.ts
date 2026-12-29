@@ -29,7 +29,7 @@ function render(m: Message) {
   const html = `<!doctype html><html lang="en"><body style="margin:0;padding:24px;background:#f4f5f6;font:16px/24px Arial,sans-serif;color:#212427"><div style="max-width:560px;margin:0 auto;padding:32px;background:#fff;border-radius:8px">`
     + `<p style="margin:0 0 24px;font-weight:bold;letter-spacing:2px">DELVE</p><h1 style="margin:0 0 16px;font-size:22px;line-height:28px">${esc(m.subject)}</h1>${m.lines.map((l) => p(l)).join("")}`
     + (m.items ? `<table style="width:100%;margin:0 0 24px;border-collapse:collapse">${m.items.map(([a, b]) => `<tr><td style="padding:8px 0;border-bottom:1px solid #eef0f1">${esc(a)}</td><td style="padding:8px 0;border-bottom:1px solid #eef0f1;text-align:right">${esc(b)}</td></tr>`).join("")}</table>` : "")
-    + (url ? `<p style="margin:0 0 24px"><a href="${esc(url)}" style="display:inline-block;padding:10px 20px;border-radius:4px;background:#006fff;color:#fff;text-decoration:none">${esc(m.button!.label)}</a></p>` : "")
+    + (url ? `<p style="margin:0 0 24px"><a href="${esc(url)}" style="display:inline-block;padding:10px 20px;border-radius:4px;background:#25d366;color:#06281a;font-weight:bold;text-decoration:none">${esc(m.button!.label)}</a></p>` : "")
     + `${foot.map((l) => p(l, "font-size:13px;line-height:19px;color:#50565e")).join("")}</div></body></html>`;
   return { text, html };
 }

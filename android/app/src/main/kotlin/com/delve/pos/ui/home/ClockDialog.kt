@@ -36,6 +36,7 @@ import kotlinx.coroutines.launch
 fun clockErrorRes(result: ApiResult<*>): Int = when (result) {
     is ApiResult.NetworkError -> R.string.clock_err_offline
     is ApiResult.Failure -> when (result.code) {
+        "suspended" -> R.string.access_paused
         "not_linked" -> R.string.clock_err_not_linked
         "already_in" -> R.string.clock_err_already_in
         "not_in" -> R.string.clock_err_not_in

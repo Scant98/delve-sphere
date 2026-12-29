@@ -85,4 +85,5 @@
     <string name="clock_err_not_in">Ulikuwa umeshatoka kazini.</string>
     <string name="clock_err_generic">Imeshindwa kufikia mahudhurio. Jaribu tena.</string>
     <string name="action_try_again">Jaribu tena</string>
+    <string name="access_paused">Huduma imesitishwa. Huduma ya DELVE kwa biashara hii imesitishwa. Wasiliana na DELVE ili huduma iwashwe tena. Mauzo yaliyorekodiwa kwenye simu hii yamehifadhiwa.</string>
 </resources>

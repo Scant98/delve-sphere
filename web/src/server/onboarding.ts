@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { z } from "zod";
 import { hashPin, pinSchema, revokeSessions, sha256 } from "./auth.ts";
 import { get, run, tx } from "./db.ts";
-import { forbidden, notFound, text, unprocessable } from "./http.ts";
+import { forbidden, notFound, paused, text, unprocessable } from "./http.ts";
 import { audit, blocked, byCode, failureKey, inCustomer, registry } from "./platform.ts";
 import { createBusiness, provisionBody } from "./provision.ts";
 import { DAY } from "./time.ts";
@@ -50,11 +50,13 @@ export async function activate(b: z.infer<typeof activateBody>) {
     const pending = () => get<{ id: string }>(`SELECT s.id FROM activation a JOIN staff s ON a.staffId=s.id WHERE
       s.businessId=? AND s.username=? AND s.active=1 AND s.role='owner' AND a.digest=? AND a.expiresAt>?`,
       c.id, b.username.toLowerCase(), digest, Date.now());
-    if (!pending() || blocked()) throw invalid();
+    if (!pending()) throw invalid();
+    if (blocked()) throw paused();   // only after a good key: never reveals which codes exist
     const hash = await hashPin(b.pin);
     tx(() => {
       const owner = pending();
-      if (!owner || blocked()) throw invalid();
+      if (!owner) throw invalid();
+      if (blocked()) throw paused();
       run("DELETE FROM activation WHERE staffId=?", owner.id);
       run("UPDATE staff SET pinHash=? WHERE id=? AND businessId=?", hash, owner.id, c.id);
       revokeSessions(owner.id);

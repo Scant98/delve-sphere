@@ -25,6 +25,7 @@ import java.util.concurrent.atomic.AtomicInteger
 
 class OrderCommandsTest {
     private lateinit var store: FakeStore
+    private var paused = false
     private var role = Role.Waiter
     private val ids = AtomicInteger()
     private val kicks = AtomicInteger()
@@ -38,12 +39,22 @@ class OrderCommandsTest {
                 store.putEntity(EntityKind.Product, it.id, PosJson.encodeToString(Product.serializer(), it))
             }
         }
-        cmd = OrderCommands(store, { Session("t", Staff("s1", "W", "w", role), "b1", "DEMO") }, now = { 1_000L + ids.get() },
+        cmd = OrderCommands(store, { Session("t", Staff("s1", "W", "w", role), "b1", "DEMO", accessPaused = paused) }, now = { 1_000L + ids.get() },
             newId = { "id-${ids.incrementAndGet()}" }, onEnqueued = { kicks.incrementAndGet() })
     }
 
     private fun <T> rejected(code: String, block: suspend () -> T) {
         try { runBlocking { block() }; fail("expected CommandRejected($code)") } catch (e: CommandRejected) { assertEquals(code, e.code) }
+    }
+
+    @Test fun `paused session refuses new orders and changes to recorded sales`() = runBlocking {
+        val order = cmd.createOrder(OrderType.Counter, null, null, null, listOf(NewItem("p-chips")))
+        paused = true
+        rejected("suspended") { cmd.createOrder(OrderType.Counter, null, null, null, emptyList()) }
+        rejected("suspended") { cmd.pay(order.id, PaymentMethod.Cash, 100) }
+        rejected("suspended") { cmd.addItems(order.id, listOf(NewItem("p-soda"))) }
+        assertEquals(order, store.orders[order.id]!!.order)
+        assertEquals(1, store.outbox.size)
     }
 
     @Test fun `createOrder applies locally with totals, queues one outbox row and wakes the flusher`() = runBlocking {

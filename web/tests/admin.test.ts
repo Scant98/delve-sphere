@@ -53,7 +53,8 @@ describe("admin auth", () => {
 
   it("every admin endpoint needs the admin cookie; tenant sessions are not admin sessions (and vice versa)", async () => {
     const calls: [string, string, unknown?][] = [
-      ["GET", "/overview"], ["GET", `/businesses/${A.businessId}`], ["PATCH", `/businesses/${A.businessId}`, { suspended: true }],
+      ["GET", "/session"], ["GET", "/overview"], ["GET", `/businesses/${A.businessId}`],
+      ["POST", `/businesses/${A.businessId}/payments`, { id: uuid(), amount: 1, paidUntil: Date.now() }], ["DELETE", `/businesses/${A.businessId}/payments/${uuid()}`], ["PATCH", `/businesses/${A.businessId}`, { suspended: true }],
       ["POST", "/businesses", { name: "X", vertical: "retail", owner: { name: "O", username: "own", pin: "1234" } }],
       ["POST", `/businesses/${A.businessId}/staff/${A.ids.cashier}/pin`, { pin: "9999" }],
     ];
@@ -87,41 +88,44 @@ describe("admin auth", () => {
 });
 
 describe("admin overview and detail", () => {
-  it("overview matches real activity across tenants", async () => {
+  it("overview lists every business with its account and staff", async () => {
     const r = await adm("GET", "/overview");
     ok(r);
     const a = r.body.businesses.find((b: any) => b.id === A.businessId), b = r.body.businesses.find((x: any) => x.id === B.businessId);
-    assert.deepEqual({ code: a.code, name: a.name, vertical: a.vertical, suspended: a.suspended, staff: a.staff, openOrders: a.openOrders, ordersToday: a.ordersToday, grossToday: a.grossToday, gross30d: a.gross30d },
-      { code: A.code, name: "Alpha Grill", vertical: "restaurant", suspended: false, staff: 6, openOrders: 1, ordersToday: 2, grossToday: 11000, gross30d: 11000 });
-    assert.deepEqual({ staff: b.staff, openOrders: b.openOrders, ordersToday: b.ordersToday, grossToday: b.grossToday, gross30d: b.gross30d },
-      { staff: 3, openOrders: 0, ordersToday: 1, grossToday: 3000, gross30d: 3000 });
+    assert.deepEqual({ code: a.code, name: a.name, vertical: a.vertical, suspended: a.suspended, staff: a.staff }, { code: A.code, name: "Alpha Grill", vertical: "restaurant", suspended: false, staff: 6 });
+    assert.equal(b.staff, 3);
     assert.equal(a.online, 3);            // boss, waiter and cashier made requests; manager, waiter2 and kitchen only logged in
     assert.equal(b.online, 2);
-    assert.ok(Math.abs(a.lastActivityAt - Date.now()) < 120_000 && a.createdAt <= a.lastActivityAt);
-    assert.deepEqual(r.body.totals, { businesses: 2, suspended: 0, staff: 9, online: 5, openOrders: 1, ordersToday: 3, grossToday: 14000 });
+    assert.ok(Math.abs(a.lastActivityAt - Date.now()) < 120_000 && a.createdAt <= a.lastActivityAt + 60_000);
+    assert.deepEqual(r.body.totals, { businesses: 2, suspended: 0, staff: 9, online: 5 });
     assert.deepEqual(r.body.businesses.map((x: any) => x.name), ["Alpha Grill", "Bravo Duka"]);
     assert.ok(Math.abs(r.body.serverTime - Date.now()) < 60_000);
   });
 
-  it("business detail: staff presence, 14 days, takings by method (change netted off cash), recent orders", async () => {
+  it("business detail: account, staff presence and details", async () => {
     const r = await adm("GET", `/businesses/${A.businessId}`);
     ok(r);
     const d = r.body;
-    assert.equal(d.business.code, A.code); assert.equal(d.business.vatRatePercent, 18); assert.equal(d.business.grossToday, 11000);
+    assert.equal(d.business.code, A.code); assert.equal(d.business.vatRatePercent, 18);
     assert.ok(Array.isArray(d.business.paymentMethods) && d.business.paymentMethods.includes("cash"));
     assert.equal(d.staff.length, 6);
     const who = (u: string) => d.staff.find((s: any) => s.username === u);
     assert.equal(who("boss").online, true); assert.equal(who("boss").role, "owner"); assert.ok(who("boss").lastSeenAt > 0);
     assert.equal(who("kitchen").online, false); assert.equal(who("kitchen").lastSeenAt, undefined);
-    assert.equal(d.byDay.length, 14);
-    assert.deepEqual(d.byDay.slice(0, 13).map((x: any) => x.gross), Array(13).fill(0));
-    assert.deepEqual({ orders: d.byDay[13].orders, gross: d.byDay[13].gross }, { orders: 2, gross: 11000 });
-    assert.match(d.byDay[13].date, /^\d{4}-\d{2}-\d{2}$/);
-    assert.deepEqual(d.byMethod, { cash: 3000, mpesa: 8000 });
-    assert.equal(d.recentOrders.length, 3);
-    assert.deepEqual(d.recentOrders.map((o: any) => [o.status, o.total, o.methods, o.staffName]), [["open", 6000, [], "waiter"], ["paid", 8000, ["mpesa"], "waiter"], ["paid", 3000, ["cash"], "waiter"]]);
+    assert.deepEqual(d.payments, []);
     err(await adm("GET", `/businesses/${uuid()}`), 404, "not_found");
     err(await adm("GET", "/businesses/not-a-uuid"), 400, "invalid");
+  });
+
+  it("sales stay with the business: no admin answer carries orders, totals or takings", async () => {
+    const answers = await Promise.all(["/overview", `/businesses/${A.businessId}`, `/businesses/${A.businessId}/logs`].map((p) => adm("GET", p)));
+    for (const r of answers) {
+      ok(r);
+      const keys: string[] = [];
+      JSON.stringify(r.body, (k, v) => { keys.push(k); return v; });
+      assert.deepEqual(keys.filter((k) => /gross|order|sales|takings|byMethod|byDay|revenue|total$/i.test(k)), []);
+      assert.doesNotMatch(JSON.stringify(r.body), /order activity|11000|14000/);
+    }
   });
 
   it("lastSeenAt and suspended never reach tenants", async () => {
@@ -168,6 +172,35 @@ describe("admin actions", () => {
     ok(await api.login(B.code, "boss", "123456"));
     const again = await openSse(srv, "/events", B.owner);
     assert.equal(again.status, 200); again.close();
+  });
+
+  it("a recorded payment moves the date, is kept once, can switch the business on, and can be removed", async () => {
+    const path = `/businesses/${B.businessId}`, day = 86_400_000, body = { id: uuid(), amount: 50_000, paidUntil: Date.now() + 30 * day, note: "QK77" };
+    ok(await adm("PATCH", path, { expiresAt: Date.now() - 3 * day }));                                              // unpaid past the grace day
+    err(await api.get("/me", B.owner), 403, "suspended");
+    const paid = await adm("POST", `${path}/payments`, body);
+    ok(paid, 201); assert.equal(paid.body.status, "active"); assert.equal(paid.body.expiresAt, body.paidUntil);
+    ok(await api.get("/me", B.owner));
+    ok(await adm("POST", `${path}/payments`, body), 201);                                                         // a retry
+    err(await adm("POST", `${path}/payments`, { ...body, amount: 1 }), 409, "id_conflict");
+    err(await adm("POST", `/businesses/${A.businessId}/payments`, body), 409, "id_conflict");
+    for (const bad of [{ amount: 0 }, { amount: -5 }, { amount: 1.5 }, { paidUntil: null }]) err(await adm("POST", `${path}/payments`, { ...body, id: uuid(), ...bad }), 400, "invalid");
+    assert.deepEqual((await adm("GET", path)).body.payments.map((p: any) => [p.id, p.amount, p.note]), [[body.id, 50_000, "QK77"]]);
+
+    ok(await adm("PATCH", path, { suspended: true }));
+    const kept = await adm("POST", `${path}/payments`, { ...body, id: uuid() });                                   // money alone does not undo a manual shut-down
+    assert.equal(kept.body.status, "suspended");
+    const back = await adm("POST", `${path}/payments`, { ...body, id: uuid(), resume: true });
+    assert.equal(back.body.status, "active");
+    ok(await api.get("/me", B.owner));
+
+    err(await adm("DELETE", `/businesses/${A.businessId}/payments/${body.id}`), 404, "not_found");
+    const gone = await adm("DELETE", `${path}/payments/${body.id}`);
+    ok(gone); assert.equal(gone.body.expiresAt, body.paidUntil);
+    assert.equal((await adm("GET", path)).body.payments.length, 2);
+    err(await adm("POST", `${path}/payments`, body), 409, "id_conflict");                                         // a late retry cannot bring it back
+    err(await adm("DELETE", `${path}/payments/${body.id}`), 404, "not_found");
+    ok(await adm("PATCH", path, { expiresAt: null }));
   });
 
   it("PIN reset sets the PIN, revokes sessions and is scoped to the business", async () => {

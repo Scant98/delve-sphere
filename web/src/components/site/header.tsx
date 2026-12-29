@@ -8,7 +8,7 @@ import { MobileMenu } from "./mobile-menu";
 
 const LINK = "flex h-11 items-center whitespace-nowrap rounded-full px-3 text-ink-soft transition-colors hover:text-ink aria-[current=page]:bg-band aria-[current=page]:font-semibold aria-[current=page]:text-ink xl:px-4";
 
-/** One bar: DELVE home, the POS pages, the hardware store, log in and WhatsApp. Hardware stays visible when the rest folds into the menu. */
+/** One bar: DELVE home, the POS pages, the store, log in and WhatsApp. The store link stays visible when the rest folds into the menu. */
 export function SiteHeader({ account }: { account: { href: string; label: string } | null }) {
   const path = usePathname();
   return (
@@ -21,15 +21,15 @@ export function SiteHeader({ account }: { account: { href: string; label: string
           <ul className="flex items-center gap-1 text-[0.95rem]">
             <li><Link href="/" className={LINK}>Home</Link></li>
             {PAGES.map((p) => <li key={p.href}><Link href={p.href} aria-current={path === p.href ? "page" : undefined} className={LINK}>{p.title}</Link></li>)}
-            <li><Link href="/hardware" className={LINK}>Hardware store</Link></li>
+            <li><Link href="/hardware" className={LINK}>Store</Link></li>
           </ul>
         </nav>
         <div className="ml-auto flex items-center gap-2 sm:gap-3">
-          <Link href="/hardware" className="flex h-11 items-center px-2 font-semibold text-ink lg:hidden">Hardware</Link>
+          <Link href="/hardware" className="flex h-11 items-center px-2 font-semibold text-ink lg:hidden">Store</Link>
           {account && <Link href={account.href} className={`${btn.navOutline} max-sm:hidden`}>{account.label}</Link>}
           <a href={DEMO_HREF} {...EXTERNAL} className={`${btn.navInk} max-sm:hidden lg:max-xl:hidden`}>Chat on WhatsApp</a>
           <MobileMenu>
-            {[{ href: "/", title: "Home" }, ...PAGES, { href: "/hardware", title: "Hardware store" }].map((p) => (
+            {[{ href: "/", title: "Home" }, ...PAGES, { href: "/hardware", title: "Store" }].map((p) => (
               <Link key={p.href} href={p.href} aria-current={path === p.href ? "page" : undefined} className="block rounded-xl px-4 py-3 text-ink hover:bg-band aria-[current=page]:bg-band aria-[current=page]:font-semibold">{p.title}</Link>
             ))}
             {account && <Link href={account.href} className="block rounded-xl px-4 py-3 text-ink hover:bg-band sm:hidden">{account.label}</Link>}

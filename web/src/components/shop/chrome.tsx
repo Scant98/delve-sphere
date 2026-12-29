@@ -21,7 +21,7 @@ export function StoreHeader({ open }: { open: boolean }) {
     <>
     {home && open && <TopStrip />}
     <header className={home ? "s-header s-header-home" : "s-header"}>
-      <nav aria-label="DELVE" className="s-wrap s-site"><Link href="/">Home</Link><Link href="/software">Software</Link><Link href="/hardware" aria-current="true">Hardware</Link></nav>
+      <nav aria-label="DELVE" className="s-wrap s-site"><Link href="/">Home</Link><Link href="/software">Software</Link><Link href="/hardware" aria-current="true">Store</Link></nav>
       <div className="s-wrap s-bar">
         <div className="s-brand">
           <Link href="/hardware" aria-label="DELVE hardware store"><Image src="/site/logo-ink.png" width={642} height={96} alt="DELVE" /></Link>

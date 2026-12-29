@@ -22,6 +22,7 @@ class OutboxFlusher(
     private val api: ApiClient,
     private val outbox: OutboxStore,
     private val applier: ChangeApplier? = null,
+    private val accessPaused: () -> Boolean = { false },
 ) {
     enum class Status { Drained, Retry, Unauthorized }
     data class Result(val status: Status, val newlyFailed: Int)
@@ -29,6 +30,12 @@ class OutboxFlusher(
     suspend fun flushOnce(): Result {
         var failed = 0
         while (true) {
+            if (accessPaused()) {
+                // A stream opened before suspension may still be live. Probe without sending a sale.
+                val probe = api.attendanceMe()
+                if (probe is ApiResult.Failure && probe.status == 401) return Result(Status.Unauthorized, failed)
+                if (accessPaused()) return Result(Status.Retry, failed)
+            }
             val entry = outbox.nextPending() ?: return Result(Status.Drained, failed)
             outbox.beginAttempt(entry.id)
             when (val r = api.execute(entry.method, entry.path, entry.body)) {

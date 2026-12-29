@@ -62,6 +62,10 @@ it("one-time activation can be replaced, cannot cross tenants, and never returns
   const activate = (credential:string, businessCode = business.code) => api.post("/auth/activate",undefined,{username:"demoowner",businessCode,credential,pin:"451261"});
   check(await activate(handoff.credential),403);
   check(await activate(fresh.credential,b.code),403);
+  check(await admin("PATCH",path,{suspended:true}));
+  assert.equal(check(await activate(fresh.credential),403)&&(await activate(fresh.credential)).body.error,"suspended");
+  assert.equal((await activate(handoff.credential)).body.error,"forbidden");
+  check(await admin("PATCH",path,{suspended:false}));
   const replies = await Promise.all([activate(fresh.credential),activate(fresh.credential)]);
   assert.deepEqual(replies.map(r=>r.status).sort(),[200,403]);
   check(await admin("POST",path+"/handoff"),404);
@@ -96,7 +100,7 @@ it("enforces expiry, grace and manual suspension on sessions, streams and indepe
     for (let i=0;i<60 && (!streamA.done || !hits.length);i++) await sleep(100);
     assert.ok(streamA.done);
     assert.deepEqual(hits,[{path:url(b),businessId:b.businessId}]);
-    assert.equal(check(await admin("GET",url(a)+"/logs")).deliveries.pending,1);
+    assert.equal(check(await admin("GET",url(a)+"/logs")).deliveries.pending,true);
     check(await admin("PATCH",url(a),{suspended:true,expiresAt:null}));
     check(await api.get("/me",a.owner),403);
     check(await admin("PATCH",url(a),{suspended:false}));

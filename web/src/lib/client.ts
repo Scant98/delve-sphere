@@ -5,6 +5,9 @@ export class ApiRequestError extends Error {
   }
 }
 
+/** Fired when the server says this business is switched off. The back office then shows its "paused" screen. */
+export const PAUSED = "delve-paused";
+
 export async function api<T = unknown>(path: string, init?: { method?: string; body?: unknown; headers?: Record<string, string> }): Promise<T> {
   let res: Response;
   try {
@@ -27,6 +30,7 @@ export async function api<T = unknown>(path: string, init?: { method?: string; b
     const e = (data ?? {}) as { error?: string; message?: string };
     if (e.error === "reauth_required" && typeof window !== "undefined")
       window.location.replace("/login?next=" + encodeURIComponent(location.pathname));
+    if (e.error === "suspended") window.dispatchEvent(new Event(PAUSED));
     throw new ApiRequestError(res.status, e.error ?? "error", e.message ?? `Request failed (${res.status})`);
   }
   return data as T;

@@ -22,7 +22,7 @@ npm run dev                       # http://localhost:3000  (login: DEMO / owner 
 cd ../android && export JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64
 ./gradlew assembleDebug           # emulator reaches the host at http://10.0.2.2:3000
 ```
-**Platform admin (DELVE staff)**: set `ADMIN_KEY` in `.env.local`, open `/admin` — every business with staff online, open orders, today's and 30-day takings, last activity; drill into staff, sales and payment modes; suspend/reactivate a business, reset a staff PIN, create a business.
+**Platform admin (DELVE staff)**: set `ADMIN_KEY` in `.env.local`, open `/admin` — every business with its status, paid-until date, staff online and last use. Add a business, record what it paid DELVE, shut it down or turn it on, reset a staff PIN. Unpaid businesses stop by themselves one day after the paid-until date. Sales are private to each business and never shown.
 
 **Themes**: Carbon (default), Deep Teal, Steel, Mist (light) or System — from the DELVE brand palette (`SPEC.md` §9), chosen per device in Settings on web and Android.
 

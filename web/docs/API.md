@@ -185,14 +185,18 @@ Auth is separate from tenant auth: `POST /admin/login {key}` sets the cookie `de
 | Endpoint | Result |
 |---|---|
 | `POST /admin/login {key}` · `POST /admin/logout` | `{ok:true}` + cookie |
-| `GET /admin/overview` | `{serverTime, totals:{businesses, suspended, staff, online, openOrders, ordersToday, grossToday}, businesses:[{id, code, name, vertical, suspended, createdAt, staff, online, openOrders, ordersToday, grossToday, gross30d, lastActivityAt?}]}` sorted by name |
-| `GET /admin/businesses/:id` | `{business, staff:[{id, name, username, role, active, lastSeenAt?, online}], byDay (14), byMethod (30 d), recentOrders (20)}` |
+| `GET /admin/overview` | `{serverTime, unavailable, totals:{businesses, suspended, staff, online}, businesses:[{id, code, name, vertical, mode, status, suspended, blocked, expiresAt, graceUntil, createdAt, staff, online, lastActivityAt?}]}` sorted by name |
+| `GET /admin/businesses/:id` | `{serverTime, activationPending, business, staff:[{id, name, username, role, active, lastSeenAt?, online}], payments:[{id, at, amount, paidUntil, note}]}` |
 | `POST /admin/businesses` | same body and result as `POST /businesses`, no provision key |
-| `PATCH /admin/businesses/:id {suspended}` | the overview row |
+| `PATCH /admin/businesses/:id {suspended?, expiresAt?, mode?}` | the overview row |
+| `POST /admin/businesses/:id/payments {id, amount, paidUntil, note?, resume?}` | records what the business paid DELVE and moves `expiresAt`; the overview row. Same `id` again is recorded once. `resume` also lifts a manual suspension |
+| `DELETE /admin/businesses/:id/payments/:payment` | takes a mistyped payment off the list; `expiresAt` stays |
+| `GET /admin/session` | `{ok:true}` while signed in |
 | `POST /admin/businesses/:id/staff/:staffId/pin {pin}` | `{ok:true}`; revokes that user's sessions and clears their login lockout |
 
 - `staff` counts active accounts. `online` = active staff seen in the last 2 minutes (`lastSeenAt` is written at most once a minute, on authenticated requests and SSE heartbeats). A login alone does not count as seen.
-- "Today" is the EAT day; `gross30d`/`byMethod` cover today and the 29 days before it; orders and gross count `paid` orders by `closedAt`. `byMethod` is net of change, like reports.
+- **Sales are private to the business.** No admin endpoint returns orders, totals, takings or order activity. `lastActivityAt` is only when staff last used the system.
+- `status`: `active`, `grace` (paid time over, still working for 24 h), `expired` (stopped by itself), `suspended` (stopped by DELVE). `expired` and `suspended` are blocked the same way.
 - **Suspending** keeps all data and sessions. Login answers `403 suspended` only after correct credentials (a wrong PIN still gets `401`), every tenant route answers `403 suspended`, open event streams end at their next heartbeat (≤ 15 s). Reactivating restores existing sessions.
 
 ## Hardware store

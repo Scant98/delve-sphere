@@ -25,11 +25,14 @@ class OutboxFlusherTest {
     private lateinit var store: FakeStore
     private lateinit var flusher: OutboxFlusher
 
+    @Volatile private var paused = false
+
     @Before fun setUp() {
         server = MockWebServer().apply { start() }
         store = FakeStore()
-        val api = ApiClient(OkHttpClient(), baseUrl = { server.url("/").toString() }, token = { "tok" })
-        flusher = OutboxFlusher(api, store, ChangeApplier(store))
+        val api = ApiClient(OkHttpClient(), baseUrl = { server.url("/").toString() }, token = { "tok" },
+            onAccessChanged = { token, value -> assertEquals("tok", token); paused = value })
+        flusher = OutboxFlusher(api, store, ChangeApplier(store)) { paused }
     }
 
     @After fun tearDown() = server.shutdown()
@@ -75,12 +78,17 @@ class OutboxFlusherTest {
         enqueue("/a"); enqueue("/b")
         server.enqueue(MockResponse().setResponseCode(403).setBody("""{"error":"suspended","message":"Access paused"}"""))
         assertEquals(Status.Retry, flush().status)
+        assertTrue(paused)
         assertEquals(listOf("/a", "/b"), store.outbox.values.map { it.path })
         assertTrue(store.outbox.values.all { it.state == OutboxState.Pending })
-        server.enqueue(ok()); server.enqueue(ok())
+        server.enqueue(MockResponse().setResponseCode(503))
+        assertEquals(Status.Retry, flush().status)
+        assertTrue(paused)
+        server.enqueue(ok("""{"linked":false}""")); server.enqueue(ok()); server.enqueue(ok())
         assertEquals(Status.Drained, flush().status)
         assertTrue(store.outbox.isEmpty())
-        assertEquals(listOf("/api/v1/a", "/api/v1/a", "/api/v1/b"), (1..3).map { server.takeRequest().path })
+        assertEquals(false, paused)
+        assertEquals(listOf("/api/v1/a", "/api/v1/attendance/me", "/api/v1/attendance/me", "/api/v1/a", "/api/v1/b"), (1..5).map { server.takeRequest().path })
     }
 
     @Test fun `408 and 429 are retried, not failed`() {
@@ -95,6 +103,7 @@ class OutboxFlusherTest {
         server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AT_START))
         assertEquals(Status.Retry, flush().status)
         assertEquals(2, store.outbox.size); assertEquals(OutboxState.Pending, store.outbox.values.first().state)
+        assertEquals(false, paused)
         server.shutdown() // unreachable server
         assertEquals(Status.Retry, flush().status); assertEquals(2, store.outbox.size)
     }

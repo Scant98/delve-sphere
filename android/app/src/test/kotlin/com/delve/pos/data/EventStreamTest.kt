@@ -20,9 +20,12 @@ class EventStreamTest {
     private lateinit var server: MockWebServer
     private lateinit var api: ApiClient
 
+    @Volatile private var paused = false
+
     @Before fun setUp() {
         server = MockWebServer().apply { start() }
-        api = ApiClient(OkHttpClient(), baseUrl = { server.url("/").toString() }, token = { "tok" })
+        api = ApiClient(OkHttpClient(), baseUrl = { server.url("/").toString() }, token = { "tok" },
+            onAccessChanged = { _, value -> paused = value })
     }
 
     @After fun tearDown() = server.shutdown()
@@ -65,6 +68,18 @@ data: {"seq":$seq,"type":"order.upserted","entity":"order","id":"$id","action":"
             try { withTimeout(5_000) { api.events(1).toList() }; fail("expected failure for $code") }
             catch (e: StreamFailure) { assertEquals(code, e.status) }
         }
+    }
+
+    @Test fun `only explicit suspension on stream handshake pauses access and reconnect clears it`() = runBlocking {
+        for (code in listOf("forbidden", "suspended")) {
+            server.enqueue(MockResponse().setResponseCode(403).setBody("""{"error":"$code"}"""))
+            try { withTimeout(5_000) { api.events(1).toList() }; fail() }
+            catch (e: StreamFailure) { assertEquals(403, e.status) }
+            assertEquals(code == "suspended", paused)
+        }
+        server.enqueue(sse(change(2)))
+        withTimeout(5_000) { api.events(1).toList() }
+        assertEquals(false, paused)
     }
 
     @Test fun `unreachable server is a StreamFailure without status`() = runBlocking {

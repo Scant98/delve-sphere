@@ -50,7 +50,13 @@ export function registry() {
     CREATE TABLE IF NOT EXISTS login_failures (key TEXT NOT NULL, at INTEGER NOT NULL);
     CREATE INDEX IF NOT EXISTS failures_key ON login_failures(key,at);
     CREATE TABLE IF NOT EXISTS audit (seq INTEGER PRIMARY KEY, customerId TEXT NOT NULL, at INTEGER NOT NULL, action TEXT NOT NULL);
-    CREATE INDEX IF NOT EXISTS audit_customer ON audit(customerId,seq);`);
+    CREATE INDEX IF NOT EXISTS audit_customer ON audit(customerId,seq);
+    CREATE TABLE IF NOT EXISTS subscription_payments (
+      id TEXT PRIMARY KEY, customerId TEXT NOT NULL REFERENCES customers(id), at INTEGER NOT NULL,
+      amount INTEGER NOT NULL CHECK(amount > 0), paidUntil INTEGER NOT NULL, note TEXT NOT NULL DEFAULT '',
+      resume INTEGER NOT NULL DEFAULT 0, removedAt INTEGER
+    );
+    CREATE INDEX IF NOT EXISTS subscription_payments_customer ON subscription_payments(customerId,at);`);
   mkdirSync(path.join(dir, "customers"), { recursive: true, mode: 0o700 });
   return globals.__delvePlatform = db;
 }
@@ -73,7 +79,7 @@ export const failureKey = (key: string) => key === "admin" ? key : createHash("s
 export function routeSession(hash: string, id: string, expiresAt: number) {
   registry().prepare("INSERT INTO session_routes VALUES(?,?,?)").run(hash, id, expiresAt);
 }
-type Action = "created" | "configured" | "suspended" | "reactivated" | "subscription updated" | "handoff issued" |
+type Action = "created" | "configured" | "suspended" | "reactivated" | "subscription updated" | "payment recorded" | "payment removed" | "handoff issued" |
   "activated" | "access reset" | "migrated" | "restored" | "signed in" | "signed out";
 export function audit(customerId: string, action: Action) {
   registry().prepare("INSERT INTO audit(customerId,at,action) VALUES(?,?,?)").run(customerId, Date.now(), action);

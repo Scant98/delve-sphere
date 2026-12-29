@@ -25,6 +25,8 @@ App tokens (Tailwind `@theme`, overridden per `html[data-theme]`: `carbon` defau
 
 Website tokens (fixed, never the app tokens): `paper #F6F8F8`, `band #E5ECEB`, `card #FDFEFE`, `ink #00181A`, `ink-soft #3E4F4E`, `sea #00777A`, `lagoon #00585A`, `reef #0A2B2D`, `brand #00989B`, `brand-hi #19B5B8`, `fog #DCDEDD`.
 
+Store tokens (`/hardware`, `store.css`): white page and one green, WhatsApp's `#25D366`, as a button fill with dark text `#06281A`; `#0B7A3B` is the same green for links, icons and selected text on white. No blue.
+
 Rules: every text pair clears WCAG AA 4.5:1 in all four themes; receipts stay black on white in every theme; teal means "act" or "live", never decoration.
 
 ## Typography
@@ -44,6 +46,8 @@ System sans (`ui-sans-serif, system-ui, …`) for everything; system mono for re
 ## Layout
 
 Back-office: sticky 15 rem sidebar on desktop (groups: Home · Till · Business · HR · System), top bar + slide-down menu on mobile. Home leads with today and a short "needs your attention" list; deeper pages are tables with a plain-words summary on top.
+
+Admin (`/admin`, `/admin/store`): one frame, `components/admin/frame.tsx`, with the same sidebar pattern (POS software · Store). Businesses that need a payment come first. Never show a business's sales there.
 
 ## Motion
 

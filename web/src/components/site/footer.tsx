@@ -4,7 +4,7 @@ import { PAGES } from "@/lib/site";
 import { Container, PHONE, PHONE_HREF } from "./parts";
 
 export function SiteFooter({ account }: { account: { href: string; label: string } | null }) {
-  const links = [{ href: "/", title: "Home" }, ...PAGES, { href: "/hardware", title: "Hardware store" }, { href: "/developers", title: "Developers" }, ...(account ? [{ href: account.href, title: account.label }] : [])];
+  const links = [{ href: "/", title: "Home" }, ...PAGES, { href: "/hardware", title: "Store" }, { href: "/developers", title: "Developers" }, ...(account ? [{ href: account.href, title: account.label }] : [])];
   return (
     <footer className="bg-ink text-fog">
       <Container className="py-14">

@@ -129,7 +129,7 @@ data class ChangeEvent(
     val isDeleted get() = type.endsWith(".deleted")
 }
 
-@Serializable data class Session(val token: String, val staff: Staff, val businessId: String, val businessCode: String)
+@Serializable data class Session(val token: String, val staff: Staff, val businessId: String, val businessCode: String, val accessPaused: Boolean = false)
 
 @Serializable
 data class Receipt(

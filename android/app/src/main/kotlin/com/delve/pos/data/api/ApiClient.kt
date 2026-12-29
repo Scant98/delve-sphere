@@ -58,11 +58,28 @@ class StreamFailure(val status: Int?, cause: Throwable?) : IOException("event st
  * [baseUrl] is read on every call (the server URL is editable at runtime); [token] likewise.
  */
 class ApiClient(
-    private val http: OkHttpClient,
+    http: OkHttpClient,
     private val baseUrl: () -> String,
     private val token: () -> String?,
     private val streamReadTimeoutSeconds: Long = 45, // server heartbeats every 15 s
+    onAccessChanged: (String, Boolean) -> Unit = { _, _ -> },
 ) {
+    // Both ordinary calls and the SSE handshake use this client. Attribute late responses to the
+    // bearer used for the request, even if someone else has since signed in.
+    private val tenantHttp = http.newBuilder().addInterceptor { chain ->
+        val request = chain.request()
+        val response = chain.proceed(request)
+        val bearer = request.header("Authorization")?.removePrefix("Bearer ")
+        if (bearer != null) {
+            if (response.isSuccessful) {
+                onAccessChanged(bearer, false)
+            } else if (response.code == 403 && parseError(403, response.peekBody(65_536).string()).code == "suspended") {
+                onAccessChanged(bearer, true)
+            }
+        }
+        response
+    }.build()
+
     suspend fun login(businessCode: String, username: String, pin: String): ApiResult<LoginResponse> =
         call("POST", "/auth/login", PosJson.encodeToString(LoginRequest.serializer(), LoginRequest(businessCode, username, pin)), auth = false)
             .decode(LoginResponse.serializer())
@@ -94,7 +111,7 @@ class ApiClient(
         if (url == null) { close(StreamFailure(null, IllegalArgumentException("invalid server URL"))); return@callbackFlow }
         val request = Request.Builder().url(url).header("Last-Event-ID", since.toString())
             .apply { token()?.let { header("Authorization", "Bearer $it") } }.build()
-        val client = http.newBuilder().readTimeout(streamReadTimeoutSeconds, TimeUnit.SECONDS).build()
+        val client = tenantHttp.newBuilder().readTimeout(streamReadTimeoutSeconds, TimeUnit.SECONDS).build()
         val source = EventSources.createFactory(client).newEventSource(request, object : EventSourceListener() {
             override fun onOpen(eventSource: EventSource, response: Response) { trySend(StreamEvent.Open) }
             override fun onEvent(eventSource: EventSource, id: String?, type: String?, data: String) {
@@ -119,7 +136,7 @@ class ApiClient(
             .apply { if (auth) token()?.let { header("Authorization", "Bearer $it") } }
             .build()
         return try {
-            http.newCall(request).await().use { resp ->
+            tenantHttp.newCall(request).await().use { resp ->
                 // The callback resumes us on the caller's dispatcher (often Main); a chunked body is still read from the socket here.
                 val text = withContext(Dispatchers.IO) { resp.body.string() }
                 if (resp.isSuccessful) ApiResult.Ok(text, resp.code) else parseError(resp.code, text)

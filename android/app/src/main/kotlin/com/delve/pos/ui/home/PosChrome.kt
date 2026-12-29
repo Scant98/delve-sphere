@@ -74,9 +74,11 @@ fun PosChrome(repo: PosRepository, title: String, onBack: (() -> Unit)? = null, 
                     if (onBack != null) IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.action_back)) }
                 },
                 actions = {
-                    ConnectionIndicator(connection, outbox.pending)
-                    IconButton(onClick = { clock = true }) { Icon(Icons.Filled.DateRange, stringResource(R.string.clock_title)) }
-                    IconButton(onClick = { pickTheme = true }) { Icon(Icons.Filled.Settings, stringResource(R.string.theme_title)) }
+                    if (session?.accessPaused != true) {
+                        ConnectionIndicator(connection, outbox.pending)
+                        IconButton(onClick = { clock = true }) { Icon(Icons.Filled.DateRange, stringResource(R.string.clock_title)) }
+                        IconButton(onClick = { pickTheme = true }) { Icon(Icons.Filled.Settings, stringResource(R.string.theme_title)) }
+                    }
                     IconButton(onClick = { if (outbox.pending > 0) confirmLogout = true else scope.launch { repo.logout() } }) {
                         Icon(Icons.AutoMirrored.Filled.ExitToApp, stringResource(R.string.action_logout))
                     }
@@ -86,7 +88,7 @@ fun PosChrome(repo: PosRepository, title: String, onBack: (() -> Unit)? = null, 
         },
     ) { inner ->
         Column(Modifier.padding(inner)) {
-            if (outbox.failed > 0) FailedBanner(outbox, onDiscard = { scope.launch { repo.discardFailed() } })
+            if (session?.accessPaused != true && outbox.failed > 0) FailedBanner(outbox, onDiscard = { scope.launch { repo.discardFailed() } })
             Box(Modifier.weight(1f)) { content() }
         }
     }

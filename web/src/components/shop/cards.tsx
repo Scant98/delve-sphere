@@ -15,7 +15,7 @@ const More = ({ children }: { children: string }) => <span className="s-more">{c
 export function SoftCard({ href, title, body, more, picture, tag }: { href: string; title: string; body?: string; more: string; picture?: Picture | null; tag?: string }) {
   return (
     <Link href={href} className="s-card s-soft">
-      <div className="s-card-copy">{tag && <span className="s-tag-blue">{tag}</span>}<h3>{title}</h3>{body && <p>{body}</p>}<More>{more}</More></div>
+      <div className="s-card-copy">{tag && <span className="s-tag-green">{tag}</span>}<h3>{title}</h3>{body && <p>{body}</p>}<More>{more}</More></div>
       <div className="s-card-photo"><ProductPicture picture={picture} alt="" /></div>
     </Link>
   );

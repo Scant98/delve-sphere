@@ -135,6 +135,7 @@ class OrderCommands(
     }
 
     private suspend fun enqueue(op: Op) {
+        requireSession()
         val r = op.request()
         store.enqueue(
             OutboxEntry(
@@ -151,7 +152,11 @@ class OrderCommands(
         OpItem(newId(), p.id, p.name, p.price, it.qty, it.note?.ifBlank { null })
     }
 
-    private fun requireSession(): Session = session() ?: throw CommandRejected("unauthorized", "not logged in")
+    private fun requireSession(): Session {
+        val current = session() ?: throw CommandRejected("unauthorized", "not logged in")
+        if (current.accessPaused) throw CommandRejected("suspended")
+        return current
+    }
 
     companion object { const val MAX_DISCOUNT_REASON = 100 }
 }

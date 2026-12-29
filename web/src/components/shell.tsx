@@ -3,6 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Fragment, useState, type ReactNode } from "react";
+import { DEFAULT_WHATSAPP, waLink } from "@/lib/store";
 import { StoreProvider, useStore, type Conn } from "./store";
 import { Button, Card, cx, ErrorState, Loading } from "./ui";
 
@@ -57,6 +58,20 @@ function Inner({ children }: { children: ReactNode }) {
   const path = usePathname();
   const [open, setOpen] = useState(false);
 
+  // Replaces the whole back office, so nothing loaded earlier can still be read or exported.
+  if (s.paused) {
+    return (
+      <main className="mx-auto flex min-h-dvh max-w-md flex-col items-center justify-center gap-4 p-6 text-center">
+        <Image src="/delve-mark.png" alt="DELVE" width={72} height={54} />
+        <h1 className="text-xl font-semibold">Your DELVE service is paused</h1>
+        <p className="text-signal">Contact DELVE to turn it on again. Your data is kept, and this page opens by itself once the service is back.</p>
+        <div className="flex gap-2">
+          <a href={waLink(DEFAULT_WHATSAPP, "Hello, our DELVE service is paused. How can we turn it on again?")} target="_blank" rel="noopener" className="inline-flex min-h-11 items-center rounded-xl bg-teal px-4 text-sm font-semibold text-on-accent hover:bg-teal-hi">Message DELVE</a>
+          <Button onClick={s.logout}>Sign out</Button>
+        </div>
+      </main>
+    );
+  }
   if (s.forbidden) {
     return (
       <main className="mx-auto flex min-h-dvh max-w-md flex-col items-center justify-center gap-4 p-6 text-center">

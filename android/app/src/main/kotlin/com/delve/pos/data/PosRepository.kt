@@ -28,6 +28,8 @@ import com.delve.pos.domain.Receipt
 import com.delve.pos.domain.Session
 import com.delve.pos.domain.Staff
 import com.delve.pos.domain.Table
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -161,6 +163,8 @@ class PosRepository(
     /** Online only: `GET /orders/:id/receipt` (paid orders). */
     suspend fun fetchReceipt(orderId: String): ApiResult<Receipt> = api.receipt(orderId)
 
+    fun retryAccess() = engine.kick()
+
     /** Online only (SPEC section 12): the caller's clock-in state, and clocking in / out with a fresh UUID. */
     suspend fun attendanceMe(): ApiResult<AttendanceMe> = api.attendanceMe()
     suspend fun clock(clockIn: Boolean): ApiResult<ClockResult> = api.clock(UUID.randomUUID().toString(), clockIn)
@@ -204,7 +208,8 @@ class PosRepository(
      * Revokes the token (best effort) and clears the session. Unsynced commands are kept (they replay after the same
      * user logs in again; check [outbox] first and warn); with an empty outbox the local data is wiped too.
      */
-    suspend fun logout() {
+    // A response can switch the root screen and cancel the initiating UI scope during sign-out.
+    suspend fun logout(): Unit = withContext(NonCancellable) {
         withTimeoutOrNull(3_000) { api.logout() }
         sessionStore.clear()
         if (dao.pendingCount() + failedCount() == 0) store.tx { store.clearData(); store.setSeq(NO_SEQ) }

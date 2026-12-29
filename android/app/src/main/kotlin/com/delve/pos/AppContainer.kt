@@ -35,9 +35,10 @@ class AppContainer(context: Context) {
     private val http = OkHttpClient.Builder()
         .connectTimeout(10, TimeUnit.SECONDS).readTimeout(20, TimeUnit.SECONDS).writeTimeout(20, TimeUnit.SECONDS)
         .build()
-    private val api = ApiClient(http, baseUrl = { settings.serverUrl.value }, token = { sessionStore.session.value?.token })
+    private val api = ApiClient(http, baseUrl = { settings.serverUrl.value }, token = { sessionStore.session.value?.token },
+        onAccessChanged = sessionStore::setAccessPaused)
     private val applier = ChangeApplier(store)
-    private val flusher = OutboxFlusher(api, store, applier)
+    private val flusher = OutboxFlusher(api, store, applier) { sessionStore.session.value?.accessPaused == true }
     private val engine = SyncEngine(api, store, applier, flusher, appScope, onUnauthorized = { repo.onTokenRejected() })
     private val commands = OrderCommands(
         store, session = { sessionStore.session.value }, now = System::currentTimeMillis,
@@ -51,6 +52,11 @@ class AppContainer(context: Context) {
         appScope.launch {
             sessionStore.session.map { it != null }.distinctUntilChanged().collect { loggedIn ->
                 if (loggedIn) engine.start() else engine.stop()
+            }
+        }
+        appScope.launch {
+            sessionStore.session.map { it?.accessPaused }.distinctUntilChanged().collect { paused ->
+                if (paused != null) engine.kick()
             }
         }
         // Network came back: retry immediately instead of waiting out the backoff.

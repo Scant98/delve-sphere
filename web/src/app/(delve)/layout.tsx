@@ -22,7 +22,7 @@ export default function DelveLayout({ children }: { children: React.ReactNode })
           </Link>
           <nav aria-label="DELVE">
             <Link href="/software">Software</Link>
-            <Link href="/hardware">Hardware</Link>
+            <Link href="/hardware">Store</Link>
           </nav>
           <a className="delve-company-link" href={SMARTBRICKS}>Smartbricks Engineering ↗</a>
         </div>
@@ -39,7 +39,7 @@ export default function DelveLayout({ children }: { children: React.ReactNode })
           </div>
           <nav aria-label="Footer">
             <Link href="/software">DELVE POS</Link>
-            <Link href="/hardware">Hardware store</Link>
+            <Link href="/hardware">Store</Link>
             <a href={SMARTBRICKS}>Smartbricks Engineering ↗</a>
           </nav>
         </div>

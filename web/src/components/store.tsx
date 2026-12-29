@@ -3,7 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { BACK_OFFICE, type Business, type Category, type ChangeEvent, type Order, type Product, type Snapshot, type Staff, type Table } from "@/lib/types";
-import { api, ApiRequestError, errMsg } from "@/lib/client";
+import { api, ApiRequestError, errMsg, PAUSED } from "@/lib/client";
 
 export type Conn = "connecting" | "live" | "reconnecting";
 interface Data {
@@ -55,6 +55,7 @@ interface Ctx extends Data {
   conn: Conn;
   error: string | null;
   forbidden: boolean;
+  paused: boolean;
   logout: () => Promise<void>;
   retry: () => void;
 }
@@ -72,6 +73,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [conn, setConn] = useState<Conn>("connecting");
   const [error, setError] = useState<string | null>(null);
   const [forbidden, setForbidden] = useState(false);
+  const [paused, setPaused] = useState(false);
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
@@ -103,6 +105,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       try {
         const who = await api<{ staff: Staff }>("/me");
         if (dead) return;
+        setPaused(false);
         setMe(who.staff);
         if (!BACK_OFFICE.includes(who.staff.role)) { setForbidden(true); return; }
         const snap = await api<Snapshot>("/snapshot");
@@ -115,11 +118,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         if (e instanceof ApiRequestError && e.status === 401) return toLogin();
         setError(errMsg(e));
         setConn("reconnecting");
-        timer = setTimeout(load, 5000);
+        again();
       }
     };
+    const again = () => { clearTimeout(timer); timer = setTimeout(load, 5000); };
+    // Any request can be the one that learns the business was switched off. Keep asking, and carry on when it is back.
+    const onPaused = () => { es?.close(); setPaused(true); again(); };
+    window.addEventListener(PAUSED, onPaused);
     load();
-    return () => { dead = true; es?.close(); clearTimeout(timer); };
+    return () => { dead = true; window.removeEventListener(PAUSED, onPaused); es?.close(); clearTimeout(timer); };
   }, [router, attempt]);
 
   const logout = useCallback(async () => {
@@ -128,7 +135,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, [router]);
   const retry = useCallback(() => { setError(null); setAttempt((n) => n + 1); }, []);
 
-  const value = useMemo<Ctx>(() => ({ ...data, me, conn, error, forbidden, logout, retry }), [data, me, conn, error, forbidden, logout, retry]);
+  const value = useMemo<Ctx>(() => ({ ...data, me, conn, error, forbidden, paused, logout, retry }), [data, me, conn, error, forbidden, paused, logout, retry]);
   return <StoreCtx.Provider value={value}>{children}</StoreCtx.Provider>;
 }
 

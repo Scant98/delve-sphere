@@ -18,11 +18,19 @@ class SessionStore(context: Context) {
     private val _session = MutableStateFlow(load())
     val session: StateFlow<Session?> = _session
 
+    @Synchronized
+    fun setAccessPaused(token: String, paused: Boolean) {
+        val current = _session.value ?: return
+        if (current.token == token && current.accessPaused != paused) save(current.copy(accessPaused = paused))
+    }
+
+    @Synchronized
     fun save(session: Session) {
         prefs.edit { putString(KEY, cipher.encrypt(PosJson.encodeToString(Session.serializer(), session).toByteArray())) }
         _session.value = session
     }
 
+    @Synchronized
     fun clear() {
         prefs.edit { remove(KEY) }
         _session.value = null

@@ -15,6 +15,8 @@ export const bad = (m: string) => new ApiError(400, "invalid", m);
 export const unprocessable = (m: string) => new ApiError(422, "invalid", m);
 export const forbidden = (m = "You are not allowed to do this") => new ApiError(403, "forbidden", m);
 export const notFound = (what = "Resource") => new ApiError(404, "not_found", `${what} not found`);
+/** DELVE switched this business off, or its paid time ran out. Clients show their "paused" screen on this code. */
+export const paused = () => new ApiError(403, "suspended", "The DELVE service for this business is paused. Contact DELVE to turn it on again.");
 export const conflict = (code: string, m: string) => new ApiError(409, code, m);
 
 export function json(data: unknown, status = 200, headers?: Record<string, string>) {
@@ -36,6 +38,7 @@ export function requireFresh(auth: Auth) {
 }
 // A slow request body or an asynchronous PIN hash can outlive a session or a role change.
 export function recheck(auth: Auth) {
+  if (blocked()) throw paused();
   const current = sessionByHash(auth.tokenHash);
   if (!current || current.biz.id !== auth.biz.id || current.staff.id !== auth.staff.id ||
       current.staff.role !== auth.staff.role || current.clockOnly !== auth.clockOnly)
@@ -76,7 +79,6 @@ export function route(opts: Opts, fn: (c: Ctx) => Promise<Response> | Response) 
             const i = r.error.issues[0];
             throw bad(`${i.path.join(".") || "body"}: ${i.message}`);
           }
-          if (auth && blocked()) throw new ApiError(403, "suspended", "Business access is paused");
           if (auth) {
             recheck(auth);
             if (opts.fresh) requireFresh(auth);
@@ -85,7 +87,7 @@ export function route(opts: Opts, fn: (c: Ctx) => Promise<Response> | Response) 
         };
         if (opts.public) return await fn({ req, params, body } as unknown as Ctx);
         if (!auth) throw new ApiError(401, "unauthorized", "Sign in required");
-        if (auth.biz.suspended) throw new ApiError(403, "suspended", "This business is suspended. Contact DELVE support.");
+        if (auth.biz.suspended) throw paused();
         if (auth.clockOnly && !opts.clock) throw forbidden("Clock session only");
         if (auth.via === "cookie" && !SAFE.has(req.method)) {
           // CSRF belt-and-braces on top of SameSite=Lax: cookie-authenticated writes must be same-origin.

@@ -85,4 +85,5 @@
     <string name="clock_err_not_in">You were already clocked out.</string>
     <string name="clock_err_generic">Could not reach attendance. Try again.</string>
     <string name="action_try_again">Try again</string>
+    <string name="access_paused">Access paused. This business\'s DELVE service is paused. Contact DELVE to turn it on again. Sales already recorded on this phone are kept.</string>
 </resources>
