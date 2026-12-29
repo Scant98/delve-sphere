@@ -35,7 +35,7 @@ export default function DelveLayout({ children }: { children: React.ReactNode })
               <Image src="/site/logo-light.png" width={642} height={96} alt="DELVE" />
             </Link>
             <p>DELVE is a trademark of Smartbricks Engineering.</p>
-            <p><a href="/delve/house/credits.txt">3D model credits</a></p>
+            <p><a href="/delve/restaurant/credits.txt">3D model credits</a></p>
           </div>
           <nav aria-label="Footer">
             <Link href="/software">DELVE POS</Link>

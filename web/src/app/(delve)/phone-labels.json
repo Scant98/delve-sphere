@@ -2,56 +2,61 @@
  {
   "chapter": 1,
   "text": "Dome camera",
-  "x": 0.6734,
-  "y": 0.0639
+  "x": 0.6785,
+  "y": 0.214
  },
  {
   "chapter": 1,
   "text": "Smart lock",
-  "x": 0.4141,
-  "y": 0.4084
+  "x": 0.4947,
+  "y": 0.427
  },
  {
   "chapter": 2,
-  "text": "Ceiling access point",
-  "below": true,
-  "x": 0.7291,
-  "y": 0.0947
+  "text": "Waiter app",
+  "x": 0.7069,
+  "y": 0.4033
  },
  {
   "chapter": 3,
-  "text": "Smart bulbs",
-  "x": 0.6928,
-  "y": 0.1695
+  "text": "DELVE POS",
+  "x": 0.5031,
+  "y": 0.1661
+ },
+ {
+  "chapter": 3,
+  "text": "Receipt printer",
+  "x": 0.1585,
+  "y": 0.2759
  },
  {
   "chapter": 4,
+  "text": "Kitchen board",
+  "x": 0.4738,
+  "y": 0.1078
+ },
+ {
+  "chapter": 5,
   "text": "PoE switch",
-  "x": 0.0856,
-  "y": 0.2129
+  "x": 0.0806,
+  "y": 0.2873
  },
  {
-  "chapter": 4,
+  "chapter": 5,
   "text": "Recorder",
-  "x": 0.2326,
-  "y": 0.347
+  "x": 0.1487,
+  "y": 0.3409
  },
  {
-  "chapter": 4,
-  "text": "Front door, live",
-  "x": 0.799,
-  "y": 0.2144
+  "chapter": 5,
+  "text": "Front door",
+  "x": 0.4762,
+  "y": 0.2337
  },
  {
   "chapter": 5,
   "text": "Back office",
-  "x": 0.6408,
-  "y": 0.1569
- },
- {
-  "chapter": 5,
-  "text": "DELVE POS",
-  "x": 0.1658,
-  "y": 0.1632
+  "x": 0.8415,
+  "y": 0.2337
  }
 ]

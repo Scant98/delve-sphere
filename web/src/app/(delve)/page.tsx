@@ -3,11 +3,11 @@ import Image from "next/image";
 import Link from "next/link";
 import { waLink } from "@/lib/store";
 import { categoryCards, product, settings } from "@/server/store/catalog";
-import { HouseTour, type Chapter } from "./house-tour";
+import { RestaurantTour, type Chapter } from "./restaurant-tour";
 
 export const metadata: Metadata = {
   title: { absolute: "DELVE | Point of sale and hardware" },
-  description: "Walk through a connected house: cameras, smart locks, Wi-Fi, lighting and networking, and a shop that runs on DELVE POS. Buy the equipment in Tanzania.",
+  description: "Walk through a restaurant that runs on DELVE: orders at the table, the till, the kitchen board and the books, with the cameras, locks, Wi-Fi and network behind them. Buy the equipment in Tanzania.",
 };
 export const dynamic = "force-dynamic";   // products and pictures come from the store admin
 
@@ -15,18 +15,18 @@ export const dynamic = "force-dynamic";   // products and pictures come from the
 const label = (brand: string, model: string) => { const m = model.replace(/\s*\(.*\)$/, ""), last = brand.split(" ").at(-1)!; return (m.startsWith(`${last} `) ? `${brand} ${m.slice(last.length + 1)}` : `${brand} ${m}`).trim(); };
 const item = (id: string, what: string): Chapter["products"] => { const p = product(id); return p ? [{ id: p.id, name: label(p.brand, p.model), what, picture: p.pictures[0] ?? null }] : []; };
 const chapters = (whatsapp: string): Chapter[] => [
-  { id: "start", name: "The house", title: "Run your business. Connect your space.", text: "Point of sale for shops and restaurants. Cameras, locks, Wi-Fi and IT equipment for the building around them.", products: [], links: [{ href: "/hardware", label: "Shop hardware" }, { href: "/software", label: "Explore DELVE POS" }] },
+  { id: "start", name: "Restaurant", title: "Run your business. Connect your space.", text: "Point of sale for restaurants and shops. Cameras, locks, Wi-Fi and IT equipment for the building around them.", products: [], links: [{ href: "/software", label: "Explore DELVE POS" }, { href: "/hardware", label: "Shop hardware" }] },
   { id: "security", name: "Front door", title: "See who is at the door", text: "A camera watches the entrance by day and by night. The lock opens with a fingerprint, a code or your phone.",
     products: [...item("hikvision-ds-2cd3141g2-liuf-2-8mm-o-std-381", "Dome camera"), ...item("zkteco-ml300-484", "Fingerprint lock")], links: [{ href: "/hardware/c/cameras", label: "Shop cameras" }, { href: "/hardware/c/access", label: "Locks and alarms" }] },
-  { id: "wifi", name: "Living room", title: "Strong Wi-Fi where you sit", text: "An access point on the ceiling covers the room. Add mesh units for the bedrooms and the yard.",
-    products: [...item("huawei-ap371-213", "Ceiling access point"), ...item("tp-link-deco-x10-3-pack-260", "Mesh Wi-Fi, three units")], links: [{ href: "/hardware/c/wifi", label: "Shop Wi-Fi" }] },
-  { id: "lighting", name: "Kitchen", title: "Light that suits the evening", text: "Set the brightness and colour of bulbs and light strips from your phone.",
-    products: [...item("tp-link-tapo-tapo-l535e-353", "Smart bulb"), ...item("tp-link-tapo-tapo-l900-5-354", "Light strip, 5 m")], links: [{ href: "/hardware/search?q=tapo", label: "Shop smart home" }] },
-  { id: "network", name: "Office", title: "One cabinet runs it all", text: "The switch powers cameras and access points through the network cable. The recorder keeps the footage, and the front door is on your screen.",
-    products: [...item("sg3428mp", "28-port PoE switch"), ...item("hikvision-ds-7732nxi-k4-16p-403", "Video recorder")], links: [{ href: "/hardware/c/switching", label: "Shop switches" }] },
-  { id: "shop", name: "Shop", title: "The shop runs on DELVE POS", text: "Sell at the counter, share the receipt and see today’s takings in the back office. It keeps selling when the internet drops.",
-    products: [...item("zkteco-zkp8012-111", "Receipt printer for the back office")], links: [{ href: "/software", label: "Explore DELVE POS" }, { href: "/hardware/c/it-pos", label: "Shop equipment" }] },
-  { id: "together", name: "Everything", title: "One house, one network", text: "Start with one room or do the whole building. Tell us what you have in mind and we help you choose.", products: [], links: [{ href: "/hardware", label: "Browse the store" }, { href: waLink(whatsapp, "Hello, I would like advice on equipment for my building."), label: "Ask on WhatsApp" }] },
+  { id: "dining", name: "Dining room", title: "Take the order at the table", text: "The waiter app sends each order straight to the kitchen. An access point on the ceiling keeps staff phones and guests online.",
+    products: [...item("huawei-ap371-213", "Ceiling access point"), ...item("tp-link-deco-x10-3-pack-260", "Mesh Wi-Fi, three units")], links: [{ href: "/software/selling#tables", label: "See the waiter app" }, { href: "/hardware/c/wifi", label: "Shop Wi-Fi" }] },
+  { id: "counter", name: "Counter", title: "Get paid at the counter", text: "Record cash, mobile money or card, and share the receipt. The till keeps selling when the internet drops.",
+    products: [...item("zkteco-zkp8012-111", "Receipt printer for the back office"), ...item("tp-link-tapo-tapo-l535e-353", "Smart bulb, for the lights above")], links: [{ href: "/software/selling#counter", label: "See the counter app" }, { href: "/hardware/c/it-pos", label: "Shop equipment" }] },
+  { id: "kitchen", name: "Kitchen", title: "Every order on one screen", text: "New tickets appear on the kitchen board with the oldest first. When a dish is ready, the waiter is told.",
+    products: [], links: [{ href: "/software/selling#kitchen", label: "See the kitchen board" }] },
+  { id: "office", name: "Office", title: "The whole business from one desk", text: "Sales post themselves to the books. Next to the desk, one cabinet powers the cameras and Wi-Fi and keeps the footage.",
+    products: [...item("sg3428mp", "28-port PoE switch"), ...item("hikvision-ds-7732nxi-k4-16p-403", "Video recorder")], links: [{ href: "/software/back-office", label: "See the back office" }, { href: "/hardware/c/switching", label: "Shop switches" }] },
+  { id: "together", name: "Everything", title: "One restaurant, one network", text: "Start with the till or do the whole building. Shops, offices and homes use the same equipment. Tell us what you have in mind and we help you choose.", products: [], links: [{ href: "/hardware", label: "Browse the store" }, { href: waLink(whatsapp, "Hello, I would like advice on DELVE POS and equipment for my building."), label: "Ask on WhatsApp" }] },
 ];
 const APPS = [
   { href: "/software/selling#counter", name: "Counter", text: "Ring up a sale, take cash or mobile money, share the receipt." }, { href: "/software/selling#tables", name: "Waiter app", text: "Take the order at the table and send it to the kitchen." },
@@ -36,7 +36,7 @@ const APPS = [
 export default function DelveHome() {
   return (
     <>
-      <HouseTour chapters={chapters(settings().whatsapp)} />
+      <RestaurantTour chapters={chapters(settings().whatsapp)} />
       <section className="home-soft"><div className="delve-wrap home-software">
         <div>
           <h2>Software for the counter, the kitchen and the books</h2>

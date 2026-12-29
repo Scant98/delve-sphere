@@ -90,6 +90,19 @@
 .tour-nav a:hover { color: var(--d-ink); }
 .tour-nav a[aria-current] { background: var(--d-signal); color: #10201c; }
 .tour-card, .tour-hero { scroll-margin-block: 20vh; }
+/* Frosted glass: the room shows through. All text on it is dark ink, which stays readable over the bright kitchen and the night view. */
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+  @media not (prefers-reduced-transparency: reduce) {
+    .tour-card, .tour-nav { border: 1px solid #ffffff8c; background: linear-gradient(150deg, #ffffffa8, #ffffff85); -webkit-backdrop-filter: blur(16px) saturate(1.5) brightness(1.08); backdrop-filter: blur(16px) saturate(1.5) brightness(1.08); box-shadow: 0 1.25rem 3rem #06170f3d, inset 0 1px #ffffffb3; }
+    .tour-card#together, .tour-nav { background: linear-gradient(150deg, #ffffffc7, #ffffffa8); }   /* seen over the night view */
+    .tour-card > p, .tour-card li a, .tour-nav a { color: #10201c; }
+    .tour-card ul, .tour-card li a { border-color: #13282333; }
+    .tour-card .tour-more { color: var(--d-ink); text-decoration: underline; text-decoration-color: #13282380; text-underline-offset: .25em; }
+    .tour-card .tour-more:hover { text-decoration-color: currentColor; }
+    .tour-photo { border-radius: .6rem; background: #fff; }
+    .tour-photo img { max-width: 3.4rem; max-height: 2.75rem; }
+  }
+}
 
 /* below the house */
 .home-soft { background: var(--d-soft); }

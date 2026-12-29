@@ -1,4 +1,4 @@
-// The house on phones: a walk rendered beforehand (scripts/capture-tour.mjs) and drawn as the page scrolls.
+// The restaurant on phones: a walk rendered beforehand (scripts/capture-tour.mjs) and drawn as the page scrolls.
 // Running the 3D there used more memory than a phone allows one page, which closed the tab.
 // The walk is a film that scrolling moves back and forth. Browsers that cannot decode it frame by frame get fewer frames, as pictures.
 
