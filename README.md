@@ -38,6 +38,8 @@ cd ../android && export JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64
 
 **Staff self-service** (web): link an individual login under People & pay. Staff use /login to see My work, their own shifts, time clock, payment status, payslips, contact details and leave requests. Owners and managers use Shifts & leave to schedule and review requests. See [SPEC §13](SPEC.md#13-staff-self-service-and-scheduling) and the [production safeguards](deploy/vps/README.md#protecting-employee-records).
 
+**Floor plan** (`/tables`): the restaurant from above, zone by zone, with live states and open bills. Choosing a table starts or opens its order in the web till (`/pos?table=…`, `?order=…`, `?pay=…`). Owners and managers place, turn, add and remove tables under **Edit layout**. English and Swahili, the same choice as the till.
+
 **Web till** (`/pos`, `SPEC.md` §6): the Android app's waiter, counter and kitchen screens in a browser, installable on iPhone, iPad and computers, in English and Swahili, and working offline. Texts come from the Android app (`node web/scripts/pos-text.mjs`). `/get-app` and **Get the app** in the back office offer both; `deploy/vps/package.sh` adds the signed APK from `dist/` to each release.
 
 **HR and attendance** (`SPEC.md` §12): link each person in People & pay to their till login; staff then clock in and out on the web `/clock` page or from the Android app menu. **Attendance** shows who is in, hours and days per person, and the days someone was not in, which a manager can record as leave (unpaid leave is cut by payroll).

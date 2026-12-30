@@ -14,7 +14,17 @@ export const productBody = z.object({
   categoryId: id, name: text(100), price: z.number().int().min(0).max(100_000_000),
   available: z.boolean().default(true), needsPrep: z.boolean().default(true),
 });
-export const tableBody = z.object({ name: text(30), seats: z.number().int().min(1).max(200), zone: optText(40), active: z.boolean().default(true) });
+const layoutFields = {
+  x: z.number().int().min(0).max(6000).nullish(), y: z.number().int().min(0).max(6000).nullish(),
+  rotation: z.union([z.literal(0), z.literal(90), z.literal(180), z.literal(270)]).optional(),
+  shape: z.enum(["round", "square", "rect"]).nullish(),
+};
+export const tableBody = z.object({ name: text(30), seats: z.number().int().min(1).max(200), zone: optText(40), active: z.boolean().default(true), ...layoutFields });
+/** One save of the floor-plan editor: every change, or none. */
+export const layoutBody = z.object({
+  tables: z.array(z.object({ id, name: text(30), seats: z.number().int().min(1).max(200), zone: optText(40), ...layoutFields })).max(300),
+  remove: z.array(id).max(300).default([]),
+}).refine((b) => new Set([...b.tables.map((t) => t.id), ...b.remove]).size === b.tables.length + b.remove.length, "duplicate tables");
 export const staffBody = z.object({
   name: text(60), username: z.string().trim().toLowerCase().regex(/^[a-z0-9._-]{3,32}$/, "username: 3-32 chars a-z 0-9 . _ -"),
   role: z.enum(["owner", "manager", "accountant", "cashier", "waiter", "kitchen"]), pin: pinSchema.optional(), active: z.boolean().default(true),
@@ -75,9 +85,30 @@ export function putTable(biz: BizRow, tid: string, b: z.infer<typeof tableBody>)
   const ex = owned("dining_tables", tid, biz);
   if (ex) run("UPDATE dining_tables SET name = ?, seats = ?, zone = ?, active = ?, archived = 0 WHERE id = ?", b.name, b.seats, b.zone ?? null, b01(b.active), tid);
   else run("INSERT INTO dining_tables (id, businessId, name, seats, zone, active) VALUES (?,?,?,?,?,?)", tid, biz.id, b.name, b.seats, b.zone ?? null, b01(b.active));
+  // Clients that know nothing of the floor plan leave these out, and the table keeps its place.
+  const place = { posX: b.x, posY: b.y, rotation: b.rotation, shape: b.shape };
+  for (const [col, v] of Object.entries(place)) if (v !== undefined) run(`UPDATE dining_tables SET ${col} = ? WHERE id = ?`, v, tid);
   const v = toTable(get("SELECT * FROM dining_tables WHERE id = ?", tid)!);
   emit(biz.id, "table", tid, v);
   return { view: v, created: !ex };
+}
+/**
+ * Saves the floor plan in one transaction. A table with an open or billing order may be moved or turned,
+ * but not removed, renamed, resized or sent to another zone: people are sitting at it and its check carries its name.
+ */
+export function putLayout(biz: BizRow, b: z.infer<typeof layoutBody>) {
+  const busy = (tid: string) => !!get("SELECT 1 FROM orders WHERE tableId = ? AND status IN ('open','billing')", tid);
+  const stop = (name: string) => conflict("table_busy", `Table ${name} has an open order. Close it first, then change the table.`);
+  for (const tid of b.remove) {
+    const t = mine("dining_tables", tid, biz);
+    if (busy(tid)) throw stop(t.name as string);
+    if (!t.archived) deleteTable(biz, tid);
+  }
+  return b.tables.map(({ id: tid, ...t }) => {
+    const ex = owned("dining_tables", tid, biz);
+    if (ex && (ex.name !== t.name || ex.seats !== t.seats || (ex.zone ?? null) !== (t.zone ?? null)) && busy(tid)) throw stop(ex.name as string);
+    return putTable(biz, tid, { ...t, active: true }).view;
+  });
 }
 export function deleteTable(biz: BizRow, tid: string) {
   mine("dining_tables", tid, biz);

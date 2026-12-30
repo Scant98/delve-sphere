@@ -316,4 +316,11 @@ CREATE TABLE activation (
   digest TEXT UNIQUE NOT NULL, expiresAt INTEGER NOT NULL
 );
 `,
+  // v8: floor plan. Middle of the table in centimetres from the top left of its zone; NULL = never placed.
+  `
+ALTER TABLE dining_tables ADD COLUMN posX INTEGER;
+ALTER TABLE dining_tables ADD COLUMN posY INTEGER;
+ALTER TABLE dining_tables ADD COLUMN rotation INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE dining_tables ADD COLUMN shape TEXT;
+`,
 ];

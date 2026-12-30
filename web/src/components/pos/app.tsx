@@ -1,7 +1,7 @@
 "use client";
 // The web till (/pos): the Android app's three jobs in a browser, for iPhones, iPads and computers. Installs to the home screen and works offline.
 import Image from "next/image";
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useContext, useEffect, useRef, useState, type FormEvent } from "react";
 import { fmtTime } from "@/lib/client";
 import { formatTzs } from "@/lib/money";
 import { isManager, type Op } from "@/lib/pos/ops";
@@ -12,7 +12,7 @@ import { ThemePicker } from "../theme";
 import { Button, cx, Loading, Modal, Notice } from "../ui";
 import { Counter } from "./counter";
 import { Kitchen } from "./kitchen";
-import { Ask, BIG, CLAIM, engine, forgetScreens, IconButton, INPUT, keep, kept, Say, screensOf, setLang, useKept, useLang, usePos, useT, windowId } from "./kit";
+import { Ask, BIG, CLAIM, engine, followLink, forgetScreens, IconButton, INPUT, keep, kept, Say, screensOf, setLang, useKept, useLang, usePos, useT, windowId } from "./kit";
 import { Waiter } from "./waiter";
 
 /** One window at a time holds the till, so the queue is never sent twice. */
@@ -107,7 +107,10 @@ function SignIn() {
 const JOB = { waiter: "waiter", cashier: "counter", kitchen: "kitchen" } as const;
 
 function Main() {
-  const t = useT(), v = usePos(), role = v.me!.role, b = v.business!, [picked, setPicked] = useKept<Module | null>("module", null), [menu, setMenu] = useState(false), [bad, setBad] = useState(false);
+  const v = usePos(), role = v.me!.role, b = v.business!, say = useContext(Say), [clear] = useState(() => followLink(role, b.modules));   // before the kept screens are read
+  const t = useT(), [picked, setPicked] = useKept<Module | null>("module", null), [menu, setMenu] = useState(false), [bad, setBad] = useState(false);
+  useEffect(() => { if (location.search) history.replaceState(null, "", location.pathname); }, []);   // a reload must not follow the link again
+  useEffect(() => { if (!clear) say(t("link_unsent"), true); }, [clear, say, t]);
   const mine: Module[] = isManager(role) ? b.modules : role in JOB ? b.modules.filter((m) => m === JOB[role as keyof typeof JOB]) : [];
   const now = mine.length === 1 ? mine[0] : mine.find((m) => m === picked);
   const [tone, text] = v.conn === "offline" ? ["bg-warn", v.pending ? t("conn_offline_pending", v.pending) : t("conn_offline")] : v.conn === "connecting" ? ["bg-signal", t("conn_connecting")] : ["bg-teal-hi", v.pending ? t("conn_syncing", v.pending) : t("conn_live")];

@@ -548,6 +548,42 @@ describe("catalog, business settings, reports", () => {
     assert.ok(!(await api.get("/snapshot", t.owner)).body.tables.some((x: any) => x.id === tid));
   });
 
+  it("floor plan: one save for every change, kept by clients that know nothing of it, and busy tables stay as they are", async () => {
+    const t = await tenant(api, "restaurant", "Floor Co"), other = await tenant(api, "restaurant", "Floor Other");
+    const tables = async () => (await api.get("/snapshot", t.owner)).body.tables as any[];
+    const row = (x: any, more = {}) => ({ id: x.id, name: x.name, seats: x.seats, zone: x.zone ?? null, ...more });
+    const [a, b, c] = await tables(), fresh = uuid(), seq0 = (await api.get("/snapshot", t.owner)).body.seq;
+    assert.equal(a.x, undefined); assert.equal(a.rotation, undefined);
+    // roles
+    for (const who of [t.waiter, t.cashier, t.kitchen]) err(await api.put("/tables/layout", who, { tables: [row(a, { x: 100, y: 100 })] }), 403, "forbidden");
+    // move + turn + shape + add + remove together
+    const r = await api.put("/tables/layout", t.manager, { tables: [row(a, { x: 300, y: 200, rotation: 90, shape: "square" }), { id: fresh, name: "T99", seats: 8, zone: "Roof", x: 400, y: 400 }], remove: [b.id] });
+    ok(r); assert.equal(r.body.tables.length, 2); assert.ok(r.body.seq > seq0);
+    let now = await tables();
+    assert.deepEqual((({ x, y, rotation, shape }) => ({ x, y, rotation, shape }))(now.find((x) => x.id === a.id)), { x: 300, y: 200, rotation: 90, shape: "square" });
+    assert.ok(now.some((x) => x.id === fresh && x.zone === "Roof")); assert.ok(!now.some((x) => x.id === b.id));
+    const evs = (await api.get(`/events?since=${seq0}&format=json`, t.owner)).body.events as any[];
+    assert.deepEqual(evs.map((e) => e.type).sort(), ["table.deleted", "table.upserted", "table.upserted"]);
+    // the old form of the request (name and seats only) must not lose the place; null clears it
+    ok(await api.put(`/tables/${a.id}`, t.manager, { name: a.name, seats: 3 }));
+    assert.equal((await tables()).find((x) => x.id === a.id).x, 300);
+    ok(await api.put(`/tables/${a.id}`, t.manager, { name: a.name, seats: 3, x: null, y: null }));
+    assert.equal((await tables()).find((x) => x.id === a.id).x, undefined);
+    // a table in use: may be moved, may not be renamed, resized, sent to another zone or removed, and then nothing of the save is kept
+    ok(await api.post("/orders", t.waiter, { id: uuid(), type: "dine_in", tableId: c.id, items: [item(t, "Soda")] }), 201);
+    ok(await api.put("/tables/layout", t.manager, { tables: [row(c, { x: 500, y: 300 })] }));
+    for (const bad of [{ tables: [row(a, { name: "Changed" }), row(c, { name: "X" })] }, { tables: [row(c, { seats: 9 })] }, { tables: [row(c, { zone: "Elsewhere" })] }, { tables: [row(a, { name: "Changed" })], remove: [c.id] }])
+      err(await api.put("/tables/layout", t.manager, bad), 409, "table_busy");
+    now = await tables();
+    assert.ok(!now.some((x) => x.name === "Changed")); assert.equal(now.find((x) => x.id === c.id).x, 500);
+    // bad input and other businesses
+    err(await api.put("/tables/layout", t.manager, { tables: [row(a, { rotation: 45 })] }), 400, "invalid");
+    err(await api.put("/tables/layout", t.manager, { tables: [row(a, { x: -5, y: 1 })] }), 400, "invalid");
+    err(await api.put("/tables/layout", t.manager, { tables: [row(a)], remove: [a.id] }), 400, "invalid");
+    err(await api.put("/tables/layout", other.manager, { tables: [row(a)] }), 409, "id_conflict");
+    err(await api.put("/tables/layout", other.manager, { tables: [], remove: [a.id] }), 404, "not_found");
+  });
+
   it("PATCH /business updates profile fields and clears them with null/empty", async () => {
     const t = await tenant(api, "restaurant", "Profile Co");
     const r = await api.patch("/business", t.manager, { tin: "111-222-333", vrn: "40-000000-X", address: "Mikocheni", phone: "+255700000000", receiptFooter: "Asante!" });

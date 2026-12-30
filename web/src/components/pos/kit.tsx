@@ -5,7 +5,7 @@ import { FIRST, PosEngine } from "@/lib/pos/engine";
 import { Rejected } from "@/lib/pos/ops";
 import { hasText, translator, type Lang } from "@/lib/pos/text";
 import { uuid } from "@/lib/client";
-import type { Order } from "@/lib/types";
+import type { Module, Order, Role } from "@/lib/types";
 import { Button, cx, Modal } from "../ui";
 
 // Each call goes to the real storage. Where it is blocked or full, saving throws and the engine refuses the command: a sale kept only in memory would vanish.
@@ -35,6 +35,29 @@ const mine = () => `delve_pos_ui_${engine().view().me?.id ?? ""}_`;
 export function useKept<V>(key: string, empty: V) {
   const [name] = useState(() => mine() + key), [v, set] = useState<V>(() => kept(name, empty));
   return [v, (n: V) => { set(n); keep(name, n); }] as const;
+}
+/**
+ * Opens the till at what a back-office page asked for: /pos?table=<id> (its order, or a new one), &new=1 (another check), ?order=<id>, ?pay=<id>.
+ * It only sets which screen the till shows, so a wrong or old link can never change an order. False when an unsent order is in the way.
+ */
+export function followLink(role: Role, modules: Module[]): boolean {
+  if (typeof window === "undefined") return true;
+  const q = new URLSearchParams(location.search), table = q.get("table"), order = q.get("order"), pay = q.get("pay");
+  if (!table && !order && !pay) return true;
+  const boss = role === "owner" || role === "manager", v = engine().view(), at = mine() + "at";
+  if (pay) {
+    if (modules.includes("counter") && (boss || role === "cashier")) { keep(mine() + "module", "counter"); keep(mine() + "paying", pay); }
+    return true;
+  }
+  if (!modules.includes("waiter") || !(boss || role === "waiter")) return true;
+  const was = kept<{ orderId?: string; tableId?: string } | null>(at, null), unsent = kept<unknown[]>(mine() + "order", []).length > 0 && !!was && !was.orderId;
+  keep(mine() + "module", "waiter");
+  if (unsent) return !!table && was.tableId === table;   // the same table: carry on with it
+  const here = v.orders.filter((o) => o.tableId === table && (o.status === "open" || o.status === "billing"));
+  if (order) keep(at, { orderId: order, tableId: v.orders.find((o) => o.id === order)?.tableId ?? table ?? undefined, type: v.orders.find((o) => o.id === order)?.type ?? "dine_in" });
+  else if (q.has("new") || !here.length) keep(at, { tableId: table, type: "dine_in" });
+  else keep(at, here.length === 1 ? { orderId: here[0].id, tableId: table, type: "dine_in" } : null);
+  return true;
 }
 export const forgetScreens = (prefix: string) => { try { for (const k of Object.keys(localStorage)) if (k.startsWith(prefix)) localStorage.removeItem(k); } catch { /* nothing kept */ } };
 export const screensOf = mine;

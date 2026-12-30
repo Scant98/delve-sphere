@@ -12,3 +12,6 @@ Furniture, lamps, bottles, pans, plants, surface pictures and the garden photogr
   Licence: CC0 (public domain). Changes: simplified and made smaller.
 
 The building, the trees, the kitchen and bar equipment, the food and the signs were made for this page.
+
+Tables page (back office): /floor/floor-oak.webp is the same Poly Haven laminate (CC0), made lighter.
+The tables and chairs in /floor/ are DELVE's own pictures.

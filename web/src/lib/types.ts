@@ -20,7 +20,13 @@ export interface Business {
 export interface Staff { id: string; name: string; username: string; role: Role; active: boolean }
 export interface Category { id: string; name: string; sort: number }
 export interface Product { id: string; categoryId: string; name: string; price: number; available: boolean; needsPrep: boolean }
-export interface Table { id: string; name: string; seats: number; zone?: string; active: boolean }
+export type TableShape = "round" | "square" | "rect";
+export interface Table {
+  id: string; name: string; seats: number; zone?: string; active: boolean;
+  x?: number; y?: number;            // floor plan: middle of the table, cm from the zone's top left; absent = never placed
+  rotation?: 0 | 90 | 180 | 270;     // absent = 0
+  shape?: TableShape;                // absent = follows the seats
+}
 export interface OrderItem {
   id: string; productId: string; name: string; unitPrice: number; qty: number; note?: string;
   status: ItemStatus; voided: boolean; sentAt?: number;

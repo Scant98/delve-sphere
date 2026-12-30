@@ -2,7 +2,7 @@
 import app from "./app-text.json" with { type: "json" };
 
 export type Lang = "en" | "sw";
-const WEB = {
+const WEB: Record<Lang, Record<string, string>> = {
   en: {
     menu: "Menu", language: "Language", print: "Print", copied: "Copied. You can paste it anywhere.", back_office: "Back office", my_work: "My work: shifts, pay and leave",
     elsewhere: "DELVE POS is open in another window", elsewhere_body: "Only one window at a time can sell on this device, so nothing is sent twice.", use_here: "Use it here",
@@ -14,6 +14,20 @@ const WEB = {
     err_offline: "Cannot reach the server. Check the internet connection, then try again.",
     err_server: "The server has a problem. Try again in a moment.", access_paused: "This business's DELVE service is paused. Contact DELVE to turn it on again. Sales already recorded on this device are kept.",
     no_modules: "This account is for the back office: books, reports and attendance.", need_code: "New here? Your manager gives you the business code, your username and your PIN.",
+    // Floor plan (/tables)
+    fp_title: "Tables", "fp_count.one": "%1$d table", "fp_count.other": "%1$d tables", fp_plan: "Floor plan", fp_list: "List", fp_view: "View", fp_edit: "Edit layout", fp_remove_now: "Remove table %1$s now? Past orders keep their history.", fp_retail: "Tables are not used in a retail business.",
+    fp_none: "No tables yet.", fp_none_edit: "No tables yet. Add the first one.", fp_none_zone: "No tables here yet.", fp_areas: "Areas", fp_status: "Status", fp_free: "Free", fp_occupied: "Occupied", fp_billing: "Bill asked",
+    fp_ready: "Ready to serve", fp_open_value: "Open bills", fp_auto: "Tables without a saved place are set out in rows. Choose Edit layout to match your room.", fp_zoom_in: "Zoom in", fp_zoom_out: "Zoom out",
+    fp_fit: "Fit to view", fp_plan_label: "Floor plan, %1$s", fp_close: "Close", fp_details: "Table %1$s", fp_start: "Start order", fp_open_order: "Open order", fp_take_payment: "Take payment", fp_add_check: "Add another check",
+    fp_view_only: "You can look at tables here. Orders are taken by the owner, managers and waiters.", "fp_items.one": "%1$d item", "fp_items.other": "%1$d items", fp_no_checks: "No open orders at this table.",
+    fp_editing: "Editing layout", fp_saved_all: "No changes yet", "fp_unsaved.one": "%1$d unsaved change", "fp_unsaved.other": "%1$d unsaved changes", fp_auto_unsaved: "Automatic places not saved yet", fp_save: "Save layout",
+    fp_saving: "Saving…", fp_saved: "Layout saved.", fp_save_failed: "Not saved. Your changes are still here.", fp_leave_title: "Discard your changes?", fp_leave_text: "The layout changes you made have not been saved.",
+    fp_discard: "Discard changes", fp_keep: "Keep editing", fp_add: "Add table", fp_pick: "Choose a table to change it, or drag it to where it stands.", fp_name: "Table name", fp_seats: "Seats", fp_area: "Area",
+    fp_area_hint: "For example Ndani or Nje. A new name makes a new area.", fp_shape: "Shape", fp_shape_auto: "By seats", fp_round: "Round", fp_square: "Square", fp_rect: "Long", fp_rotate: "Turn", fp_remove: "Remove table",
+    fp_remove_text: "Table %1$s leaves the floor plan when you save. Past orders keep their history.", fp_locked: "In use", fp_locked_text: "Table %1$s has an open order, so it cannot be changed. Close the order first.",
+    fp_overlap: "Another table is there.", fp_no_art: "There is no picture for this shape with this many seats, so a plain table is shown.", fp_name_missing: "Write a name.", fp_name_used: "Another table has this name.",
+    fp_seats_bad: "Seats must be 1 to 200.", fp_fix_first: "Fix the tables marked in red first.", fp_no_room: "Move the tables that overlap first.", fp_move_help: "Arrow keys move the table. R turns it.", fp_col_name: "Name",
+    fp_col_status: "Status", fp_col_actions: "Actions", fp_change: "Edit", fp_hidden: "Show only: %1$s", link_unsent: "There is an order here that was not sent. Finish or discard it first, then open the table again.",
   },
   sw: {
     menu: "Menyu", language: "Lugha", print: "Chapisha", copied: "Imenakiliwa. Unaweza kuibandika popote.", back_office: "Ofisi ya nyuma", my_work: "Kazi yangu: zamu, malipo na likizo",
@@ -26,6 +40,22 @@ const WEB = {
     err_offline: "Seva haipatikani. Angalia intaneti, kisha ujaribu tena.",
     err_server: "Seva ina hitilafu. Jaribu tena baada ya muda mfupi.", access_paused: "Huduma ya DELVE kwa biashara hii imesitishwa. Wasiliana na DELVE ili iwashwe tena. Mauzo yaliyorekodiwa kwenye kifaa hiki yamehifadhiwa.",
     no_modules: "Akaunti hii ni ya ofisi ya nyuma: hesabu, ripoti na mahudhurio.", need_code: "Mgeni hapa? Meneja wako anakupa msimbo wa biashara, jina la mtumiaji na PIN.",
+    // Floor plan (/tables)
+    fp_title: "Meza", "fp_count.one": "Meza %1$d", "fp_count.other": "Meza %1$d", fp_plan: "Ramani ya meza", fp_list: "Orodha", fp_view: "Mwonekano", fp_edit: "Badili mpangilio",
+    fp_remove_now: "Uondoe meza %1$s sasa? Oda za zamani zitabaki na historia yake.", fp_retail: "Meza hazitumiki kwenye biashara ya rejareja.", fp_none: "Hakuna meza bado.", fp_none_edit: "Hakuna meza bado. Ongeza ya kwanza.", fp_none_zone: "Hakuna meza hapa bado.", fp_areas: "Maeneo", fp_status: "Hali",
+    fp_free: "Wazi", fp_occupied: "Ina wateja", fp_billing: "Bili imeombwa", fp_ready: "Tayari kuhudumiwa", fp_open_value: "Bili zilizo wazi",
+    fp_auto: "Meza ambazo hazijahifadhiwa mahali zimepangwa kwa mistari. Chagua Badili mpangilio ili zifanane na chumba chako.", fp_zoom_in: "Kuza", fp_zoom_out: "Punguza", fp_fit: "Onyesha zote",
+    fp_plan_label: "Ramani ya meza, %1$s", fp_close: "Funga", fp_details: "Meza %1$s", fp_start: "Anza oda", fp_open_order: "Fungua oda", fp_take_payment: "Pokea malipo", fp_add_check: "Ongeza bili nyingine",
+    fp_view_only: "Hapa unaweza kuangalia meza tu. Oda huchukuliwa na mmiliki, mameneja na wahudumu.", "fp_items.one": "Bidhaa %1$d", "fp_items.other": "Bidhaa %1$d", fp_no_checks: "Hakuna oda iliyo wazi kwenye meza hii.",
+    fp_editing: "Unabadili mpangilio", fp_saved_all: "Hakuna mabadiliko bado", "fp_unsaved.one": "Badiliko %1$d halijahifadhiwa", "fp_unsaved.other": "Mabadiliko %1$d hayajahifadhiwa",
+    fp_auto_unsaved: "Mpangilio wa moja kwa moja haujahifadhiwa", fp_save: "Hifadhi mpangilio", fp_saving: "Inahifadhi…", fp_saved: "Mpangilio umehifadhiwa.", fp_save_failed: "Haikuhifadhiwa. Mabadiliko yako bado yapo.",
+    fp_leave_title: "Uache mabadiliko yako?", fp_leave_text: "Mabadiliko ya mpangilio uliyofanya hayajahifadhiwa.", fp_discard: "Acha mabadiliko", fp_keep: "Endelea kubadili", fp_add: "Ongeza meza",
+    fp_pick: "Chagua meza kuibadili, au iburute hadi mahali ilipo.", fp_name: "Jina la meza", fp_seats: "Viti", fp_area: "Eneo", fp_area_hint: "Kwa mfano Ndani au Nje. Jina jipya huanzisha eneo jipya.", fp_shape: "Umbo",
+    fp_shape_auto: "Kulingana na viti", fp_round: "Duara", fp_square: "Mraba", fp_rect: "Ndefu", fp_rotate: "Zungusha", fp_remove: "Ondoa meza",
+    fp_remove_text: "Meza %1$s itaondoka kwenye ramani ukihifadhi. Oda za zamani zitabaki na historia yake.", fp_locked: "Inatumika", fp_locked_text: "Meza %1$s ina oda iliyo wazi, hivyo haiwezi kubadilishwa. Funga oda kwanza.",
+    fp_overlap: "Kuna meza nyingine hapo.", fp_no_art: "Hakuna picha ya umbo hili lenye idadi hii ya viti, hivyo inaonyeshwa meza ya kawaida.", fp_name_missing: "Andika jina.", fp_name_used: "Meza nyingine ina jina hili.",
+    fp_seats_bad: "Viti viwe 1 hadi 200.", fp_fix_first: "Rekebisha kwanza meza zenye alama nyekundu.", fp_no_room: "Sogeza kwanza meza zinazopandana.", fp_move_help: "Vitufe vya mishale husogeza meza. R huizungusha.",
+    fp_col_name: "Jina", fp_col_status: "Hali", fp_col_actions: "Vitendo", fp_change: "Badili", fp_hidden: "Onyesha tu: %1$s", link_unsent: "Kuna oda hapa ambayo haijatumwa. Imalize au uiache kwanza, kisha ufungue meza tena.",
   },
 };
 const ALL: Record<Lang, Record<string, string>> = { en: { ...app.en, ...WEB.en }, sw: { ...app.sw, ...WEB.sw } };
