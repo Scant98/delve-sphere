@@ -55,6 +55,7 @@ Payment    { id, method, amount, reference?, staffId, createdAt }
 ## 5. Endpoints (role in brackets; owner ⊃ manager ⊃ cashier/waiter/kitchen for admin things only)
 **Auth / identity**
 - `POST /auth/login {businessCode, username, pin}` → `{token, staff, business}` (+ sets cookie). PIN = 4–8 digits, stored with scrypt/bcrypt-class hash. Rate limit: 5 failures / 15 min per (businessCode+username) and per IP → 429. Same error for unknown business/user/bad PIN.
+- `POST /auth/activate/check {businessCode, username, credential}` → `{owner, name, vertical, expiresAt}`: whose activation key this is, without using it up. `POST /auth/activate {…, pin}` uses it once and sets the owner's PIN. Any wrong detail → the same 403.
 - `POST /auth/logout` · `GET /me` → `{staff, business}`
 - `POST /businesses` (header `x-provision-key` must equal env `PROVISION_KEY`; constant-time compare) `{name, vertical, owner:{name, username, pin}, sampleData?: bool}` → `{business, token}`; generates a 6-char uppercase business `code` (no 0/O/1/I). `sampleData` seeds a sample menu (+ tables for restaurant).
 **Sync** [any staff]
