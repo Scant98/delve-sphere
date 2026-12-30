@@ -62,7 +62,7 @@ function Menu({ lines, onAdd, locked }: { lines: OrderItem[]; onAdd: (p: Product
                         <span className="tnum whitespace-nowrap text-teal-hi">{formatTzs(p.price)}</span>
                         {!p.available ? <span className="text-xs text-crit">{t("product_unavailable")}</span> : p.needsPrep && v.business?.modules.includes("kitchen") && <span className="text-xs text-signal">{t("product_needs_prep")}</span>}
                       </span>
-                      <DishPic name={p.name} className="-mr-1.5 -mb-1.5 aspect-square w-18 min-w-0" />
+                      <DishPic productId={p.id} name={p.name} className="-mr-1.5 -mb-1.5 aspect-square w-18 min-w-0" />
                     </span>
                   </button>
                 </li>
@@ -95,7 +95,7 @@ function Lines({ lines, canVoidSent, actions }: { lines: OrderItem[]; canVoidSen
         {drafts.map((l) => (
           <li key={l.id} className="py-2">
             <div className="flex items-center gap-1">
-              <DishThumb name={l.name} among={lines} className="mr-1 hidden size-11 @min-[19rem]:block" />
+              <DishThumb line={l} among={lines} className="mr-1 hidden size-11 @min-[19rem]:block" />
               <div className="min-w-0 flex-1"><p className="leading-snug font-medium">{l.name}</p><p className="tnum text-sm text-signal">{formatTzs(l.unitPrice)}</p></div>
               <IconButton icon="minus" label={`${t("qty_decrease")}: ${l.name}`} onClick={() => actions.qty(l, l.qty - 1)} className="border border-line" />
               <span className="tnum min-w-9 text-center text-lg font-semibold" aria-live="polite">{l.qty}</span>
@@ -114,7 +114,7 @@ function Lines({ lines, canVoidSent, actions }: { lines: OrderItem[]; canVoidSen
         {sent.map((l) => (
           <li key={l.id} className="py-2">
             <div className="flex items-center gap-2">
-              <DishThumb name={l.name} among={lines} className="hidden size-11 @min-[19rem]:block" />
+              <DishThumb line={l} among={lines} className="hidden size-11 @min-[19rem]:block" />
               <div className="min-w-0 flex-1"><p className="leading-snug font-medium"><span className="tnum text-teal-hi">{l.qty}×</span> {l.name}</p>{l.note && <p className="text-sm text-warn">{t("note_prefix", l.note)}</p>}</div>
               <div className="text-right"><p className="tnum font-medium">{formatTzs(l.unitPrice * l.qty)}</p><ItemBadge s={l.status} /></div>
               {canVoidSent && l.status !== "served" ? <IconButton icon="bin" label={`${t("action_void")}: ${l.name}`} onClick={() => setVoidOf(l)} /> : <span className="px-3 text-signal" title={t("item_locked")}><Icon d="lock" className="size-4" /></span>}

@@ -323,4 +323,13 @@ ALTER TABLE dining_tables ADD COLUMN posY INTEGER;
 ALTER TABLE dining_tables ADD COLUMN rotation INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE dining_tables ADD COLUMN shape TEXT;
 `,
+  // v9: a business's own dish photographs. products.picture changes with every new photograph; the bytes stay out of snapshots and events.
+  `
+ALTER TABLE products ADD COLUMN picture TEXT;
+CREATE TABLE product_pictures (
+  productId TEXT PRIMARY KEY REFERENCES products(id) ON DELETE CASCADE,
+  businessId TEXT NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
+  data BLOB NOT NULL, small BLOB NOT NULL, createdAt INTEGER NOT NULL
+);
+`,
 ];

@@ -53,12 +53,19 @@ test("split and customer restore preserve business records without copying other
       assert.deepEqual(db.prepare("PRAGMA foreign_key_check").all(),[]);
       db.close();
     }
+    // a dish photograph lives in the customer's own file, so a backup carries it and a restore brings it back
+    const photo = new DatabaseSync(file(a)), dish = randomUUID();
+    photo.prepare("INSERT INTO categories(id,businessId,name) VALUES(?,?,'Food')").run(dish,a);
+    photo.prepare("INSERT INTO products(id,businessId,categoryId,name,price,picture) VALUES(?,?,?,'Pilau',6000,'v1')").run(dish,a,dish);
+    photo.prepare("INSERT INTO product_pictures(productId,businessId,data,small,createdAt) VALUES(?,?,?,?,1)").run(dish,a,Buffer.from("full"),Buffer.from("small"));
+    photo.close();
     const set = tool("../deploy/vps/backup.mjs","ALPHA");
     assert.deepEqual(readdirSync(join(set,"customers")).filter(s=>s.endsWith(".db")),[a+".db"]);
     const snap = join(set,"customers",a+".db");
     assert.throws(() => tool("scripts/databases.ts","restore","BRAVO",snap));
     const live = new DatabaseSync(file(a));
     live.exec("UPDATE businesses SET name='Renamed'");
+    live.exec("DELETE FROM product_pictures; UPDATE products SET picture=NULL");
     live.close();
     tool("scripts/databases.ts","restore","ALPHA",snap);
     const generation = String(registry.prepare("SELECT generation FROM customers WHERE id=?").get(a)?.generation);
@@ -68,6 +75,8 @@ test("split and customer restore preserve business records without copying other
     const restored = new DatabaseSync(file(generation), {readOnly:true});
     assert.equal(restored.prepare("SELECT name FROM businesses").get()?.name,"ALPHA");
     assert.equal(restored.prepare("SELECT COUNT(*) n FROM sessions").get()?.n,0);
+    assert.equal(restored.prepare("SELECT picture FROM products").get()?.picture,"v1");
+    assert.equal(Buffer.from(restored.prepare("SELECT data FROM product_pictures").get()?.data as Uint8Array).toString(),"full");
     restored.close();
     registry.close();
   } finally { rmSync(root, {recursive:true,force:true}); }

@@ -44,7 +44,7 @@ export function Kitchen() {
                     {o.customerName && <p className="text-sm text-signal">{o.customerName}</p>}
                     {o.note && <p className="text-warn">{t("ticket_order_note", o.note)}</p>}
                     <ul className="@container my-2 divide-y divide-line">{items.map((i) => (
-                      <li key={i.id} className="flex items-center justify-between gap-2 py-1.5"><DishThumb name={i.name} among={items} className="hidden size-12 @min-[17rem]:block" /><div className="min-w-0 flex-1"><p className="text-lg leading-snug font-medium"><span className="tnum text-teal-hi">{i.qty}×</span> {i.name}</p>{i.note && <p className="font-medium text-warn">{i.note}</p>}</div>
+                      <li key={i.id} className="flex items-center justify-between gap-2 py-1.5"><DishThumb line={i} among={items} className="hidden size-12 @min-[17rem]:block" /><div className="min-w-0 flex-1"><p className="text-lg leading-snug font-medium"><span className="tnum text-teal-hi">{i.qty}×</span> {i.name}</p>{i.note && <p className="font-medium text-warn">{i.note}</p>}</div>
                         {s !== "ready" && items.length > 1 && <Button className="min-h-12" onClick={() => move(o, [i])} aria-label={`${t(s === "new" ? "action_start" : "action_ready")}: ${i.name}`}>{t(s === "new" ? "action_start" : "action_ready")}</Button>}</li>
                     ))}</ul>
                     {s === "ready" ? <p className="text-sm text-signal">{t("ticket_waiting_waiter")}</p>

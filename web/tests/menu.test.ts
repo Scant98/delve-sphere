@@ -2,7 +2,7 @@
 import { it } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { dishPhoto, dishPhotoSmall } from "../src/lib/dish-photos.ts";
+import { dishPhoto, dishPhotoSmall, ownPhoto } from "../src/lib/dish-photos.ts";
 import { hasText, translator } from "../src/lib/pos/text.ts";
 
 it("gives a photograph only to the dish it shows", () => {
@@ -21,4 +21,7 @@ it("has a small copy of every photograph, and the till keeps them all for offlin
   assert.deepEqual(dir("../public/menu/small/"), full);
   assert.deepEqual((JSON.parse(/DISHES = (\[.*?\])/.exec(sw)![1]) as string[]).map((n) => `${n}.webp`).sort(), full);
   assert.equal(dishPhotoSmall("Pilau"), "/menu/small/pilau-nyama.webp"); assert.equal(dishPhotoSmall("Serengeti"), undefined);
+});
+it("a business's own photograph has an address that changes with every new one", () => {
+  assert.equal(ownPhoto({ id: "a" }), undefined); assert.equal(ownPhoto({ id: "a", picture: "1" }), "/api/v1/products/a/picture?v=1"); assert.equal(ownPhoto({ id: "a", picture: "2" }, true), "/api/v1/products/a/picture?v=2&size=small");
 });

@@ -755,6 +755,38 @@ describe("order discounts (SPEC §3, §5)", () => {
   });
 });
 
+describe("dish photographs", () => {
+  const send = (id: string, token: string, body: Uint8Array | string) => fetch(`${srv.base}/api/v1/products/${id}/picture`, { method: "PUT", headers: { authorization: `Bearer ${token}`, "content-type": "image/jpeg" }, body: body as BodyInit });
+  const load = (id: string, token: string, q = "") => fetch(`${srv.base}/api/v1/products/${id}/picture${q}`, { headers: { authorization: `Bearer ${token}` } });
+  const make = async (w: number, h: number, alpha = false) => { const s = (await import("sharp")).default({ create: { width: w, height: h, channels: 4, background: { r: 200, g: 90, b: 20, alpha: alpha ? 0 : 1 } } }); return new Uint8Array(await (alpha ? s.png() : s.withExif({ IFD0: { Copyright: "secret-place" } }).jpeg()).toBuffer()); };
+  it("a manager adds, changes and removes one; every screen learns of it; other businesses never see it", async () => {
+    const t = await tenant(api, "restaurant", "Photo Grill"), sharp = (await import("sharp")).default, snap = async () => (await api.get("/snapshot", t.waiter)).body, p = (await snap()).products[0];
+    assert.equal(p.picture, undefined);
+    const seq = (await snap()).seq, r = await send(p.id, t.manager, await make(1600, 900)), v = await r.json() as any;
+    assert.equal(r.status, 200); assert.ok(v.picture); assert.equal(v.price, p.price);
+    const s = await snap(); assert.equal(s.products.find((x: any) => x.id === p.id).picture, v.picture); assert.ok(JSON.stringify(s).length < 200_000);
+    const ev = (await api.get(`/events?since=${seq}&format=json`, t.waiter)).body.events; assert.equal(ev.length, 1); assert.equal(ev[0].type, "product.upserted"); assert.equal(ev[0].data.picture, v.picture);
+    const full = await load(p.id, t.waiter, `?v=${v.picture}`), bytes = Buffer.from(await full.arrayBuffer()), m = await sharp(bytes).metadata();
+    assert.equal(full.headers.get("content-type"), "image/webp"); assert.match(full.headers.get("cache-control")!, /private.*immutable/); assert.deepEqual([m.format, m.width, m.height, m.exif], ["webp", 800, 800, undefined]); assert.ok(!bytes.includes("secret-place"));
+    const small = await sharp(Buffer.from(await (await load(p.id, t.kitchen, `?v=${v.picture}&size=small`)).arrayBuffer())).metadata(); assert.equal(small.width, 192);
+    assert.match((await load(p.id, t.waiter, "?v=old")).headers.get("cache-control")!, /no-cache/);
+    // an ordinary edit, also from a client that knows nothing of photographs, keeps it
+    const e = await api.put(`/products/${p.id}`, t.manager, { categoryId: p.categoryId, name: "Renamed", price: 1234, available: true, needsPrep: true }); ok(e); assert.equal(e.body.picture, v.picture);
+    const again = await (await send(p.id, t.owner, await make(600, 300, true))).json() as any; assert.notEqual(again.picture, v.picture);
+    const cut = await sharp(Buffer.from(await (await load(p.id, t.waiter)).arrayBuffer())).metadata(); assert.deepEqual([cut.width, cut.height, cut.hasAlpha], [600, 600, true]);
+    for (const x of [t.waiter, t.cashier, t.kitchen]) { assert.equal((await send(p.id, x, await make(300, 300))).status, 403); err(await api.del(`/products/${p.id}/picture`, x), 403, "forbidden"); }
+    assert.equal((await load(p.id, B.manager)).status, 404); assert.equal((await send(p.id, B.manager, await make(300, 300))).status, 404); assert.equal((await fetch(`${srv.base}/api/v1/products/${p.id}/picture`)).status, 401);
+    const gone = await api.del(`/products/${p.id}/picture`, t.manager); ok(gone); assert.equal(gone.body.picture, undefined); assert.equal((await load(p.id, t.waiter)).status, 404);
+  });
+  it("refuses what is not a usable picture, and keeps the one there is", async () => {
+    const p = (await api.get("/snapshot", A.manager)).body.products[0], first = await (await send(p.id, A.manager, await make(400, 400))).json() as any;
+    for (const [body, status] of [["", 400], ["hello", 422], ['<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400"/>', 422], [await make(100, 400), 422], [new Uint8Array(4 * 1024 * 1024 + 1), 400]] as const) assert.equal((await send(p.id, A.manager, body)).status, status, String(body).slice(0, 20));
+    assert.equal((await send(uuid(), A.manager, await make(300, 300))).status, 404); assert.equal((await send("x", A.manager, await make(300, 300))).status, 400);
+    assert.equal((await api.get("/snapshot", A.manager)).body.products.find((x: any) => x.id === p.id).picture, first.picture);
+    ok(await api.del(`/products/${p.id}/picture`, A.manager));
+  });
+});
+
 describe("payment channels (business.paymentMethods)", () => {
   const ALL = ["cash", "mpesa", "tigopesa", "airtelmoney", "halopesa", "card"];
   it("defaults to all six; PATCH validates, normalises order, emits business.upserted; managers only", async () => {

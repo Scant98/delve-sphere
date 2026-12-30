@@ -1,12 +1,13 @@
 "use client";
 import "./white.css";
 import Image from "next/image";
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import type { Category, Product } from "@/lib/types";
-import { api, errMsg, uuid } from "@/lib/client";
-import { dishPhoto } from "@/lib/dish-photos";
+import { api, ApiRequestError, errMsg, uuid } from "@/lib/client";
+import { dishPhoto, ownPhoto } from "@/lib/dish-photos";
 import { formatTzs } from "@/lib/money";
 import { isManager } from "@/lib/pos/ops";
+import { shrinkPhoto } from "@/lib/shrink-photo";
 import { Icon, setLang, useLang, useT } from "./pos/kit";
 import { useStore } from "./store";
 import { Button, Confirm, cx, Empty, Field, Input, Modal, Notice, PageHeader, Select, Toggle } from "./ui";
@@ -15,6 +16,12 @@ type Edit = { kind: "product"; value: Partial<Product> } | { kind: "category"; v
 type Del = { kind: "product"; item: Product } | { kind: "category"; item: Category } | null;
 type Show = "any" | "on" | "off";
 const plain = (s: string) => s.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
+
+/** Sends an already shrunk photograph. Fails with the name of the text to show. */
+async function sendPhoto(id: string, photo: Blob) {
+  const res = await fetch(`/api/v1/products/${id}/picture`, { method: "PUT", body: photo, headers: { "content-type": photo.type }, credentials: "same-origin" }).catch(() => null);
+  if (!res?.ok) throw new Error(res?.status === 422 ? "mn_photo_small" : "mn_photo_failed");
+}
 
 export function MenuView() {
   const s = useStore(), t = useT(), lang = useLang(), boss = !!s.me && isManager(s.me.role), kitchen = !!s.business?.modules.includes("kitchen");
@@ -37,6 +44,16 @@ export function MenuView() {
       await api(`/products/${id}`, { method: "PUT", body: rest });
       if (patch.available !== undefined) setNote(t(patch.available ? "mn_is_on" : "mn_is_off", p.name));
     } catch (e) { setErr(errMsg(e)); }
+    setRowBusy(null);
+  }
+  /** Null takes the photograph away. */
+  async function photo(p: Product, file: File | null) {
+    setRowBusy(p.id); setErr(null);
+    try {
+      if (!file) await api(`/products/${p.id}/picture`, { method: "DELETE" });
+      else { const small = await shrinkPhoto(file); if (!small) throw new Error("mn_photo_bad"); await sendPhoto(p.id, small); }
+      setNote(t(file ? "mn_photo_saved" : "mn_photo_removed"));
+    } catch (e) { setErr(e instanceof ApiRequestError ? e.message : t((e as Error).message)); }
     setRowBusy(null);
   }
   async function remove() {
@@ -98,7 +115,7 @@ export function MenuView() {
       )}
       {note && <p role="status" className="white fixed inset-x-4 bottom-6 z-40 mx-auto w-fit rounded-xl border border-line px-4 py-3 text-sm font-medium shadow-xl">{note}</p>}
       {chosen && <Details key={chosen.id} p={chosen} cat={cats.find((c) => c.id === chosen.categoryId)?.name} kitchen={kitchen} boss={boss} busy={rowBusy === chosen.id} error={err} onClose={() => { setSel(null); setErr(null); }}
-        onChange={(patch) => change(chosen, patch)} onEdit={() => { setSel(null); setEdit({ kind: "product", value: chosen }); }} onDelete={() => { setSel(null); setErr(null); setDel({ kind: "product", item: chosen }); }} />}
+        onChange={(patch) => change(chosen, patch)} onPhoto={(f) => photo(chosen, f)} onEdit={() => { setSel(null); setEdit({ kind: "product", value: chosen }); }} onDelete={() => { setSel(null); setErr(null); setDel({ kind: "product", item: chosen }); }} />}
       {edit?.kind === "product" && <ProductForm initial={edit.value} cats={cats} onClose={() => setEdit(null)} />}
       {edit?.kind === "category" && <CategoryForm initial={edit.value} nextSort={Math.max(0, ...cats.map((c) => c.sort)) + 1} onClose={() => setEdit(null)} />}
       {del && (
@@ -111,7 +128,7 @@ export function MenuView() {
 
 /** One height for every card, and the price always in the same corner, so a column of prices can be read straight down. */
 function Dish({ p, on, kitchen, busy, onOpen, onSwitch }: { p: Product; on: boolean; kitchen: boolean; busy: boolean; onOpen: () => void; onSwitch?: (v: boolean) => void }) {
-  const t = useT(), photo = dishPhoto(p.name);
+  const t = useT(), mine = ownPhoto(p), photo = mine || dishPhoto(p.name);
   return (
     <li className={cx("group relative flex h-40 overflow-hidden rounded-2xl border bg-surface transition-shadow hover:shadow-[0_8px_24px_-12px_rgb(0_24_26/0.35)]", on ? "border-teal" : "border-line")}>
       <div className="flex min-w-0 flex-1 flex-col p-4">
@@ -126,21 +143,22 @@ function Dish({ p, on, kitchen, busy, onOpen, onSwitch }: { p: Product; on: bool
           <span className={p.available ? "text-signal" : "font-medium text-crit"}>{t(p.available ? "mn_available" : "product_unavailable")}</span>
         </div>
       </div>
-      {photo && <div className="relative w-36 shrink-0 bg-[radial-gradient(circle_at_50%_55%,#f1ede5,#faf8f4_70%)]"><Image src={photo} alt="" fill sizes="160px" className={cx("object-contain p-2.5 drop-shadow-[0_8px_8px_rgb(60_40_15/0.28)] transition-transform duration-300 group-hover:scale-[1.04]", !p.available && "opacity-45 grayscale")} /></div>}
+      {photo && <div className="relative w-36 shrink-0 bg-[radial-gradient(circle_at_50%_55%,#f1ede5,#faf8f4_70%)]"><Image key={photo} src={photo} alt="" fill sizes="160px" unoptimized={!!mine} className={cx(mine ? "object-cover" : "object-contain p-2.5 drop-shadow-[0_8px_8px_rgb(60_40_15/0.28)]", "transition-transform duration-300 group-hover:scale-[1.04]", !p.available && "opacity-45 grayscale")} /></div>}
     </li>
   );
 }
 
 /** Details beside the list on a wide screen, from the bottom on a narrow one. */
-function Details({ p, cat, kitchen, boss, busy, error, onClose, onChange, onEdit, onDelete }: { p: Product; cat?: string; kitchen: boolean; boss: boolean; busy: boolean; error: string | null; onClose: () => void; onChange: (v: Partial<Product>) => void; onEdit: () => void; onDelete: () => void }) {
-  const t = useT(), photo = dishPhoto(p.name);
+function Details({ p, cat, kitchen, boss, busy, error, onClose, onChange, onPhoto, onEdit, onDelete }: { p: Product; cat?: string; kitchen: boolean; boss: boolean; busy: boolean; error: string | null; onClose: () => void; onChange: (v: Partial<Product>) => void; onPhoto: (f: File | null) => void; onEdit: () => void; onDelete: () => void }) {
+  const t = useT(), mine = ownPhoto(p), photo = mine || dishPhoto(p.name);
   const line = (label: string, hint: string, on: boolean, set: (v: boolean) => void) => <div className="flex items-center justify-between gap-4 border-t border-line py-3"><p className="text-[15px] font-medium">{label}<span className="block text-xs font-normal text-signal">{hint}</span></p><Toggle label={label} checked={on} disabled={busy || !boss} onChange={set} /></div>;
   return (
     <Sheet label={p.name} onClose={onClose}>
-      {photo && <div className="relative -mx-5 -mt-5 mb-4 h-52 bg-[radial-gradient(circle_at_50%_55%,#efe9de,#faf8f4_72%)]"><Image src={photo} alt={p.name} fill sizes="400px" className={cx("object-contain p-3 drop-shadow-[0_12px_12px_rgb(60_40_15/0.3)]", !p.available && "opacity-45 grayscale")} /></div>}
+      {photo && <div className="relative -mx-5 -mt-5 mb-4 h-52 bg-[radial-gradient(circle_at_50%_55%,#efe9de,#faf8f4_72%)]"><Image key={photo} src={photo} alt={p.name} fill sizes="400px" unoptimized={!!mine} className={cx("object-contain", !mine && "p-3 drop-shadow-[0_12px_12px_rgb(60_40_15/0.3)]", !p.available && "opacity-45 grayscale")} /></div>}
       <p className="text-sm text-signal">{cat}</p>
       <h2 className="pr-10 text-2xl leading-tight font-semibold tracking-tight break-words">{p.name}</h2>
       <p className="tnum mt-1 text-xl font-semibold text-teal-hi">{formatTzs(p.price)} <span className="text-xs font-normal text-signal">{t("mn_vat")}</span></p>
+      {boss && <div className="mt-3 flex flex-wrap items-center gap-2"><PickPhoto busy={busy} label={t(photo ? "mn_photo_change" : "mn_photo_add")} onPick={onPhoto} />{mine && <Button variant="ghost" className="min-h-11 px-3" disabled={busy} onClick={() => onPhoto(null)}>{t("mn_photo_remove")}</Button>}<p className="w-full text-xs text-signal">{t("mn_photo_hint")}</p></div>}
       {error && <div className="mt-3"><Notice tone="crit">{error}</Notice></div>}
       <div className="mt-4 border-b border-line">
         {line(t("mn_available"), t("mn_available_hint"), p.available, (v) => onChange({ available: v }))}
@@ -148,6 +166,16 @@ function Details({ p, cat, kitchen, boss, busy, error, onClose, onChange, onEdit
       </div>
       {boss ? <div className="mt-5 grid grid-cols-[1fr_auto] gap-2"><Button variant="primary" className="fp-metal min-h-12" onClick={onEdit}>{t("mn_edit")}</Button><Button className="min-h-12 text-crit" onClick={onDelete}>{t("mn_delete")}</Button></div> : <p className="mt-4 text-sm text-signal">{t("mn_view_only")}</p>}
     </Sheet>
+  );
+}
+/** A button that opens the camera or the picture files. */
+function PickPhoto({ label, busy, onPick }: { label: string; busy: boolean; onPick: (f: File) => void }) {
+  const input = useRef<HTMLInputElement>(null), t = useT();
+  return (
+    <>
+      <Button className="min-h-11" busy={busy} onClick={() => input.current?.click()}>{label}</Button>
+      <input ref={input} type="file" accept="image/jpeg,image/png,image/webp" aria-label={t("mn_photo")} hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) onPick(f); }} />
+    </>
   );
 }
 function Sheet({ label, onClose, children }: { label: string; onClose: () => void; children: ReactNode }) {
@@ -167,6 +195,15 @@ function ProductForm({ initial, cats, onClose }: { initial: Partial<Product>; ca
   const t = useT(), [name, setName] = useState(initial.name ?? ""), [categoryId, setCategoryId] = useState(initial.categoryId ?? cats[0]?.id ?? ""), [price, setPrice] = useState(initial.price != null ? String(initial.price) : "");
   const [available, setAvailable] = useState(initial.available ?? true), [needsPrep, setNeedsPrep] = useState(initial.needsPrep ?? true);
   const [errors, setErrors] = useState<Record<string, string>>({}), [formErr, setFormErr] = useState<string | null>(null), [busy, setBusy] = useState(false);
+  const [id] = useState(() => initial.id ?? uuid());   // the same one on a second try, so a retry never makes a second product
+  const [photo, setPhoto] = useState<{ blob: Blob; url: string } | null>(null), [reading, setReading] = useState(false), now = initial.id ? ownPhoto({ id, picture: initial.picture }) || dishPhoto(initial.name ?? "") : undefined, shown = photo?.url ?? now;
+  useEffect(() => () => { if (photo) URL.revokeObjectURL(photo.url); }, [photo]);
+  async function pick(f: File) {
+    setReading(true); setFormErr(null);
+    const blob = await shrinkPhoto(f);
+    if (blob) setPhoto({ blob, url: URL.createObjectURL(blob) }); else setFormErr(t("mn_photo_bad"));
+    setReading(false);
+  }
   async function submit(e: FormEvent) {
     e.preventDefault();
     const er: Record<string, string> = {};
@@ -175,8 +212,10 @@ function ProductForm({ initial, cats, onClose }: { initial: Partial<Product>; ca
     setErrors(er);
     if (Object.keys(er).length) return;
     setBusy(true); setFormErr(null);
-    try { await api(`/products/${initial.id ?? uuid()}`, { method: "PUT", body: { categoryId, name: name.trim(), price: Number(price), available, needsPrep } }); onClose(); }
-    catch (x) { setFormErr(errMsg(x)); setBusy(false); }
+    try { await api(`/products/${id}`, { method: "PUT", body: { categoryId, name: name.trim(), price: Number(price), available, needsPrep } }); }
+    catch (x) { setFormErr(errMsg(x)); return setBusy(false); }
+    try { if (photo) await sendPhoto(id, photo.blob); onClose(); }
+    catch (x) { setFormErr(t((x as Error).message === "mn_photo_small" ? "mn_photo_small" : "mn_photo_after")); setBusy(false); }
   }
   return (
     <Modal title={t(initial.id ? "mn_edit_product" : "mn_new_product")} onClose={onClose}>
@@ -185,9 +224,14 @@ function ProductForm({ initial, cats, onClose }: { initial: Partial<Product>; ca
         <Field label={t("mn_name")} error={errors.name}>{(id, d) => <Input id={id} aria-describedby={d} value={name} onChange={(e) => setName(e.target.value)} maxLength={80} autoFocus />}</Field>
         <Field label={t("mn_category")}>{(id) => <Select id={id} value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>{cats.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</Select>}</Field>
         <Field label={t("mn_price")} error={errors.price}>{(id, d) => <Input id={id} aria-describedby={d} inputMode="numeric" value={price} onChange={(e) => setPrice(e.target.value.replace(/\D/g, ""))} />}</Field>
+        <div className="flex items-center gap-3">
+          {/* eslint-disable-next-line @next/next/no-img-element -- a picture still on this device */}
+          {shown && <img src={shown} alt={t("mn_photo")} className="size-20 shrink-0 rounded-xl border border-line object-cover" />}
+          <div className="min-w-0 space-y-1"><PickPhoto busy={reading} label={t(shown ? "mn_photo_change" : "mn_photo_add")} onPick={pick} /><p className="text-xs text-signal">{t("mn_photo_hint")}</p></div>
+        </div>
         <label className="flex items-center justify-between gap-3 text-sm"><span>{t("mn_available")}</span><Toggle label={t("mn_available")} checked={available} onChange={setAvailable} /></label>
         <label className="flex items-center justify-between gap-3 text-sm"><span>{t("mn_needs")}<span className="block text-xs text-signal">{t("mn_needs_hint")}</span></span><Toggle label={t("mn_needs")} checked={needsPrep} onChange={setNeedsPrep} /></label>
-        <div className="flex gap-2"><Button type="submit" variant="primary" busy={busy}>{t("action_save")}</Button><Button onClick={onClose}>{t("action_cancel")}</Button></div>
+        <div className="flex gap-2"><Button type="submit" variant="primary" busy={busy} disabled={reading}>{t("action_save")}</Button><Button onClick={onClose}>{t("action_cancel")}</Button></div>
       </form>
     </Modal>
   );

@@ -81,7 +81,7 @@ export function KitchenView() {
                         <ul className="@container divide-y divide-line">
                           {t.items.map((i) => (
                             <li key={i.id} className="flex items-center justify-between gap-3 py-2">
-                              <DishThumb name={i.name} among={t.items} className="hidden size-11 @min-[15rem]:block" />
+                              <DishThumb line={i} among={t.items} className="hidden size-11 @min-[15rem]:block" />
                               <div className="min-w-0 flex-1">
                                 <p className="font-medium"><span className="tnum text-teal-hi">{i.qty}×</span> {i.name}</p>
                                 {i.note && <p className="text-sm text-warn">{i.note}</p>}

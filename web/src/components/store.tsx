@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useReducer,
 import { useRouter } from "next/navigation";
 import { BACK_OFFICE, type Business, type Category, type ChangeEvent, type Order, type Product, type Snapshot, type Staff, type Table } from "@/lib/types";
 import { api, ApiRequestError, errMsg, PAUSED } from "@/lib/client";
+import { Dishes } from "./dish";
 
 export type Conn = "connecting" | "live" | "reconnecting";
 interface Data {
@@ -136,7 +137,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const retry = useCallback(() => { setError(null); setAttempt((n) => n + 1); }, []);
 
   const value = useMemo<Ctx>(() => ({ ...data, me, conn, error, forbidden, paused, logout, retry }), [data, me, conn, error, forbidden, paused, logout, retry]);
-  return <StoreCtx.Provider value={value}>{children}</StoreCtx.Provider>;
+  return <StoreCtx.Provider value={value}><Dishes.Provider value={data.products}>{children}</Dishes.Provider></StoreCtx.Provider>;
 }
 
 /** Ticks every `ms` so age timers re-render. Initial value 0 avoids calling Date.now() during prerender. */

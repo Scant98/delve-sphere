@@ -19,3 +19,5 @@ const BY_NAME = new Map(Object.entries(NAMES).flatMap(([file, names]) => names.m
 export const dishPhoto = (name: string): string | undefined => BY_NAME.get(name.toLowerCase().normalize("NFD").replace(/[^a-z ]/g, "").replace(/\s+/g, " ").trim());
 /** The small one, 192 px and about 10 KB: tiles and lists. The till keeps these for when there is no internet (public/pos-sw.js). */
 export const dishPhotoSmall = (name: string): string | undefined => dishPhoto(name)?.replace("/menu/", "/menu/small/");
+/** A business's own photograph comes first, then DELVE's for a dish of that name. */
+export const ownPhoto = (p: { id: string; picture?: string }, small = false) => p.picture && `/api/v1/products/${p.id}/picture?v=${p.picture}${small ? "&size=small" : ""}`;
