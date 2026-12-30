@@ -66,8 +66,8 @@ export function SignUp({ fonts, signedIn, whatsapp }: AuthProps) {
             : <>{t("au_have")} <Link href="/login" className="inline-flex min-h-11 items-center px-1 font-medium text-teal-hi underline underline-offset-4">{t("au_sign_in")}</Link></>}</p>
         </div>
       </main>
-      <Picture bare photo={SIGN_UP_PHOTO} className={cx("lg:sticky lg:top-0 lg:h-dvh", SIGN_UP_PHOTO ? "h-60 sm:h-80" : "hidden lg:grid lg:place-items-center lg:p-10")}>
-        <figure className={cx("auth-glass rounded-[1.5rem] p-2.5", SIGN_UP_PHOTO ? "auth-glass-photo absolute right-8 bottom-8 hidden w-[min(24rem,58%)] lg:block" : "w-full max-w-2xl")}><Image src="/auth/tables.webp" alt={t("au_alt_tables")} width={1246} height={826} className="rounded-2xl" /><figcaption className={cx("hd px-2.5 pt-3 pb-1.5 font-semibold", !SIGN_UP_PHOTO && "text-lg")}>{t("au_cap_tables")}</figcaption></figure>
+      <Picture bare photo={SIGN_UP_PHOTO} className={cx("lg:sticky lg:top-0 lg:h-dvh", SIGN_UP_PHOTO ? "h-72 sm:h-[26rem]" : "hidden lg:grid lg:place-items-center lg:p-10")}>
+        <figure className={cx("auth-glass rounded-[1.5rem] p-2.5", SIGN_UP_PHOTO ? cx("auth-glass-photo absolute hidden w-[clamp(11.5rem,42%,21rem)] lg:block", SIGN_UP_PHOTO.panel === "top-right" ? "top-7 right-7" : "bottom-7 left-7") : "w-full max-w-2xl")}><Image src="/auth/tables.webp" alt={t("au_alt_tables")} width={1246} height={826} className="rounded-2xl" /><figcaption className={cx("px-2.5 pt-3 pb-1.5", SIGN_UP_PHOTO ? "text-sm font-medium" : "hd text-lg font-semibold")}>{t("au_cap_tables")}</figcaption></figure>
       </Picture>
     </div>
   );
