@@ -22,15 +22,11 @@ const STEPS = ["verify", "account", "place"] as const;
  * The steps are the server's: a key that checks out, a key that is used up (so there is a session), and details that are saved.
  * Coming back later with that session carries on at the restaurant step.
  */
-export function SignUp({ fonts, signedIn, whatsapp }: AuthProps) {
+export function SignUp({ fonts, signedIn, whatsapp, code, username }: AuthProps & { /** from the link */ code: string; username: string }) {
   const t = useT(), lang = useLang(), [step, setStep] = useState<Step | null>(signedIn ? null : "verify"), [me, setMe] = useState<Me | null>(null);
-  const [key, setKey] = useState<Key>({ businessCode: "", username: "", credential: "" }), [found, setFound] = useState<Found | null>(null), top = useRef<HTMLHeadingElement>(null), moved = useRef(false);
+  const [key, setKey] = useState<Key>({ businessCode: code.toUpperCase().slice(0, 20), username: username.slice(0, 32), credential: "" }), [found, setFound] = useState<Found | null>(null), top = useRef<HTMLHeadingElement>(null), moved = useRef(false);
   const go = (s: Step) => { moved.current = true; setStep(s); };
 
-  useEffect(() => {
-    const id = setTimeout(() => { const q = new URLSearchParams(location.search); setKey((k) => ({ ...k, businessCode: k.businessCode || (q.get("code") ?? "").toUpperCase().slice(0, 20), username: k.username || (q.get("username") ?? "").slice(0, 32) })); }, 0);
-    return () => clearTimeout(id);
-  }, []);
   useEffect(() => {
     if (!signedIn) return;
     let live = true;
