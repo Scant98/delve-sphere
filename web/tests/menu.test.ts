@@ -7,8 +7,9 @@ import { hasText, translator } from "../src/lib/pos/text.ts";
 
 it("gives a photograph only to the dish it shows", () => {
   assert.match(dishPhoto("Chips Kuku")!, /chips-kuku/); assert.equal(dishPhoto("  PILAU "), dishPhoto("Pilau ya nyama")); assert.match(dishPhoto("Samaki wa Kupaka")!, /kupaka/); assert.match(dishPhoto("Cappuccíno")!, /cappuccino/);
-  for (const n of ["Samaki Choma", "Mishkaki", "Pilau ya Kuku", "Chips Mayai", "Wali Kuku", "Kuku", "Ugali Samaki", "Ugali", ""]) assert.equal(dishPhoto(n), undefined, n);
-  for (const n of ["chips kuku", "pilau", "nyama choma", "samaki wa kupaka", "cappuccino"]) assert.ok(existsSync(new URL(`../public${dishPhoto(n)}`, import.meta.url)), n);
+  assert.match(dishPhoto("Samaki Choma")!, /samaki-choma/); assert.match(dishPhoto("Mishkaki ya Ng'ombe")!, /mishkaki/);
+  for (const n of ["Mishkaki ya Kuku", "Kilimanjaro Lager", "Serengeti", "Soda Water", "Juisi ya Nanasi", "Chai ya Rangi", "Wali Samaki", "Pilau ya Kuku", "Chips Mayai", "Wali Kuku", "Kuku", "Ugali Samaki", "Ugali", ""]) assert.equal(dishPhoto(n), undefined, n);
+  for (const n of ["chips kuku", "pilau", "nyama choma", "samaki wa kupaka", "cappuccino", "samaki choma", "mishkaki", "wali maharage", "chai ya maziwa", "juisi ya embe", "maji", "soda"]) assert.ok(existsSync(new URL(`../public${dishPhoto(n)}`, import.meta.url)), n);
 });
 it("every text of the page exists in English and Swahili", () => {
   const en = translator("en"), sw = translator("sw"), keys = [...new Set([...readFileSync(new URL("../src/components/menu.tsx", import.meta.url), "utf8").matchAll(/"(mn_[a-z_]+)"/g)].map((m) => m[1]))];
