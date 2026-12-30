@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { downloadCsv, eatDate, eatDateToMs } from "@/lib/client";
 import { formatTzs, METHOD_LABEL } from "@/lib/money";
 import { useApi } from "./use-api";
+import { DishThumb } from "./dish";
 import { Button, Card, cx, Empty, ErrorState, Field, Input, Loading, PageHeader } from "./ui";
 
 interface Summary {
@@ -90,7 +91,7 @@ export function ReportsView() {
                   <table className="w-full text-left text-sm">
                     <thead className="text-signal"><tr><th scope="col" className="py-2 pr-3 font-medium">Product</th><th scope="col" className="px-3 py-2 text-right font-medium">Qty</th><th scope="col" className="py-2 pl-3 text-right font-medium">Sales</th></tr></thead>
                     <tbody className="divide-y divide-line">
-                      {data.topProducts.map((p) => <tr key={p.productId}><td className="py-2 pr-3">{p.name}</td><td className="tnum px-3 py-2 text-right">{p.qty}</td><td className="tnum py-2 pl-3 text-right">{formatTzs(p.amount)}</td></tr>)}
+                      {data.topProducts.map((p) => <tr key={p.productId}><td className="py-1.5 pr-3"><span className="flex min-h-9 items-center gap-3"><DishThumb name={p.name} among={data.topProducts} className="size-9 print:hidden" />{p.name}</span></td><td className="tnum px-3 py-2 text-right">{p.qty}</td><td className="tnum py-2 pl-3 text-right">{formatTzs(p.amount)}</td></tr>)}
                     </tbody>
                   </table>
                 </div>

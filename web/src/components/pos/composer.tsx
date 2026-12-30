@@ -3,6 +3,7 @@
 import { useState, type ReactNode } from "react";
 import { formatTzs } from "@/lib/money";
 import type { Order, OrderItem, Product } from "@/lib/types";
+import { DishPic, DishThumb } from "../dish";
 import { Badge, Button, cx } from "../ui";
 import { Ask, AskText, Chip, Icon, IconButton, INPUT, Note, usePos, useT } from "./kit";
 
@@ -56,8 +57,13 @@ function Menu({ lines, onAdd, locked }: { lines: OrderItem[]; onAdd: (p: Product
                 <li key={p.id}>
                   <button type="button" disabled={!p.available || locked} onClick={() => onAdd(p)} className={cx("flex h-full min-h-24 w-full touch-manipulation flex-col gap-1 rounded-2xl border p-3 text-left transition-colors active:bg-teal/25 disabled:opacity-45", n ? "border-teal bg-teal/15" : "border-line bg-surface")}>
                     <span className="flex w-full items-start justify-between gap-2"><span className="line-clamp-2 leading-snug font-medium">{p.name}</span>{n > 0 && <span className="tnum rounded-full bg-teal px-2 text-sm font-semibold text-on-accent">{n}</span>}</span>
-                    <span className="tnum mt-auto text-teal-hi">{formatTzs(p.price)}</span>
-                    {!p.available ? <span className="text-xs text-crit">{t("product_unavailable")}</span> : p.needsPrep && v.business?.modules.includes("kitchen") && <span className="text-xs text-signal">{t("product_needs_prep")}</span>}
+                    <span className="mt-auto flex w-full items-end justify-between gap-1">
+                      <span className="flex shrink-0 flex-col gap-1">
+                        <span className="tnum whitespace-nowrap text-teal-hi">{formatTzs(p.price)}</span>
+                        {!p.available ? <span className="text-xs text-crit">{t("product_unavailable")}</span> : p.needsPrep && v.business?.modules.includes("kitchen") && <span className="text-xs text-signal">{t("product_needs_prep")}</span>}
+                      </span>
+                      <DishPic name={p.name} className="-mr-1.5 -mb-1.5 aspect-square w-18 min-w-0" />
+                    </span>
                   </button>
                 </li>
               );
@@ -77,7 +83,7 @@ function Lines({ lines, canVoidSent, actions }: { lines: OrderItem[]; canVoidSen
   const t = useT(), [noteOf, setNoteOf] = useState<OrderItem | null>(null), [voidOf, setVoidOf] = useState<OrderItem | null>(null);
   const drafts = lines.filter((l) => l.status === "draft"), sent = lines.filter((l) => l.status !== "draft").sort((a, b) => RANK[a.status] - RANK[b.status]), ready = sent.filter((l) => l.status === "ready");
   return (
-    <div className="min-h-24 flex-1 overflow-y-auto overscroll-contain">
+    <div className="@container min-h-24 flex-1 overflow-y-auto overscroll-contain">
       {ready.length > 0 && actions.serve && (
         <div className="mb-2 flex items-center justify-between gap-2 rounded-xl bg-teal pl-4 text-sm font-semibold text-on-accent">
           {t("ready_to_serve_n", ready.length)}<button type="button" onClick={() => actions.serve!(ready)} className="min-h-12 px-4 underline underline-offset-4">{t("action_serve_all")}</button>
@@ -89,6 +95,7 @@ function Lines({ lines, canVoidSent, actions }: { lines: OrderItem[]; canVoidSen
         {drafts.map((l) => (
           <li key={l.id} className="py-2">
             <div className="flex items-center gap-1">
+              <DishThumb name={l.name} among={lines} className="mr-1 hidden size-11 @min-[19rem]:block" />
               <div className="min-w-0 flex-1"><p className="leading-snug font-medium">{l.name}</p><p className="tnum text-sm text-signal">{formatTzs(l.unitPrice)}</p></div>
               <IconButton icon="minus" label={`${t("qty_decrease")}: ${l.name}`} onClick={() => actions.qty(l, l.qty - 1)} className="border border-line" />
               <span className="tnum min-w-9 text-center text-lg font-semibold" aria-live="polite">{l.qty}</span>
@@ -107,6 +114,7 @@ function Lines({ lines, canVoidSent, actions }: { lines: OrderItem[]; canVoidSen
         {sent.map((l) => (
           <li key={l.id} className="py-2">
             <div className="flex items-center gap-2">
+              <DishThumb name={l.name} among={lines} className="hidden size-11 @min-[19rem]:block" />
               <div className="min-w-0 flex-1"><p className="leading-snug font-medium"><span className="tnum text-teal-hi">{l.qty}×</span> {l.name}</p>{l.note && <p className="text-sm text-warn">{t("note_prefix", l.note)}</p>}</div>
               <div className="text-right"><p className="tnum font-medium">{formatTzs(l.unitPrice * l.qty)}</p><ItemBadge s={l.status} /></div>
               {canVoidSent && l.status !== "served" ? <IconButton icon="bin" label={`${t("action_void")}: ${l.name}`} onClick={() => setVoidOf(l)} /> : <span className="px-3 text-signal" title={t("item_locked")}><Icon d="lock" className="size-4" /></span>}

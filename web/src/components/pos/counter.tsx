@@ -6,6 +6,7 @@ import { balanceOf, canPay, cart, isManager, type CartLine } from "@/lib/pos/ops
 import { dayText } from "@/lib/pos/receipt";
 import type { Order, OrderItem } from "@/lib/types";
 import { uuid } from "@/lib/client";
+import { DishThumb } from "../dish";
 import { MethodBadges } from "../order-bits";
 import { useNow } from "../store";
 import { Badge, Button, cx } from "../ui";
@@ -90,6 +91,7 @@ function Detail({ o, onBack, onPay, paying }: { o: Order; onBack: () => void; on
       <ul className="divide-y divide-line border-y border-line">
         {o.items.filter((i) => !i.voided).map((i) => (
           <li key={i.id} className="flex min-h-13 items-center gap-2 py-1.5">
+            <DishThumb name={i.name} among={o.items} />
             <div className="min-w-0 flex-1"><p className="font-medium"><span className="tnum text-teal-hi">{i.qty}×</span> {i.name}</p>{i.note && <p className="text-sm text-warn">{t("note_prefix", i.note)}</p>}{live && i.status !== "draft" && <ItemBadge s={i.status} />}</div>
             <span className="tnum font-medium">{formatTzs(i.unitPrice * i.qty)}</span>
             {isManager(role) && clean && i.status !== "served" && <IconButton icon="bin" label={`${t("action_void")}: ${i.name}`} onClick={() => setItem(i)} />}

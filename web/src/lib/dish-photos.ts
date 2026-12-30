@@ -15,4 +15,7 @@ const NAMES: Record<string, string[]> = {
   soda: ["soda"],
 };
 const BY_NAME = new Map(Object.entries(NAMES).flatMap(([file, names]) => names.map((n) => [n, `/menu/${file}.webp`])));
+/** The full photograph, 480 px: the Menu page. */
 export const dishPhoto = (name: string): string | undefined => BY_NAME.get(name.toLowerCase().normalize("NFD").replace(/[^a-z ]/g, "").replace(/\s+/g, " ").trim());
+/** The small one, 192 px and about 10 KB: tiles and lists. The till keeps these for when there is no internet (public/pos-sw.js). */
+export const dishPhotoSmall = (name: string): string | undefined => dishPhoto(name)?.replace("/menu/", "/menu/small/");

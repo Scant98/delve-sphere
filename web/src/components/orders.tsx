@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { PAYMENT_METHODS, type Order, type OrderStatus, type PaymentMethod } from "@/lib/types";
 import { api, asList, downloadCsv, eatStamp, errMsg, fmtDateTime, receiptNo } from "@/lib/client";
 import { formatTzs, METHOD_LABEL } from "@/lib/money";
+import { DishThumb } from "./dish";
 import { itemCount, MethodBadges, plural, StatusBadge, TYPE_LABEL } from "./order-bits";
 import { orderTableName, staffName, useStore } from "./store";
 import { useApi } from "./use-api";
@@ -142,7 +143,8 @@ function OrderDetail({ order: o, onClose, onChanged }: { order: Order; onClose: 
           <ul className="divide-y divide-line rounded-xl border border-line">
             {o.items.map((i) => (
               <li key={i.id} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
-                <span className={i.voided ? "text-signal line-through" : ""}>
+                <DishThumb name={i.name} among={o.items} className={i.voided ? "size-10 opacity-40 grayscale" : "size-10"} />
+                <span className={`min-w-0 flex-1 ${i.voided ? "text-signal line-through" : ""}`}>
                   <span className="tnum">{i.qty}×</span> {i.name}
                   {i.note && <span className="block text-xs text-warn">{i.note}</span>}
                   <span className="ml-2 text-xs text-signal">{i.voided ? "voided" : i.status}</span>

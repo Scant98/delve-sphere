@@ -1,8 +1,8 @@
 // The Menu page: which dish gets which photograph, and its texts.
 import { it } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
-import { dishPhoto } from "../src/lib/dish-photos.ts";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { dishPhoto, dishPhotoSmall } from "../src/lib/dish-photos.ts";
 import { hasText, translator } from "../src/lib/pos/text.ts";
 
 it("gives a photograph only to the dish it shows", () => {
@@ -15,4 +15,10 @@ it("every text of the page exists in English and Swahili", () => {
   const en = translator("en"), sw = translator("sw"), keys = [...new Set([...readFileSync(new URL("../src/components/menu.tsx", import.meta.url), "utf8").matchAll(/"(mn_[a-z_]+)"/g)].map((m) => m[1]))];
   assert.ok(keys.length > 40);
   for (const k of keys) { assert.ok(hasText(k) || hasText(`${k}.other`), k); assert.notEqual(sw(k, 2, 3), en(k, 2, 3), `${k} is not translated`); }
+});
+it("has a small copy of every photograph, and the till keeps them all for offline", () => {
+  const dir = (p: string) => readdirSync(new URL(p, import.meta.url)).filter((f) => f.endsWith(".webp")).sort(), full = dir("../public/menu/"), sw = readFileSync(new URL("../public/pos-sw.js", import.meta.url), "utf8");
+  assert.deepEqual(dir("../public/menu/small/"), full);
+  assert.deepEqual((JSON.parse(/DISHES = (\[.*?\])/.exec(sw)![1]) as string[]).map((n) => `${n}.webp`).sort(), full);
+  assert.equal(dishPhotoSmall("Pilau"), "/menu/small/pilau-nyama.webp"); assert.equal(dishPhotoSmall("Serengeti"), undefined);
 });
