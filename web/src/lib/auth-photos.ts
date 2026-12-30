@@ -2,9 +2,9 @@
 // `focus` is the point that must stay visible, as CSS object-position, in the tall desktop crop and in the wide phone crop.
 export interface AuthPhoto { src: string; width: number; height: number; alt: { en: string; sw: string }; focus: { desktop: string; phone: string }; /** the quiet corner, where the glass panel goes */ panel: "top-right" | "bottom-left" }
 
-/** A cashier at the counter. Licensed by DELVE. Enlarged from a 511 px file, so a larger original is welcome. */
+/** A cashier at the counter. Licensed by DELVE. */
 export const SIGN_IN_PHOTO: AuthPhoto | null = {
-  src: "/auth/sign-in-counter.webp", width: 1400, height: 2101, panel: "top-right", focus: { desktop: "50% 38%", phone: "50% 34%" },
+  src: "/auth/sign-in-counter.webp", width: 1014, height: 1520, panel: "top-right", focus: { desktop: "50% 38%", phone: "50% 34%" },
   alt: { en: "A cashier at a café counter working on the till", sw: "Keshia kwenye kaunta ya mgahawa akitumia mashine ya mauzo" },
 };
 /** A restaurant owner. Licensed by DELVE. Enlarged from a 376 px file, so a larger original is welcome. */
