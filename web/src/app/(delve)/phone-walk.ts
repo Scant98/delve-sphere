@@ -2,7 +2,7 @@
 // Running the 3D there used more memory than a phone allows one page, which closed the tab.
 // The walk is a film that scrolling moves back and forth. Browsers that cannot decode it frame by frame get fewer frames, as pictures.
 
-export interface Walk { goTo(x: number, jump?: boolean): void; start(): void; stop(): void; dispose(): void }
+export interface Walk { /** Settles when the first stretch has arrived, or cannot. */ ready: Promise<void>; goTo(x: number, jump?: boolean): void; start(): void; stop(): void; dispose(): void }
 type Frame = HTMLCanvasElement | ImageBitmap;
 /** Decodes frames near the one asked for. `want` asks, `nearest` gives the closest frame that is ready. */
 interface Source { file: string; want(walk: number, k: number, pieces: Blob[] | Uint8Array[], forward: boolean): void; nearest(walk: number, k: number): { k: number; frame: Frame } | null; clear(): void; close(): void }
@@ -99,6 +99,7 @@ export async function createWalk(canvas: HTMLCanvasElement, rooms: number, onMov
   let source: Source = await canPlayFilm() ? filmSource(wake, switchToPictures) : pictureSource(wake);
   function switchToPictures() { if (gone || source.file !== "film") return; source.close(); source = pictureSource(wake); packs = []; failed = []; drawn = ""; request(); wake(); }
 
+  let settle = () => {}; const ready = new Promise<void>((r) => { settle = r; });
   async function load(i: number) {
     if (i < 0 || i >= rooms - 1 || packs[i] || performance.now() < (failed[i]?.again ?? 0)) return;
     const mine = packs, film = source.file === "film"; mine[i] = "loading";
@@ -106,9 +107,10 @@ export async function createWalk(canvas: HTMLCanvasElement, rooms: number, onMov
       const answer = await fetch(`/delve/tour/phone/${source.file}-${i}.bin`); if (!answer.ok) { if (film && mine === packs) switchToPictures(); throw new Error(String(answer.status)); }
       const file = await answer.arrayBuffer(), head = new DataView(file), count = head.getUint32(0, true); let at = 4 + count * 4;
       const pieces = Array.from({ length: count }, (_, k) => { const size = head.getUint32(4 + k * 4, true); at += size; return new Uint8Array(file, at - size, size); });
-      mine[i] = film ? pieces : pieces.map((p) => new Blob([p], { type: "image/webp" })); if (mine === packs) wake();
-    } catch { 
+      mine[i] = film ? pieces : pieces.map((p) => new Blob([p], { type: "image/webp" })); if (mine === packs) { wake(); settle(); }
+    } catch {
       mine[i] = undefined; if (mine !== packs || gone) return;
+      settle();
       const times = (failed[i]?.times ?? 0) + 1, wait = Math.min(60, 2 ** times) * 1000; failed[i] = { times, again: performance.now() + wait - 50 }; setTimeout(() => { if (awake) request(); }, wait);
     }   // the stills fade from room to room instead
   }
@@ -137,6 +139,7 @@ export async function createWalk(canvas: HTMLCanvasElement, rooms: number, onMov
   }
   function wake() { if (awake && !gone && !running) { if (now === target) last = performance.now() - 16; running = requestAnimationFrame(step); } }
   const walk: Walk = {
+    ready,
     goTo(x, jump) { target = Math.min(rooms - 1, Math.max(0, x)); if (jump) now = target; request(); wake(); },
     start() { awake = true; wake(); },
     stop() { awake = false; cancelAnimationFrame(running); running = 0; show(false); source.clear(); },

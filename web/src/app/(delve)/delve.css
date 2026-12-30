@@ -40,6 +40,33 @@
 .delve-button.delve-outline { border-color: #8fa69d; background: #ffffffb0; color: var(--d-ink); }
 .delve-button.delve-outline:hover { background: #fff; }
 
+/* The opening screen. The mark is the progress bar; the page is uncovered along the slant of the mark. */
+.loader { position: fixed; z-index: 50; inset: 0; display: grid; place-items: center; background: #00181a; animation: loader-give-up 0s 32s forwards; }
+.loader-mark { position: relative; width: clamp(7.5rem, 13vw, 11rem); }
+.loader-mark svg { display: block; width: 100%; height: auto; }
+.loader-mark path { transition: stroke-dashoffset .45s ease-out; }
+.loader-ghost { fill: #0a2b2d; }
+.loader-ribbon { fill: #19a0a3; }
+/* A layer of its own, so it keeps moving while the 3D is being built. */
+.loader-mark .loader-flag { position: absolute; inset: 0; will-change: transform, opacity; animation: loader-land .6s cubic-bezier(.16, 1, .3, 1) both, loader-breathe 1.8s .6s ease-in-out infinite alternate; }
+.loader-skip { position: absolute; bottom: max(2rem, env(safe-area-inset-bottom)); min-height: 2.75rem; padding-inline: 1rem; color: #b4c4c3; font-size: .9375rem; text-decoration: underline; text-underline-offset: .25em; animation: loader-offer .4s 5s both; }
+.loader-skip:hover { color: #fff; }
+.loader :focus-visible { outline-color: #fff; }
+.loader[data-open] { pointer-events: none; animation: loader-uncover .95s cubic-bezier(.7, 0, .2, 1) both; }
+.loader[data-open] .loader-flag { animation: none; }
+.loader[data-open] .loader-skip { visibility: hidden; }
+@keyframes loader-land { from { opacity: 0; transform: translateY(-1.5rem); } }
+@keyframes loader-breathe { to { opacity: .45; } }
+@keyframes loader-offer { from { opacity: 0; visibility: hidden; } }
+@keyframes loader-give-up { to { visibility: hidden; } }
+@keyframes loader-uncover { from { clip-path: polygon(-50vh 100%, 0 0, calc(100% + 50vh) 0, calc(100% + 50vh) 100%); } to { clip-path: polygon(100% 100%, calc(100% + 50vh) 0, calc(100% + 50vh) 0, calc(100% + 50vh) 100%); } }
+@keyframes loader-fade { to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .loader-mark .loader-flag { animation: none; }
+  .loader-mark path { transition: none; }
+  .loader[data-open] { animation: loader-fade .3s both; }
+}
+
 /* The house: a fixed stage behind, the text scrolling over it. */
 .tour { position: relative; background: #24402f; }
 .tour-stage { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; }

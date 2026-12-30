@@ -67,10 +67,12 @@ async function unpack(url: string) {
   return new Response(answer.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
 }
 /** The models, surfaces and garden photograph. Sources and licences: public/delve/restaurant/credits.txt. */
-export async function loadKit() {
+/** `onStep` hears how much has arrived, from 0 to 1. */
+export async function loadKit(onStep?: (part: number) => void) {
   const at = "/delve/restaurant/", textures = new THREE.TextureLoader();
   const surface = async (name: string, colour = true) => { const tx = await textures.loadAsync(`${at}${name}.webp`); tx.wrapS = tx.wrapT = THREE.RepeatWrapping; if (colour) tx.colorSpace = THREE.SRGBColorSpace; return tx; };
-  const [models, garden, floor, oak, deck, pavers, plaster, lawn] = await Promise.all([unpack(`${at}kit.glb.gz`).then((data) => new GLTFLoader().parseAsync(data, at)), surface("garden"), surface("laminate_floor_02_diff"), surface("oak_veneer_01_diff"), surface("wood_floor_deck_diff"), surface("concrete_pavers_02_diff"), surface("painted_plaster_wall_nor", false), surface("lawn")]);
+  let here = 0; const count = <T>(jobs: T) => { const list = jobs as Promise<unknown>[]; for (const j of list) j.then(() => onStep?.(++here / list.length), () => {}); return jobs; };
+  const [models, garden, floor, oak, deck, pavers, plaster, lawn] = await Promise.all(count([unpack(`${at}kit.glb.gz`).then((data) => new GLTFLoader().parseAsync(data, at)), surface("garden"), surface("laminate_floor_02_diff"), surface("oak_veneer_01_diff"), surface("wood_floor_deck_diff"), surface("concrete_pavers_02_diff"), surface("painted_plaster_wall_nor", false), surface("lawn")] as const));
   return { models: models.scene, garden, floor, oak, deck, pavers, plaster, lawn };
 }
 export type Kit = Awaited<ReturnType<typeof loadKit>>;
@@ -78,6 +80,8 @@ export type Kit = Awaited<ReturnType<typeof loadKit>>;
 export function createRestaurant(canvas: HTMLCanvasElement, kit: Kit, onFrame: (labels: { x: number; y: number; shown: number; end: boolean }[]) => void, onLost?: () => void, sharpness = Math.min(window.devicePixelRatio || 1, 1.75)) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
   renderer.toneMapping = THREE.NeutralToneMapping;
+  // Asking for shader errors makes the browser wait for each one in turn; without it they are built side by side.
+  renderer.debug.checkShaderErrors = process.env.NODE_ENV !== "production";
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.shadowMap.autoUpdate = false;
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(42, 1, 0.05, 140);
   const pmrem = new THREE.PMREMGenerator(renderer), room = new RoomEnvironment(), env = pmrem.fromScene(room, 0.04); room.dispose();
@@ -91,7 +95,8 @@ export function createRestaurant(canvas: HTMLCanvasElement, kit: Kit, onFrame: (
   const outside: { m: THREE.MeshStandardMaterial; power: number }[] = [];
   const openAir = <T extends THREE.MeshStandardMaterial>(m: T, power = 1) => { m.envMap = outdoors.texture; outside.push({ m, power }); return m; };
   const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy()), loader = new THREE.TextureLoader();
-  const picture = (src: string) => { const tx = loader.load(src, () => { dirty = true; }); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = maxAniso; return tx; };
+  const arriving: Promise<void>[] = [];
+  const picture = (src: string) => { let done = () => {}; arriving.push(new Promise((r) => { done = r; })); const tx = loader.load(src, () => { dirty = true; done(); }, undefined, () => done()); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = maxAniso; return tx; };
   let dirty = true;
 
 
@@ -365,7 +370,7 @@ export function createRestaurant(canvas: HTMLCanvasElement, kit: Kit, onFrame: (
     plan(); dirty = true;
   }
 
-  let sharp = false, target = 0, now = 0, lift = -1, open = -1, frames = 0, last = 0, slow = 0, running = 0, lost = false;
+  let sharp = false, target = 0, now = 0, lift = -1, open = -1, frames = 0, last = 0, slow = 0, running = 0, lost = false, ended = false;
   const v = new THREE.Vector3(), spots = LABELS.map((l) => ({ x: 0, y: 0, shown: 0, end: false, l }));
   function draw(time: number) {
     const t = now, s = time / 1000, evening = step(2.35, 2.95, t), inside = step(1.3, 1.7, t) * (1 - step(5.1, 5.5, t));
@@ -414,10 +419,23 @@ export function createRestaurant(canvas: HTMLCanvasElement, kit: Kit, onFrame: (
     goTo(t: number, jump = false) { target = Math.min(6, Math.max(0, t)); if (jump) now = target; },
     start() { if (!running && !lost) { last = performance.now(); running = requestAnimationFrame(loop); } },
     stop() { cancelAnimationFrame(running); running = 0; },
+    /** Waits for the last pictures, then draws every room once out of sight. The first walk would otherwise stutter while the graphics chip gets each room ready. */
+    async prepare(at: () => number, onStep: (part: number) => void) {
+      const breathe = () => new Promise((r) => setTimeout(r, 16));   // a frame for the opening screen; timers also run in a hidden tab
+      await Promise.all(arriving); if (lost) return;
+      // The security camera's picture needs its own set, but only for what that camera sees.
+      eye.updateMatrixWorld(); const view = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(eye.projectionMatrix, eye.matrixWorldInverse)), filmed: THREE.Object3D[] = [];
+      scene.updateMatrixWorld(); scene.traverseVisible((o) => { if (o instanceof THREE.Mesh && (!o.frustumCulled || view.intersectsObject(o))) filmed.push(o); });
+      renderer.setRenderTarget(feed); const office = filmed.map((o) => renderer.compileAsync(o, eye, scene)); renderer.setRenderTarget(null);
+      await Promise.all([renderer.compileAsync(scene, camera), ...office]); if (lost || ended) return;
+      const stops = [0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5, 5.5, 6];
+      for (const [i, t] of stops.entries()) { await breathe(); if (lost || ended) return; now = target = t; dirty = true; draw(1000 + t * 3000); onStep((i + 1) / stops.length); }
+      now = target = at(); dirty = true; draw(1000);
+    },
     /** One picture at a fixed moment, for scripts/capture-tour.mjs. */
     pose(t: number, pixels = ratio) { if (renderer.getPixelRatio() !== pixels || canvas.clientWidth !== width) resize(pixels); now = target = t; dirty = true; draw(1000 + t * 3000); return spots.map(({ x, y, shown, end, l }) => ({ chapter: l.chapter, text: l.text, below: l.below, x: x / width, y: y / height, shown, end })); },
     dispose() {
-      cancelAnimationFrame(running); watcher.disconnect();
+      ended = true; cancelAnimationFrame(running); watcher.disconnect();
       scene.traverse((o) => { const x = o as THREE.Mesh; x.geometry?.dispose(); if (o instanceof THREE.InstancedMesh) o.dispose(); for (const m of [x.material].flat()) if (m) { for (const v of Object.values(m)) if (v instanceof THREE.Texture) v.dispose(); m.dispose(); } });
       sun.shadow.dispose(); feed.dispose(); env.dispose(); outdoors.dispose(); pmrem.dispose(); renderer.dispose();
     },
