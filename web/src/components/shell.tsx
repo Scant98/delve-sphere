@@ -12,6 +12,7 @@ interface NavItem { group?: string; href: string; label: string; icon: string; s
 const NAV: NavItem[] = [
   { href: "/home", label: "Home", icon: "M3 11l9-7 9 7M5 9.5V20h5v-6h4v6h5V9.5", show: () => true },
   { group: "Till", href: "/live", label: "Live", icon: "M3 12h4l3-8 4 16 3-8h4", show: (v) => v.till },
+  { href: "/pos", label: "Open till", icon: "M4 5h16v10H4zM9 19h6M12 15v4M8 9h4", show: (v) => v.till },
   { href: "/kitchen", label: "Kitchen", icon: "M6 3v8a3 3 0 0 0 3 3v7M9 3v6M12 3v8a3 3 0 0 1-3 3M18 3c-2 2-3 5-3 8h3v10", show: (v) => v.till && v.kitchen },
   { href: "/orders", label: "Orders", icon: "M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6", show: () => true },
   { href: "/menu", label: "Menu", icon: "M4 6h16M4 12h16M4 18h10", show: (v) => v.till },
@@ -32,6 +33,7 @@ const NAV: NavItem[] = [
   { href: "/schedule", label: "Shifts & leave", icon: "M3 5h18v16H3zM7 3v4M17 3v4M3 10h18M7 15h4", show: (v) => v.till },
   { href: "/my-work", label: "My work", icon: "M12 11a4 4 0 1 0 0-8 4 4 0 1 0 0 8M4 21a8 8 0 0 1 16 0", show: () => true },
   { group: "System", href: "/staff", label: "Staff logins", icon: "M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 20c0-3 3-5 6-5s6 2 6 5M17 11a3 3 0 1 0 0-6M21 20c0-2-1.5-3.5-3.5-4.5", show: (v) => v.till },
+  { href: "/apps", label: "Get the app", icon: "M12 4v11M8 11l4 4 4-4M5 20h14", show: () => true },
   { href: "/settings", label: "Settings", icon: "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19 12a7 7 0 0 0-.1-1.2l2-1.5-2-3.4-2.3 1a7 7 0 0 0-2-1.2L14.3 3h-4l-.4 2.7a7 7 0 0 0-2 1.2l-2.3-1-2 3.4 2 1.5a7 7 0 0 0 0 2.4l-2 1.5 2 3.4 2.3-1a7 7 0 0 0 2 1.2l.4 2.7h4l.4-2.7a7 7 0 0 0 2-1.2l2.3 1 2-3.4-2-1.5c.1-.4.1-.8.1-1.2z", show: (v) => v.till },
 ];
 

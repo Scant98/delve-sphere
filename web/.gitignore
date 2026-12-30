@@ -47,3 +47,6 @@ next-env.d.ts
 
 # supplier costs are private; this repository is public
 /src/server/store/supplier-costs.json
+
+# the Android app is added to releases by deploy/vps/package.sh
+/public/downloads/

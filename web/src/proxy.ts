@@ -3,7 +3,7 @@ import type { NextRequest } from "next/server";
 import { isCataloguePage, SITE_PATHS } from "./lib/site";
 
 // Back-office pages: optimistic redirect to /login when there is no session cookie. Real auth is enforced by /api/v1.
-const APP = /^\/(my-work|schedule|home|live|kitchen|orders|menu|tables|staff|reports|settings|statements|money|bank|suppliers|stock|people|attendance|assets|tax|month-end|journal|books|receipt)(\/|$)/;
+const APP = /^\/(my-work|schedule|home|live|kitchen|orders|menu|tables|staff|reports|settings|statements|money|bank|suppliers|stock|people|attendance|assets|apps|tax|month-end|journal|books|receipt)(\/|$)/;
 
 export function proxy(request: NextRequest) {
   const path = request.nextUrl.pathname;
@@ -24,5 +24,5 @@ export function proxy(request: NextRequest) {
 
 export const config = {
   // Everything except build output and static files (images, icons, 3D models and pictures) under public/.
-  matcher: ["/((?!_next/static|_next/image|.*\\.(?:png|webp|jpg|jpeg|svg|ico|txt|xml|mp4|gz|bin)$).*)"],
+  matcher: ["/((?!_next/static|_next/image|.*\\.(?:png|webp|jpg|jpeg|svg|ico|txt|xml|mp4|gz|bin|apk|webmanifest)$).*)"],
 };

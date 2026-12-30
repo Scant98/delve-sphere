@@ -12,7 +12,7 @@ import type { BizRow, StaffRow } from "./auth.ts";
 type R = Record<string, unknown>;
 
 // ---------- inputs ----------
-const itemInput = z.object({ id, productId: id, qty: z.number().int().min(1).max(999), note: optText(200) });
+const itemInput = z.object({ id, productId: id, qty: z.number().int().min(1).max(999), note: optText(200), unitPrice: money.optional() });
 const uniqueIds = (items: { id: string }[]) => new Set(items.map((i) => i.id)).size === items.length;
 export const createOrderBody = z.object({
   id, type: z.enum(["dine_in", "takeaway", "counter"]), tableId: id.nullish(), customerName: optText(100), note: optText(300),
@@ -47,7 +47,7 @@ function build(o: R): Order {
     items: all("SELECT * FROM order_items WHERE orderId = ? ORDER BY rowid", o.id as string).map(itemOf),
     payments: all("SELECT * FROM payments WHERE orderId = ? ORDER BY createdAt, rowid", o.id as string).map(payOf),
     subtotal: (o.total as number) + (o.discount as number), discount: o.discount as number, discountReason: opt(o.discountReason),
-    total: o.total as number, vat: vatOf(o.total as number, rate), paid: o.paid as number,
+    total: o.total as number, vat: vatOf(o.total as number, rate), vatRatePercent: rate, paid: o.paid as number,
     createdAt: o.createdAt as number, updatedAt: o.updatedAt as number, closedAt: opt(o.closedAt), receiptNo: opt(o.receiptNo), voidReason: opt(o.voidReason),
   };
 }
@@ -93,6 +93,8 @@ function insertItems(biz: BizRow, orderId: string, items: z.infer<typeof itemInp
     const p = get("SELECT * FROM products WHERE id = ? AND businessId = ? AND active = 1", it.productId, biz.id);
     if (!p) throw unprocessable(`Unknown product ${it.productId}`);
     if (!bool(p.available)) throw conflict("product_unavailable", `${p.name} is not available`);
+    // The price the customer was told, when the client sends it. An offline sale must not quietly change price on arrival.
+    if (it.unitPrice !== undefined && it.unitPrice !== p.price) throw conflict("price_changed", `The price of ${p.name} has changed`);
     run("INSERT INTO order_items (id, orderId, businessId, productId, name, unitPrice, qty, note, status, needsPrep) VALUES (?,?,?,?,?,?,?,?, 'draft', ?)",
       it.id, orderId, biz.id, p.id as string, p.name as string, p.price as number, it.qty, it.note ?? null, p.needsPrep as number);
   }
@@ -170,7 +172,7 @@ export function setItemStatus(biz: BizRow, staff: StaffRow, orderId: string, ite
   const kitchenSide = status !== "served";
   const allowed: Role[] = kitchenSide ? ["kitchen", "manager", "owner"] : ["waiter", "cashier", "manager", "owner"];
   if (!allowed.includes(staff.role)) throw forbidden();
-  mustBeOpen(mustOrder(biz, orderId));
+  if (mustOrder(biz, orderId).status === "void") throw conflict("order_closed", "Order was voided");   // paid first, cooked after: takeaway and counter
   const it = get("SELECT * FROM order_items WHERE id = ? AND orderId = ?", itemId, orderId);
   if (!it) throw notFound("Item");
   if (it.status === "draft" || bool(it.voided)) throw conflict("invalid_transition", "Item has not been sent or was voided");

@@ -7,7 +7,7 @@ import { FeatureSteps, type Step } from "@/components/site/steps";
 import { SubNav } from "@/components/site/subnav";
 
 const TITLE = "Take the order, cook it, get paid";
-const BODY = "Three apps on Android phones and tablets: one for waiters, one for the kitchen, one for the counter.";
+const BODY = "One screen each for waiters, the kitchen and the counter, on Android, iPhone, iPad or a computer.";
 export const metadata: Metadata = { title: { absolute: "Selling: waiters, kitchen, counter and payments · DELVE POS" }, description: BODY };
 
 const TABLES: Step[] = [

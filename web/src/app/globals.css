@@ -122,6 +122,10 @@ html[data-theme="mist"] dialog::backdrop {
   line-height: 1.35;
 }
 
+/* The web till prints its receipt as plain text and nothing else. */
+.pos-print { display: none; }
+@media print { .pos-app { display: none !important; } .pos-print { display: block; white-space: pre-wrap; } }
+
 /* Paper: A4 by default, the roll for receipts. The page name sits on body: it must be a plain block for browsers to honour it. */
 @page {
   size: A4 portrait;

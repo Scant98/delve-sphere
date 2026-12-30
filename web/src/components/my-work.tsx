@@ -36,6 +36,7 @@ export function MyWorkPage() {
     <header className="no-print flex items-center justify-between gap-2">
       <h1 className="text-2xl font-semibold">My work</h1>
       <div className="flex items-center gap-3">
+        <a href="/pos" className="text-sm text-teal-hi underline">Orders and payments</a>
         {data?.backOffice && <a href="/home" className="text-sm text-teal-hi underline">Back office</a>}
         <Button small onClick={logout}>Sign out</Button>
       </div>

@@ -35,9 +35,9 @@ const PEOPLE = [
 ];
 
 const FAQ: [string, string][] = [
-  ["What do I need to start?", "Android phones or tablets for the waiters, the counter and the kitchen, and any computer with a browser for the back office. You need internet to sign in and to sync."],
+  ["What do I need to start?", "A phone, tablet or computer for the waiters, the counter and the kitchen, and any computer with a browser for the back office. There is an Android app, and iPhones, iPads and computers use the web app. You need internet to sign in and to sync."],
   ["Are these TRA fiscal receipts?", "No. DELVE receipts are internal receipts and say so. VAT-registered businesses still need a TRA-approved fiscal device or service (EFD/VFD)."],
-  ["Is it in Swahili?", "The phone apps run in Swahili or English, and each phone has its own setting. The back office is in English for now."],
+  ["Is it in Swahili?", "The selling app runs in Swahili or English, and each device has its own setting. The back office is in English for now."],
   ["Can one account cover several branches?", "Not yet. Each DELVE business is one location."],
   ["What stops someone using another person’s login?", "Everyone has their own PIN, and repeated wrong PINs lock the login for a while. When someone leaves, you switch their login off and their past orders keep their name."],
   ["Is there a record of changes?", "Yes. Every change is written to a log as it happens. Voided orders stay on the record, and one business can never see another’s data."],

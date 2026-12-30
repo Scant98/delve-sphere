@@ -30,7 +30,7 @@ export interface Order {
   id: string; number: number; type: OrderType; tableId?: string; staffId: string; staffName?: string;
   customerName?: string; note?: string; status: OrderStatus; items: OrderItem[]; payments: Payment[];
   subtotal: number; discount: number; discountReason?: string;
-  total: number; vat: number; paid: number; createdAt: number; updatedAt: number;
+  total: number; vat: number; vatRatePercent?: number; paid: number; createdAt: number; updatedAt: number;
   closedAt?: number; receiptNo?: number; voidReason?: string;
 }
 export interface Receipt {

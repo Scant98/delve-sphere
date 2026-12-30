@@ -39,7 +39,7 @@ export function LoginForm() {
       try { localStorage.setItem("delve_code", code.trim().toUpperCase()); } catch { /* ignore */ }
       const next = new URLSearchParams(location.search).get("next");
       const target = next && /^\/[a-z0-9/-]+$/i.test(next) && !next.startsWith("//") ? next : "/home";
-      window.location.replace(BACK_OFFICE.includes(r.staff.role) ? target : "/my-work");
+      window.location.replace(BACK_OFFICE.includes(r.staff.role) || target === "/pos" ? target : "/my-work");
     } catch (err) {
       setFormErr(errMsg(err));
       setBusy(false);
@@ -69,7 +69,7 @@ export function LoginForm() {
           <summary className="cursor-pointer py-1">Theme</summary>
           <div className="mt-2"><ThemePicker compact /></div>
         </details>
-        <p className="text-center text-sm"><a href="/clock" className="text-signal underline hover:text-mist">Clock in or out</a></p>
+        <p className="flex justify-center gap-6 text-sm"><a href="/pos" className="py-2 text-signal underline hover:text-mist">Take orders and payments</a><a href="/clock" className="py-2 text-signal underline hover:text-mist">Clock in or out</a></p>
       </form>
     </main>
   );

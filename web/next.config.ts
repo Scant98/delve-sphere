@@ -39,6 +39,8 @@ const nextConfig: NextConfig = {
   },
   async headers() {
     return [
+      { source: "/pos-sw.js", headers: [{ key: "Cache-Control", value: "no-cache" }] },
+      { source: "/downloads/:file*.apk", headers: [{ key: "Content-Type", value: "application/vnd.android.package-archive" }, { key: "Content-Disposition", value: "attachment" }] },
       { source: "/api/:path*", headers: [...common, { key: "Content-Security-Policy", value: "default-src 'none'; frame-ancestors 'none'" }] },
       { source: "/((?!api/).*)", headers: [...common, ...(prod ? [{ key: "Content-Security-Policy", value: pageCsp }] : [])] },
     ];

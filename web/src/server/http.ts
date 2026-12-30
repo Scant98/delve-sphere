@@ -87,6 +87,9 @@ export function route(opts: Opts, fn: (c: Ctx) => Promise<Response> | Response) 
         };
         if (opts.public) return await fn({ req, params, body } as unknown as Ctx);
         if (!auth) throw new ApiError(401, "unauthorized", "Sign in required");
+        // The web till says who it works for. The cookie may since belong to someone else: a sign-in in another tab, or the shared time clock.
+        const as = req.headers.get("x-delve-staff") ?? req.nextUrl.searchParams.get("as");
+        if (as && (as !== auth.staff.id || auth.clockOnly)) throw new ApiError(401, "unauthorized", "Someone else signed in on this browser");
         if (auth.biz.suspended) throw paused();
         if (auth.clockOnly && !opts.clock) throw forbidden("Clock session only");
         if (auth.via === "cookie" && !SAFE.has(req.method)) {
