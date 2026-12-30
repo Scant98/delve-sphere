@@ -77,9 +77,9 @@ export function SignIn({ fonts, signedIn, whatsapp }: AuthProps) {
         </div>
         <details className="text-sm text-signal"><summary className="inline-flex min-h-11 cursor-pointer items-center">{t("au_theme")}</summary><div className="mt-1 max-w-sm"><ThemePicker compact /></div></details>
       </main>
-      <Picture photo={SIGN_IN_PHOTO} className={cx("lg:sticky lg:top-0 lg:h-dvh", SIGN_IN_PHOTO ? "h-60 sm:h-80" : "hidden lg:grid lg:place-items-center lg:p-10")}>
+      <Picture photo={SIGN_IN_PHOTO} className={cx("lg:sticky lg:top-0 lg:h-dvh", SIGN_IN_PHOTO ? "h-80 sm:h-[26rem]" : "hidden lg:grid lg:place-items-center lg:p-10")}>
         {SIGN_IN_PHOTO
-          ? <figure className="auth-glass auth-glass-photo absolute bottom-8 left-8 hidden w-64 rounded-2xl p-2 lg:block"><Image src="/auth/till.webp" alt="" width={1230} height={826} className="rounded-xl" /><figcaption className="px-2 pt-2.5 pb-1.5 text-sm font-medium">{t("au_cap_till")}</figcaption></figure>
+          ? <figure className={cx("auth-glass auth-glass-photo absolute hidden w-[clamp(11.5rem,30%,19rem)] rounded-2xl p-2 lg:block", SIGN_IN_PHOTO.panel === "top-right" ? "top-7 right-7" : "bottom-8 left-8")}><Image src="/auth/till.webp" alt="" width={1230} height={826} className="rounded-xl" /><figcaption className="px-2 pt-2.5 pb-1.5 text-sm font-medium">{t("au_cap_till")}</figcaption></figure>
           : <figure className="auth-glass w-full max-w-3xl rounded-[1.75rem] p-3"><Image src="/auth/till.webp" alt={t("au_alt_till")} width={1230} height={826} priority className="rounded-[1.1rem]" /><figcaption className="hd px-3 pt-4 pb-2 text-lg font-semibold">{t("au_cap_till")}</figcaption></figure>}
       </Picture>
     </div>
