@@ -101,7 +101,7 @@ export function useRun() {
 export const BIG = "min-h-14 w-full text-base";
 export const PATHS = {
   back: "M15 5l-7 7 7 7", close: "M6 6l12 12M18 6L6 18", menu: "M4 7h16M4 12h16M4 17h16", plus: "M12 5v14M5 12h14", minus: "M5 12h14", bin: "M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13",
-  cart: "M3 4h3l2.5 11h9L20 7H7M9.5 20h.01M16.5 20h.01", lock: "M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3", search: "M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4", share: "M12 15V4M8 8l4-4 4 4M5 13v7h14v-7", print: "M7 9V4h10v5M7 17H4V9h16v8h-3M7 14h10v6H7z",
+  cart: "M3 4h3l2.5 11h9L20 7H7M9.5 20h.01M16.5 20h.01", chat: "M4 5h16v11H9l-5 4z", lock: "M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3", search: "M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4", share: "M12 15V4M8 8l4-4 4 4M5 13v7h14v-7", print: "M7 9V4h10v5M7 17H4V9h16v8h-3M7 14h10v6H7z",
 };
 export const Icon = ({ d, className = "size-6" }: { d: keyof typeof PATHS; className?: string }) => (
   <svg viewBox="0 0 24 24" className={cx("shrink-0", className)} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={PATHS[d]} /></svg>

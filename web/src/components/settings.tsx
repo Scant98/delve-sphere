@@ -5,6 +5,7 @@ import { METHOD_LABEL } from "@/lib/money";
 import { api, asList, errMsg, fmtDateTime } from "@/lib/client";
 import { useStore } from "./store";
 import { useApi } from "./use-api";
+import { ConnectSettings } from "./connect-settings";
 import { DeliverySettings } from "./delivery-settings";
 import { ConfirmationSettings } from "./paymatch-settings";
 import { PulseSettings } from "./pulse-settings";
@@ -27,6 +28,7 @@ export function SettingsView() {
         <BusinessForm key={s.business.id} b={s.business} />
         <PaymentChannels enabled={s.business.paymentMethods ?? [...PAYMENT_METHODS]} />
         <ConfirmationSettings key={`c${s.business.id}`} on={!!s.business.confirms} code={s.business.code} />
+        {s.business.vertical === "restaurant" && <ConnectSettings key={`g${s.business.id}`} now={s.business.connect} />}
         {s.business.vertical === "restaurant" && <PulseSettings key={`k${s.business.id}`} now={s.business.pulse} />}
         {s.business.vertical === "restaurant" && <DeliverySettings key={`d${s.business.id}`} now={s.business.delivery} />}
         {s.business.vertical === "restaurant" && <RelaySettings key={`r${s.business.id}`} now={s.business.relay} />}

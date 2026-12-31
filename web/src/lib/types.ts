@@ -19,6 +19,7 @@ export interface Business {
   paymentMethods: PaymentMethod[];   // enabled channels, display order; never empty
   delivery?: DeliverySetup;          // absent = this business does not deliver
   pulse?: { base: number; per: number; spread: number; delays?: KitchenDelay[] };   // Kitchen Pulse, in minutes; absent = off
+  connect?: { shop: boolean };       // Connect: guest pages; shop = guests may also order ahead
   confirms?: true;                   // a provider connection reports mobile money (Pay Match)
   relay?: { url: string; v: number }; // the local relay; v changes with every new key
 }
@@ -67,6 +68,21 @@ export interface Order {
 export interface Promised { from: number; to: number; at: number; by?: string; times: number }
 /** One station (a menu category) or, without one, the whole kitchen is behind. */
 export interface KitchenDelay { categoryId?: string; minutes: number; until: number; by: string }
+// ---------- Connect ----------
+/** `kind`: text, or something that happened. `text` then holds the order's number, the order's lines or the reason. */
+export interface GuestMessage { id: string; from: "guest" | "staff"; name?: string; kind: "text" | "bill" | "order" | "accepted" | "declined" | "shown"; text: string; at: number; seen: boolean }
+export interface GuestDraft { id: string; at: number; items: { id: string; productId: string; name: string; qty: number; unitPrice: number; note?: string }[] }
+export interface GuestLinks { shop?: string; tables: { id: string; name: string; zone?: string; path: string }[] }
+export interface GuestView {
+  now: number; business: { name: string; phone?: string; code: string }; kind: "table" | "shop" | "order"; name?: string; phone?: string; table?: string;
+  order?: { number: number; status: OrderStatus; step: "open" | "cooking" | "ready" | "served"; items: { name: string; qty: number; unitPrice: number }[]; discount: number; total: number; paid: number; promise?: { from: number; to: number } };
+  draft?: GuestDraft; messages: GuestMessage[]; menu: { categories: { id: string; name: string }[]; products: { id: string; categoryId: string; name: string; price: number; available: boolean; picture?: string }[] };
+}
+export interface ChatThread {
+  id: string; kind: "table" | "shop" | "order" | "staff"; table?: string; tableId?: string; name?: string; phone?: string; orderId?: string; orderNumber?: number; orderStatus?: OrderStatus;
+  unread: number; last?: GuestMessage; draft?: GuestDraft; open: boolean;
+}
+export interface ChatView { threads: ChatThread[]; unread: number }
 export interface PulseReport {
   promised: number; kept: number; late: number; moved: number;   // today, for orders whose food is finished; moved = the time was changed at least once
   finished: number; enough: number; typical?: number; measured?: { base: number; per: number; spread: number }; standard: { base: number; per: number; spread: number };
@@ -85,7 +101,7 @@ export interface Receipt {
   subtotal: number; discount: number; discountReason?: string;
   total: number; vat: number; net: number; vatRatePercent: number; payments: Payment[]; change: number;
 }
-export type Entity = "order" | "product" | "category" | "table" | "staff" | "business" | "money";
+export type Entity = "order" | "product" | "category" | "table" | "staff" | "business" | "money" | "chat";
 export type OrderAction =
   | "created" | "items_added" | "item_updated" | "sent" | "item_status" | "billing" | "discount" | "payment" | "paid" | "voided" | "delivery" | "promised" | "payment_asked" | "payment_cancelled";
 export interface ChangeEvent {

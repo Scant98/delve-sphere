@@ -418,3 +418,15 @@ html[data-theme="mist"] dialog::backdrop {
 /* Scroll story stage (story.tsx): the wide-screen stage is nearly square, so fit more of the canvas width than the heroes do. */
 .reel-stage.story-stage { --u: calc(min(100cqh * 0.88, 100cqw * 0.66) / 460); }
 @media (min-width: 1024px) { .reel-stage.story-stage { --u: calc(min(100cqh * 0.86, 100cqw * 0.58) / 460); } }
+
+/* Table codes: only on paper. Six to an A4 page, with room to cut. */
+.code-sheet { display: none; }
+@media print {
+  html:has(.code-sheet), html:has(.code-sheet) body { background: #fff !important; color-scheme: light !important; }
+  body:has(> .code-sheet) > :not(.code-sheet) { display: none !important; }
+  .code-sheet { display: grid; grid-template-columns: 1fr 1fr; gap: 8mm; color: #000; background: #fff; }
+  .code-card { break-inside: avoid; display: grid; justify-items: center; align-content: center; gap: 1.5mm; height: 82mm; border: 1px dashed #999; border-radius: 4mm; text-align: center; font-size: 10pt; }
+  .code-name { font-size: 12pt; }
+  .code-qr { width: 44mm; height: 44mm; }
+  .code-table { font-size: 18pt; font-weight: 600; }
+}

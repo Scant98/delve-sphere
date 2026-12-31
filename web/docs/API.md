@@ -38,6 +38,12 @@ Success statuses: creating calls (`POST /orders`, `/orders/:id/items`, `/orders/
 
 **Auth**: `Authorization: Bearer <token>` or the `delve_session` cookie (HttpOnly, SameSite=Lax, `Secure` in production unless `COOKIE_SECURE=0`). Cookie-authenticated writes with a foreign `Origin` are rejected. Tokens are 30 days, stored hashed.
 
+**Connect** (guest pages; `business.connect {shop}`, absent = off):
+- Owner: `PUT /connect {shop?, renew?}`, `DELETE /connect`. `GET /connect/links` [owner, manager] → the links for the table codes and for ordering ahead. `POST /orders/:id/guest-link` [sellers] → `{path}` for one order.
+- Guest, without a login: `POST /guest/open {link}` → `{token}`, sent afterwards as `X-Delve-Guest`. `GET /guest` → `GuestView`; `POST /guest/messages {id, text}`, `/guest/bill {id}`, `/guest/order {id, items, name?, phone?}`. Ids make a repeat harmless.
+- Staff: `GET /chat`, `GET /chat/:thread?read=1`, `POST /chat/:thread/messages {id, text}`; for a guest's conversation also `/order {orderId}` (show them a bill), `/accept {draftId, orderId | newId}`, `/decline {draftId, text?}`, `/close`. `team` and `kitchen` are the staff's own rooms.
+- Changes arrive as `chat.upserted` events that carry only the conversation's id.
+
 **Kitchen Pulse** (waiting times; `business.pulse {base, per, spread, delays?}` in minutes, absent = off, set by `PATCH /business {pulse}`):
 - The estimate is worked out on each device by `src/lib/pos/pulse.ts`, so it also works without internet. `order.items[].readyAt` is when the kitchen finished a dish.
 - `POST /orders/:id/promise {from, to}` [waiter, cashier, manager, owner]: a person told the guest this time. `order.promise {from, to, at, by, times}`.
