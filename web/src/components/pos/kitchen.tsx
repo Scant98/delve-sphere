@@ -6,7 +6,7 @@ import { useNewTicketAlert } from "../kitchen-sound";
 import { useNow } from "../store";
 import { Button, cx } from "../ui";
 import { DishThumb } from "../dish";
-import { BIG, engine, Note, useAge, usePos, useRun, useT, useTitle } from "./kit";
+import { BIG, engine, Note, tag, useAge, usePos, useRun, useT, useTitle } from "./kit";
 
 const COLS = ["new", "preparing", "ready"] as const;
 const WARN = 10 * 60_000, LATE = 20 * 60_000;
@@ -15,7 +15,8 @@ const WARN = 10 * 60_000, LATE = 20 * 60_000;
 export function Kitchen() {
   const t = useT(), v = usePos(), run = useRun(), age = useAge(), title = useTitle(), now = useNow() + v.skew;
   const live = v.orders.map((o) => ({ o, all: onBoard(o, now) }));
-  const alert = useNewTicketAlert(v.conn === "live", live.flatMap((x) => x.all.filter((i) => i.status === "new").map((i) => i.id)).sort());
+  useEffect(() => { engine().kitchen(true); return () => engine().kitchen(false); }, []);   // what arrives here has reached the kitchen
+  const alert = useNewTicketAlert(v.conn === "live" || v.local === "live", live.flatMap((x) => x.all.filter((i) => i.status === "new").map((i) => i.id)).sort());
   useEffect(() => {
     let lock: WakeLockSentinel | null = null, off = false;
     const hold = () => { if (document.visibilityState === "visible") navigator.wakeLock?.request("screen").then((l) => { if (off) void l.release(); else lock = l; }).catch(() => { /* battery saver */ }); };
@@ -39,8 +40,9 @@ export function Kitchen() {
                 const ms = now - since, late = s !== "ready" && ms > LATE;
                 return (
                   <li key={o.id} className={cx("rounded-2xl border bg-abyss p-3", late ? "border-crit" : "border-line")}>
-                    <div className="flex items-start justify-between gap-2"><p className="text-xl font-semibold">{title(o, v.tables.find((x) => x.id === o.tableId)?.name)} <span className="text-base text-signal">{t("order_short", o.number || "–")}</span></p>
+                    <div className="flex items-start justify-between gap-2"><p className="text-xl font-semibold">{title(o, v.tables.find((x) => x.id === o.tableId)?.name)} <span className="text-base text-signal">{t("order_short", tag(o))}</span></p>
                       <span className={cx("tnum text-sm font-semibold whitespace-nowrap", late ? "text-crit" : s !== "ready" && ms > WARN ? "text-warn" : "text-signal")}>{age(ms)}</span></div>
+                    {!o.number && <p className="text-sm font-medium text-warn">{t("tr_ticket")}</p>}
                     {o.customerName && <p className="text-sm text-signal">{o.customerName}</p>}
                     {o.note && <p className="text-warn">{t("ticket_order_note", o.note)}</p>}
                     <ul className="@container my-2 divide-y divide-line">{items.map((i) => (

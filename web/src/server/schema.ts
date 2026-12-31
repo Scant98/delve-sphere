@@ -344,4 +344,8 @@ ALTER TABLE orders ADD COLUMN delivery TEXT;
 CREATE TABLE rider_links (riderId TEXT PRIMARY KEY, businessId TEXT NOT NULL REFERENCES businesses(id) ON DELETE CASCADE, digest TEXT NOT NULL UNIQUE, createdAt INTEGER NOT NULL);
 CREATE TABLE rider_places (riderId TEXT PRIMARY KEY, businessId TEXT NOT NULL REFERENCES businesses(id) ON DELETE CASCADE, lat REAL NOT NULL, lng REAL NOT NULL, accuracy INTEGER, at INTEGER NOT NULL);
 `,
+  // v12: the café's local relay, as JSON {url, v, secret}; NULL = none. The secret never leaves the server after it is made.
+  `
+ALTER TABLE businesses ADD COLUMN relay TEXT;
+`,
 ];

@@ -18,6 +18,7 @@ export interface Business {
   floor?: FloorMark[];               // landmarks of the floor plan; absent = none were ever drawn
   paymentMethods: PaymentMethod[];   // enabled channels, display order; never empty
   delivery?: DeliverySetup;          // absent = this business does not deliver
+  relay?: { url: string; v: number }; // the local relay; v changes with every new key
 }
 export interface DeliveryArea { name: string; fee: number }
 /** Someone who carries orders. Not a login. */
@@ -75,5 +76,8 @@ export interface ChangeEvent {
 export interface Snapshot {
   seq: number; serverTime: number; business: Business; staff: Staff[]; categories: Category[];
   products: Product[]; tables: Table[]; orders: Order[];
+  relay?: RelayPass;
 }
+/** Lets this person's device use the café's local relay, also while the internet is down. */
+export interface RelayPass { url: string; v: number; token: string }
 export interface ApiError { error: string; message: string }

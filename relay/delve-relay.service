@@ -1,0 +1,22 @@
+[Unit]
+Description=DELVE local relay
+After=network.target
+
+[Service]
+DynamicUser=yes
+StateDirectory=delve-relay
+StateDirectoryMode=0700
+EnvironmentFile=/etc/delve-relay/relay.env
+LoadCredential=cert.pem:/etc/delve-relay/cert.pem
+LoadCredential=key.pem:/etc/delve-relay/key.pem
+Environment=RELAY_CERT=%d/cert.pem RELAY_KEY=%d/key.pem
+ExecStart=/usr/local/bin/node /opt/delve-relay/relay.mjs
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+ProtectHome=true
+ProtectSystem=strict
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

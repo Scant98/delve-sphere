@@ -4,6 +4,9 @@ import app from "./app-text.json" with { type: "json" };
 export type Lang = "en" | "sw";
 const WEB: Record<Lang, Record<string, string>> = {
   en: {
+    conn_local: "No internet · Café network works", conn_local_pending: "No internet · Café network works · To sync: %1$d",
+    tr_later: "Saved. It goes to the kitchen when there is a connection.", tr_label: "Where this order is", tr_saved: "Saved on this device", tr_kitchen: "Received by the kitchen", tr_kitchen_sent: "Sent to the kitchen", tr_kitchen_no: "Kitchen does not have it yet", tr_cloud: "Synced to DELVE", tr_cloud_no: "Waiting for the internet",
+    tr_ticket: "Sent over the café network, no number yet", tr_other: "Part of this order is still on %1$s's device", tr_other_help: "It arrives by itself when that device is online. If the device is broken or gone, send it from here. Nothing is recorded twice.", tr_take: "Send it from here", tr_taken: "Sending",
     menu: "Menu", language: "Language", print: "Print", copied: "Copied. You can paste it anywhere.", back_office: "Back office", my_work: "My work: shifts, pay and leave",
     elsewhere: "DELVE POS is open in another window", elsewhere_body: "Only one window at a time can sell on this device, so nothing is sent twice.", use_here: "Use it here",
     install: "Install on this device", err_cmd_storage: "This device has no space left to save the sale. Free some space, then try again.",
@@ -296,6 +299,9 @@ const WEB: Record<Lang, Record<string, string>> = {
     rd_sent: "Last sent %1$s",
   },
   sw: {
+    conn_local: "Hakuna intaneti · Mtandao wa ndani upo", conn_local_pending: "Hakuna intaneti · Mtandao wa ndani upo · Kutumwa: %1$d",
+    tr_later: "Imehifadhiwa. Itaenda jikoni mtandao ukirudi.", tr_label: "Oda hii ilipofika", tr_saved: "Imehifadhiwa kwenye kifaa hiki", tr_kitchen: "Imepokelewa jikoni", tr_kitchen_sent: "Imetumwa jikoni", tr_kitchen_no: "Jikoni bado hawajaipata", tr_cloud: "Imefika DELVE", tr_cloud_no: "Inasubiri intaneti",
+    tr_ticket: "Imetumwa kwa mtandao wa ndani, bado haina namba", tr_other: "Sehemu ya oda hii bado iko kwenye kifaa cha %1$s", tr_other_help: "Itafika yenyewe kifaa hicho kikipata intaneti. Kama kifaa kimeharibika au hakipo, itume kutoka hapa. Hakuna kitakachorekodiwa mara mbili.", tr_take: "Itume kutoka hapa", tr_taken: "Inatuma",
     menu: "Menyu", language: "Lugha", print: "Chapisha", copied: "Imenakiliwa. Unaweza kuibandika popote.", back_office: "Ofisi ya nyuma", my_work: "Kazi yangu: zamu, malipo na likizo",
     elsewhere: "DELVE POS imefunguliwa kwenye dirisha lingine", elsewhere_body: "Dirisha moja tu linaweza kuuza kwa wakati mmoja kwenye kifaa hiki, ili kitu kisitumwe mara mbili.", use_here: "Tumia hapa",
     install: "Weka kwenye kifaa hiki", err_cmd_storage: "Kifaa hiki hakina nafasi ya kuhifadhi mauzo. Punguza vitu, kisha ujaribu tena.",

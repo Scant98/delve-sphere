@@ -12,7 +12,8 @@ import { useNow } from "../store";
 import { Badge, Button, cx, Modal } from "../ui";
 import { uuid } from "@/lib/client";
 import { Composer } from "./composer";
-import { Ask, BIG, engine, Icon, IconButton, INPUT, Note, useAge, useKept, usePos, useRun, useT } from "./kit";
+import { Ask, BIG, engine, Icon, IconButton, INPUT, Note, useAge, useKept, usePos, useRun, useT, tag } from "./kit";
+import { TrailSteps } from "./trail";
 
 interface At { orderId?: string; tableId?: string; type: OrderType }
 const readyIn = (o: Order) => o.items.filter((i) => !i.voided && i.status === "ready").length;
@@ -33,7 +34,7 @@ export function Waiter() {
         <Modal title={t("table_checks_title", pick.name)} onClose={() => setPick(null)}>
           <ul className="mb-3 space-y-2">{checks.map((o) => (
             <li key={o.id}><button type="button" onClick={() => go({ orderId: o.id, tableId: pick.id, type: "dine_in" })} className="flex min-h-16 w-full items-center justify-between rounded-xl border border-line bg-raised px-4 text-left">
-              <span><span className="font-semibold">{t("order_short", o.number || "–")}</span><span className="block text-sm text-signal">{t(o.status === "billing" ? "table_billing" : "table_occupied")}</span></span><span className="tnum font-semibold">{formatTzs(o.total)}</span></button></li>
+              <span><span className="font-semibold">{t("order_short", tag(o))}</span><span className="block text-sm text-signal">{t(o.status === "billing" ? "table_billing" : "table_occupied")}</span></span><span className="tnum font-semibold">{formatTzs(o.total)}</span></button></li>
           ))}</ul>
           <Button className={BIG} onClick={() => go({ tableId: pick.id, type: "dine_in" })}>{t("action_another_check")}</Button>
         </Modal>
@@ -47,7 +48,7 @@ function Floor({ onTable, onOrder, onTakeaway }: { onTable: (t: Table, open: Ord
   const t = useT(), v = usePos(), age = useAge(), now = useNow() + v.skew, open = v.orders.filter(live), [view, setView] = useKept<"plan" | "cards">("floor_view", "plan"), [area, setArea] = useState<string | null>(null);
   const tables = v.tables.filter((x) => x.active || open.some((o) => o.tableId === x.id)), zones = [...new Set(tables.map((x) => x.zone || ""))].sort((a, b) => (a ? 0 : 1) - (b ? 0 : 1) || a.localeCompare(b));
   const loose = open.filter((o) => !o.tableId && o.type === "takeaway" && !o.delivery).sort((a, b) => a.createdAt - b.createdAt);
-  const ready = [...tables.filter((x) => open.some((o) => o.tableId === x.id && readyIn(o))).map((x) => x.name), ...loose.filter(readyIn).map((o) => t("order_short", o.number || "–"))];
+  const ready = [...tables.filter((x) => open.some((o) => o.tableId === x.id && readyIn(o))).map((x) => x.name), ...loose.filter(readyIn).map((o) => t("order_short", tag(o)))];
   const card = (key: string, title: string, sub: string | null, list: Order[], onClick: () => void) => {
     const billing = list.some((o) => o.status === "billing"), n = list.reduce((k, o) => k + readyIn(o), 0);
     return (
@@ -82,7 +83,7 @@ function Floor({ onTable, onOrder, onTakeaway }: { onTable: (t: Table, open: Ord
           <section key={z}><h2 className="mb-2 font-medium text-signal">{z || t("zone_other")}</h2>
             <ul className={grid}>{tables.filter((x) => (x.zone || "") === z).map((x) => { const l = open.filter((o) => o.tableId === x.id); return card(x.id, x.name, x.seats ? t("seats", x.seats) : null, l, () => onTable(x, l)); })}</ul></section>
         ))}
-        {loose.length > 0 && <section><h2 className="mb-2 font-medium text-signal">{t("zone_takeaway")}</h2><ul className={grid}>{loose.map((o) => card(o.id, t("order_short", o.number || "–"), o.customerName ?? null, [o], () => onOrder(o)))}</ul></section>}
+        {loose.length > 0 && <section><h2 className="mb-2 font-medium text-signal">{t("zone_takeaway")}</h2><ul className={grid}>{loose.map((o) => card(o.id, t("order_short", tag(o)), o.customerName ?? null, [o], () => onOrder(o)))}</ul></section>}
       </div>
     </div>
   );
@@ -105,18 +106,19 @@ function OrderPage({ at, setAt, lines, setLines, name, setName, onBack, onDone, 
       setAt({ ...at, orderId: id }); setLines([]);
     }
     e.sendToKitchen(id); onDone();
-  }, "sent_to_kitchen");
+  }, v.conn === "offline" && v.local !== "live" ? "tr_later" : "sent_to_kitchen");
   return (
     <>
       <div className="mx-auto flex w-full max-w-7xl items-center gap-1 px-1 pt-1">
         <IconButton icon="back" label={t("back_to_tables")} onClick={onBack} />
         <div className="min-w-0 flex-1">
-          <h1 className="truncate text-xl font-semibold">{at.type === "dine_in" ? t("table_title", table ?? "?") : t("takeaway")} · {o ? t("order_short", o.number || "–") : t("order_new")}</h1>
-          {o && !o.number && <p className="truncate text-xs text-warn">{t("pending_sync")}</p>}
+          <h1 className="truncate text-xl font-semibold">{at.type === "dine_in" ? t("table_title", table ?? "?") : t("takeaway")} · {o ? t("order_short", tag(o)) : t("order_new")}</h1>
+          {o && !o.number && !v.trails[o.id] && !v.waits[o.id] && <p className="truncate text-xs text-warn">{t("pending_sync")}</p>}
         </div>
         {o?.status === "billing" && <Badge tone="warn">{t("table_billing")}</Badge>}
         {at.type === "dine_in" && o && !closed && <Button variant="ghost" className="min-h-12 text-teal-hi" onClick={onAnother}>{t("action_another_check")}</Button>}
       </div>
+      {o && (v.trails[o.id] || v.waits[o.id]) && <div className="mx-auto w-full max-w-7xl px-3 pb-2"><TrailSteps o={o} /></div>}
       <Composer
         key={at.orderId ?? "new"} lines={items} totals={totals} canVoidSent={isManager(v.me!.role) && !closed} startOnCart={!!at.orderId} locked={closed}
         actions={{

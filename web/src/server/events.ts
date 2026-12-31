@@ -5,13 +5,14 @@ import { loadOrders } from "./orders.ts";
 import { eatDayStart } from "./time.ts";
 import { toBusiness, toCategory, toProduct, toStaff, toTable } from "./views.ts";
 import { ApiError } from "./http.ts";
+import { relayPass } from "./relay.ts";
 
 const isManager = (a: Auth) => a.staff.role === "owner" || a.staff.role === "manager" || a.staff.role === "accountant";
 
 export function snapshot(a: Auth, now = Date.now()): Snapshot {
   const bid = a.biz.id;
   return readTx(() => ({
-    seq: currentSeq(), serverTime: now,
+    seq: currentSeq(), serverTime: now, relay: relayPass(a.biz, a.staff, now),
     business: toBusiness(get("SELECT * FROM businesses WHERE id = ?", bid)!),
     staff: (isManager(a) ? all("SELECT * FROM staff WHERE businessId = ? ORDER BY name", bid) : all("SELECT * FROM staff WHERE id = ?", a.staff.id)).map(toStaff),
     categories: all("SELECT * FROM categories WHERE businessId = ? AND active = 1 ORDER BY sort, name", bid).map(toCategory),

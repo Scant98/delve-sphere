@@ -1,25 +1,32 @@
 // The web till's engine (SPEC §6, same behaviour as Android): works from what is saved on this device, queues every command,
 // sends the queue in order when there is a connection, and follows the server's change stream. No React in here, so it can be tested alone.
-import type { Business, Category, ChangeEvent, Delivery, Order, OrderType, PaymentMethod, Place, Product, RiderPlace, Snapshot, Staff, Table, ItemStatus } from "../types.ts";
-import { applyOp, check, isClosed, MAX_QTY, Rejected, requestOf, type DeliveryStep, type Op, type OpItem } from "./ops.ts";
+import type { Business, Category, ChangeEvent, Delivery, Order, OrderType, PaymentMethod, Place, Product, RelayPass, RiderPlace, Role, Snapshot, Staff, Table, ItemStatus } from "../types.ts";
+import { LocalLink, type LocalState, type Mark } from "./local.ts";
+import { applyOp, canPay, check, isClosed, MAX_QTY, Rejected, requestOf, type DeliveryStep, type Op, type OpItem } from "./ops.ts";
 
-interface Entry { op: Op; attempts: number; failed?: { code: string; message: string } }
+/** `out` = passed to the local relay, `n` = its place in the relay's list, `ack` = a kitchen screen has it. */
+interface Entry { id: string; op: Op; attempts: number; made: number; out?: boolean; n?: number; ack?: boolean; failed?: { code: string; message: string } }
 interface Queue { owner?: { staffId: string; businessId: string; name: string }; entries: Entry[] }
-interface Saved { me: Staff | null; signedOut: boolean; business: Business | null; staff: Staff[]; categories: Category[]; products: Product[]; tables: Table[]; orders: Order[] }
+interface Saved { me: Staff | null; signedOut: boolean; business: Business | null; staff: Staff[]; categories: Category[]; products: Product[]; tables: Table[]; orders: Order[]; relay?: RelayPass }
 const NOTHING: Saved = { me: null, signedOut: false, business: null, staff: [], categories: [], products: [], tables: [], orders: [] };
 
 export interface Failed { code: string; message: string; op: Op }
 export type Conn = "connecting" | "live" | "offline";
+/** Where an order made during a bad connection has got to. `food` = it has something for the kitchen; `sent` = through DELVE, `got` = a kitchen screen has it. */
+export interface Trail { food: boolean; kitchen: "no" | "sent" | "got"; cloud: boolean }
 export interface View extends Saved {
   phase: "loading" | "signin" | "ready" | "elsewhere";
   conn: Conn; paused: boolean; expired: boolean;
   /** Someone else's unsent work is on this device, and a different person has just signed in. */
   unsent: { name: string; count: number } | null;
   pending: number; failed: Failed[];
+  local: LocalState; trails: Record<string, Trail>;
+  /** Orders with work that is still only on someone else's device: whose. */
+  waits: Record<string, string>;
   /** Server clock minus this device's clock. */
   skew: number;
 }
-export const FIRST: View = { ...NOTHING, phase: "loading", conn: "connecting", paused: false, expired: false, unsent: null, pending: 0, failed: [], skew: 0 };
+export const FIRST: View = { ...NOTHING, phase: "loading", conn: "connecting", paused: false, expired: false, unsent: null, pending: 0, failed: [], local: "off", trails: {}, waits: {}, skew: 0 };
 
 export interface Stream { close(): void }
 export interface Deps {
@@ -35,6 +42,8 @@ export interface Deps {
 const MONEY = new Set<Op["t"]>(["create", "add", "update", "discount", "pay", "void"]);
 interface Answer { status: number; data: unknown; code: string; message: string }
 
+/** A command the server has not answered after this long is also passed to the local relay. */
+const SLOW = 2000;
 const DATA = "delve_pos", QUEUE = "delve_pos_queue";
 /** Refusals that mean "this has already happened". */
 const DONE = new Set(["nothing_to_send", "invalid_transition", "order_closed"]);
@@ -60,21 +69,70 @@ export class PosEngine {
   private wait = { load: 1000, send: 1000 };
   private timers: Partial<Record<"load" | "send" | "save", ReturnType<typeof setTimeout>>> = {};
 
-  constructor(d: Deps) { this.d = d; }
+  private link: LocalLink;
+  private trails = new Map<string, Trail & { at: number }>();
+  /** The server's clock up to which this device has heard everything. */
+  private known = 0;
+  private passAt = 0;
+
+  constructor(d: Deps) {
+    this.d = d;
+    this.link = new LocalLink({
+      fetch: d.fetch, storage: d.storage, newId: d.newId,
+      // Passed on when the server cannot be reached, or is slow to answer.
+      out: () => { const l = this.v.phase === "ready" ? this.q.entries.filter((e) => !e.failed && e.n === undefined && (this.v.conn !== "live" || this.d.now() - e.made > SLOW)) : []; if (l.some((e) => !e.out)) { l.forEach((e) => { e.out = true; }); this.keepQueue(); } return l; },
+      own: (x) => {
+        const e = this.q.entries.find((y) => y.id === x.id);
+        if (!e) return false;
+        if (x.k === "op") e.n = x.n; else if (x.k === "ack") e.ack = true;
+        else if (x.k === "done") this.q = { ...this.q, entries: this.q.entries.filter((y) => y !== e) };   // another device sent it for us
+        return true;
+      },
+      fresh: () => { for (const e of this.q.entries) delete e.n; },
+      changed: () => { this.keepQueue(); this.settled(); this.emit(); void this.send(); },
+    });
+  }
 
   view = () => this.v;
   subscribe = (fn: () => void) => { this.subs.add(fn); return () => { this.subs.delete(fn); }; };
 
   private emit(p: Partial<View> = {}) {
-    const waiting = new Map<string, Op[]>();
-    for (const e of this.q.entries) if (!e.failed) waiting.set(e.op.orderId, [...(waiting.get(e.op.orderId) ?? []), e.op]);
+    this.v = { ...this.v, ...p };
+    // Other devices' commands and our own, in the relay's order; what the relay does not have yet comes last.
+    const waiting = new Map<string, { op: Op; n: number; peer?: { role: Role; name: string } }[]>(), waits: Record<string, string> = {};
+    const put = (x: { op: Op; n: number; peer?: { role: Role; name: string } }) => { const l = waiting.get(x.op.orderId); if (l) l.push(x); else waiting.set(x.op.orderId, [x]); };
+    for (const x of this.link.peers()) { put({ op: x.op, n: x.n, peer: x }); if (!x.done && x.op.t !== "status") waits[x.op.orderId] ??= x.name; }
+    for (const e of this.q.entries) if (!e.failed) put({ op: e.op, n: e.n ?? Infinity });
     const rate = this.s.business?.vatRatePercent ?? 18, orders = this.s.orders.filter((o) => !waiting.has(o.id));
     for (const [id, ops] of waiting) {
-      const o = ops.reduce<Order | null>((acc, op) => applyOp(acc, op, rate), this.s.orders.find((x) => x.id === id) ?? null);
+      const o = ops.sort((a, b) => (a.n === b.n ? 0 : a.n - b.n)).reduce<Order | null>((acc, { op, peer }) => {
+        if (!peer) return applyOp(acc, op, rate);
+        // The same rules as for this device's own commands. One that no longer fits is left out; the server decides in the end.
+        try { check(op, acc, peer.role, this.s.business!); const next = applyOp(acc, op, rate); return next && !next.staffName && op.t === "create" ? { ...next, staffName: peer.name } : next; } catch { return acc; }
+      }, this.s.orders.find((x) => x.id === id) ?? null);
       if (o) orders.push(o);
     }
-    this.v = { ...this.v, ...this.s, orders, pending: this.q.entries.filter((e) => !e.failed).length, failed: this.q.entries.flatMap((e) => (e.failed ? [{ ...e.failed, op: e.op }] : [])), ...p };
+    this.follow(orders);
+    this.v = { ...this.v, ...this.s, orders, local: this.link.state, waits, trails: Object.fromEntries(this.trails), pending: this.q.entries.filter((e) => !e.failed).length, failed: this.q.entries.flatMap((e) => (e.failed ? [{ ...e.failed, op: e.op }] : [])) };
     this.subs.forEach((f) => f());
+  }
+
+  /** Remembers where orders made without a good connection have got to. */
+  private follow(orders: Order[]) {
+    const now = this.d.now(), mine = this.q.entries.filter((e) => !e.failed && e.op.t !== "status"), bad = this.v.conn === "offline";
+    for (const id of new Set([...this.trails.keys(), ...(bad ? mine.map((e) => e.op.orderId) : [])])) {
+      const l = mine.filter((e) => e.op.orderId === id), was = this.trails.get(id), o = orders.find((x) => x.id === id);
+      if (!o || (!l.length && was && now - was.at > 10 * 60_000)) { this.trails.delete(id); continue; }
+      const sends = l.filter((e) => "skip" in e.op), skip = sends.flatMap((e) => ("skip" in e.op ? e.op.skip : []));
+      const food = was?.food || (sends.length > 0 && o.items.some((i) => !i.voided && !skip.includes(i.productId)));
+      this.trails.set(id, { food, cloud: !l.length, at: l.length ? now : was?.at ?? now, kitchen: sends.length ? (sends.every((e) => e.ack) ? "got" : "no") : was?.kitchen === "got" ? "got" : l.length ? was?.kitchen ?? "no" : "sent" });
+    }
+  }
+  /** Lets go of other devices' work once the server's version has it. True when something was let go. */
+  private settled() {
+    const mine = new Map<string, number>();
+    for (const e of this.q.entries) if (!e.failed) mine.set(e.op.orderId, Math.min(mine.get(e.op.orderId) ?? Infinity, e.n ?? Infinity));
+    return this.link.clean(this.s.orders, mine, this.known, this.s.business?.vatRatePercent ?? 18, this.d.now() + this.v.skew);
   }
 
   // ---------- saved on this device ----------
@@ -93,14 +151,15 @@ export class PosEngine {
     if (this.on) return;
     this.on = true; this.tenure++; this.life++;
     this.s = this.read(DATA, NOTHING); this.q = this.read(QUEUE, { entries: [] } as Queue);
+    for (const e of this.q.entries) { e.id ??= this.d.newId(); e.made ??= 0; }   // saved by an earlier version
     const known = this.s.me && this.s.business && !this.s.signedOut;
     this.emit({ phase: known ? "ready" : this.s.signedOut ? "signin" : "loading", conn: "connecting" });
-    if (known) { void this.load(); void this.send(); } else if (!this.s.signedOut) void this.hello();
+    if (known) { this.link.use(this.s.relay); void this.load(); void this.send(); } else if (!this.s.signedOut) void this.hello();
   }
   stop(phase: View["phase"] = "elsewhere") {
     if (!this.on) return this.emit({ phase });
     if (this.timers.save) this.saveData();
-    this.on = false; this.tenure++; this.quiet(); this.emit({ phase, conn: "offline" });
+    this.on = false; this.tenure++; this.quiet(); this.link.stop(); this.emit({ phase, conn: "offline" });
   }
   private quiet() { this.life++; this.stream?.close(); this.stream = null; clearTimeout(this.timers.load); clearTimeout(this.timers.send); this.timers.load = this.timers.send = undefined; }
   /** The page is being put away. */
@@ -110,10 +169,10 @@ export class PosEngine {
     if (!this.on || this.v.phase !== "ready") return;
     this.wait = { load: 1000, send: 1000 };
     if (this.stream && !this.v.paused) this.listen(); else void this.load();
-    void this.send();
+    this.link.kick(); void this.send();
   }
   /** A stream that has been silent for two minutes may be dead. */
-  tick() { if (this.on && this.stream && this.d.now() - this.heard > 120_000) this.listen(); }
+  tick() { if (this.on && this.stream && this.d.now() - this.heard > 120_000) this.listen(); if (this.on && this.stream && this.s.relay && this.d.now() - this.passAt > 12 * 3600_000) void this.load(); }   // a fresh pass for the relay, well before the old one ends
 
   private async call(method: string, path: string, body?: unknown, as = this.s.me?.id): Promise<Answer> {
     const cut = new AbortController(), timer = setTimeout(() => cut.abort(), 20_000);
@@ -152,6 +211,7 @@ export class PosEngine {
       return false;
     }
     this.quiet(); this.guest = null;
+    if (this.s.me?.id !== staff.id) this.link.forget();
     this.s = { ...(this.s.me?.id === staff.id && this.s.business?.id === business.id ? this.s : NOTHING), me: staff, business, signedOut: false };
     this.saveData(); this.wait = { load: 1000, send: 1000 };
     this.emit({ phase: "ready", conn: "connecting", expired: false, paused: false, unsent: null });
@@ -163,18 +223,18 @@ export class PosEngine {
     const g = this.guest;
     if (!g || !this.on) return;
     this.guest = null;
-    if (erase) { this.q = { entries: [] }; this.keepQueue(); this.meet(g.staff, g.business); }
+    if (erase) { if (this.q.owner?.businessId === g.business.id) this.link.tell(this.q.entries.flatMap((e): Mark[] => (e.out ? [{ k: "gone", id: e.id }] : []))); this.q = { entries: [] }; this.keepQueue(); this.meet(g.staff, g.business); }
     else { await this.call("POST", "/auth/logout", {}, ""); this.emit({ unsent: null }); }
   }
   /** False when the server cannot be reached: the browser would stay signed in, so we do not pretend. Unsent work stays here. */
   async logout(): Promise<boolean> {
     const held = this.tenure, r = await this.call("POST", "/auth/logout", {}, "");
     if (held !== this.tenure || r.status === 0 || r.status >= 500) return false;
-    this.quiet(); this.s = { ...NOTHING, signedOut: true }; this.saveData();
+    this.quiet(); this.link.stop(); this.s = { ...NOTHING, signedOut: true }; this.saveData();
     this.emit({ phase: "signin", expired: false, paused: false });
     return true;
   }
-  private expired() { this.quiet(); this.s = { ...this.s, signedOut: true }; this.saveData(); this.emit({ phase: "signin", expired: true, conn: "offline" }); }
+  private expired() { this.quiet(); this.link.stop(); this.s = { ...this.s, signedOut: true }; this.saveData(); this.emit({ phase: "signin", expired: true, conn: "offline" }); }
 
   // ---------- from the server ----------
   private later(what: "load" | "send", ms?: number) {
@@ -192,9 +252,10 @@ export class PosEngine {
     if (who.code === "suspended" || snap.code === "suspended") { this.emit({ paused: true, conn: "offline" }); return this.later("load", 5000); }
     if (who.status !== 200 || snap.status !== 200) { this.emit({ conn: "offline" }); return this.later("load"); }
     const x = snap.data as Snapshot;
-    this.seq = x.seq; this.wait.load = 1000;
-    this.s = { me: (who.data as { staff: Staff }).staff, signedOut: false, business: x.business, staff: x.staff, categories: x.categories, products: x.products, tables: [...x.tables].sort(byZone), orders: x.orders };
-    this.saveSoon(); this.emit({ paused: false, skew: x.serverTime - this.d.now() });
+    this.seq = x.seq; this.known = x.serverTime; this.passAt = this.d.now(); this.wait.load = 1000;
+    this.s = { me: (who.data as { staff: Staff }).staff, signedOut: false, business: x.business, staff: x.staff, categories: x.categories, products: x.products, tables: [...x.tables].sort(byZone), orders: x.orders, relay: x.relay };
+    if (x.relay) this.link.use(x.relay); else this.link.forget();
+    this.settled(); this.saveSoon(); this.emit({ paused: false, skew: x.serverTime - this.d.now() });
     this.listen(); void this.send();
   }
   private listen() {
@@ -208,7 +269,7 @@ export class PosEngine {
   }
   private change(e: ChangeEvent) {
     if (e.seq <= this.seq) return;
-    this.seq = e.seq;
+    this.seq = e.seq; this.known = Math.max(this.known, e.at);
     const s = this.s, gone = e.type.endsWith(".deleted") || !e.data;
     const list = <T extends { id: string }>(l: T[]) => (gone ? l.filter((x) => x.id !== e.id) : upsert(l, e.data as T));
     if (e.entity === "order") { if (gone) this.s = { ...s, orders: list(s.orders) }; else this.put(e.data as Order); }
@@ -216,8 +277,9 @@ export class PosEngine {
     else if (e.entity === "category") this.s = { ...s, categories: list(s.categories).sort((a, b) => a.sort - b.sort) };
     else if (e.entity === "table") this.s = { ...s, tables: list(s.tables).sort(byZone) };
     else if (e.entity === "staff") this.s = { ...s, staff: list(s.staff) };
-    else if (e.entity === "business" && !gone) this.s = { ...s, business: { ...s.business!, ...(e.data as Business) } };
-    this.saveSoon(); this.emit();
+    else if (e.entity === "business" && !gone) this.s = { ...s, business: e.data as Business };   // whole, so a setting that was taken away goes here too
+    this.saveSoon(); const less = this.settled(); this.emit(); if (less) void this.send();
+    if (e.entity === "business" && this.s.business?.relay?.v !== this.s.relay?.v && this.s.me?.role !== "accountant") void this.load();   // the owner changed the relay
   }
   /** Keeps the newest version, whether it came as an answer or on the stream. */
   private put(o: Order) {
@@ -232,29 +294,47 @@ export class PosEngine {
     this.flushing = true;
     try {
       while (this.on && this.v.phase === "ready" && !this.v.paused) {
-        const e = this.q.entries.find((x) => !x.failed);
+        const e = this.q.entries.find((x) => !x.failed && !this.held(x));
         if (!e) { this.wait.send = 1000; return; }
-        const again = e.attempts > 0, who = this.s.me!.id, r = requestOf(e.op);
+        const again = e.attempts > 0 || e.n !== undefined, who = this.s.me!.id, r = requestOf(e.op);
         e.attempts++; this.keepQueue();
         const a = await this.call(r.method, r.path, r.body);
         // Another window took over, or someone else signed in: the queue in memory is no longer the one that counts.
-        if (!this.on || this.s.me?.id !== who || !this.q.entries.includes(e)) return;
+        if (!this.on || this.s.me?.id !== who) return;
+        if (!this.q.entries.includes(e)) continue;   // erased, or another device sent it meanwhile
         const drop = () => { this.q = { ...this.q, entries: this.q.entries.filter((x) => x !== e) }; };
-        if (a.status >= 200 && a.status < 300) { const o = a.data as Order | null; if (o?.id === e.op.orderId) this.put(o); drop(); }
+        if (a.status >= 200 && a.status < 300) { const o = a.data as Order | null; if (o?.id === e.op.orderId) this.put(o); drop(); if (e.out) this.link.tell([{ k: "done", id: e.id, when: o?.updatedAt }]); }
         else if (a.status === 401) return this.expired();
         else if (a.code === "suspended") { this.emit({ paused: true }); return this.later("load", 5000); }
-        else if (a.status === 0 || a.status >= 500 || a.status === 408 || a.status === 429) { if (!a.status) this.emit({ conn: "offline" }); return this.later("send"); }
-        else if (a.status === 409 && r.settled && again && DONE.has(a.code)) drop();
+        else if (a.status === 0 || a.status >= 500 || a.status === 408 || a.status === 429) { if (!a.status) { this.emit({ conn: "offline" }); this.link.kick(); } return this.later("send"); }
+        else if (a.status === 409 && r.settled && again && DONE.has(a.code)) { drop(); if (e.out) this.link.tell([{ k: "done", id: e.id, when: this.d.now() + this.v.skew }]); }
         else {
           e.failed = { code: a.code, message: a.message };
           // The bill is not what this device showed, so nothing more may happen to that order until someone has looked. Other orders go on.
           if (MONEY.has(e.op.t))
             for (const x of this.q.entries) if (!x.failed && x.op.orderId === e.op.orderId) x.failed = { code: "earlier", message: "" };
+          const off = this.q.entries.filter((x) => x.failed && x.out);
+          this.link.tell(off.map((x) => ({ k: "gone", id: x.id })));
+          for (const x of off) { x.id = this.d.newId(); delete x.out; delete x.n; delete x.ack; }   // tried again, it is passed on as new
         }
-        this.wait.send = 1000; this.keepQueue(); this.saveSoon(); this.emit();
+        this.wait.send = 1000; this.keepQueue(); this.settled(); this.saveSoon(); this.emit();
       }
     } finally { this.flushing = false; }
   }
+  /** Work that builds on another device's: the server must have that first. A step in the kitchen holds nothing up. */
+  private held(e: Entry) { return this.link.peers().some((p) => !p.done && p.op.t !== "status" && p.op.orderId === e.op.orderId && p.n < (e.n ?? Infinity)); }
+  /** Sends another device's part of an order from here, when that phone is broken or has gone home. The ids stay, so it cannot be recorded twice. */
+  take(orderId: string) {
+    const me = this.v.me;
+    if (!me || !canPay(me.role) || this.v.conn !== "live") throw new Rejected("forbidden");
+    const l = this.link.peers().filter((p) => !p.done && p.op.t !== "status" && p.op.orderId === orderId), before = this.q;
+    if (!l.length) return;
+    this.q = { owner: { staffId: me.id, businessId: this.v.business!.id, name: me.name }, entries: [...l.map((p): Entry => ({ id: p.id, op: p.op, attempts: 0, made: this.d.now(), out: true, n: p.n })), ...before.entries] };
+    try { this.saveQueue(); } catch { this.q = before; throw new Rejected("storage"); }
+    this.link.take(l.map((p) => p.id)); this.emit(); void this.send();
+  }
+  /** A kitchen screen is open on this device. */
+  kitchen(on: boolean) { this.link.kitchen(on); }
   /** Sends one order's refused commands once more, for example after a manager switched the product on again. */
   retry(orderId: string) { for (const e of this.q.entries) if (e.op.orderId === orderId) delete e.failed; this.keepQueue(); this.emit(); void this.send(); }
   /** Forgets one order's refused commands. The screen already shows the server's version. */
@@ -269,9 +349,10 @@ export class PosEngine {
     if (op.t !== "status" && this.q.entries.some((e) => e.failed && MONEY.has(e.op.t) && e.op.orderId === op.orderId)) throw new Rejected("unresolved");
     check(op, orders.find((o) => o.id === op.orderId) ?? null, me.role, business);
     const before = this.q;
-    this.q = { owner: { staffId: me.id, businessId: business.id, name: me.name }, entries: [...before.entries, { op, attempts: 0 }] };
+    this.q = { owner: { staffId: me.id, businessId: business.id, name: me.name }, entries: [...before.entries, { id: this.d.newId(), op, attempts: 0, made: this.d.now() }] };
     try { this.saveQueue(); } catch { this.q = before; throw new Rejected("storage"); }
     this.emit(); void this.send();
+    if (this.link.state !== "off") { if (this.v.conn !== "live") this.link.kick(); else setTimeout(() => { if (this.on && this.q.entries.length) this.link.kick(); }, SLOW + 50); }
   }
   private items(l: { productId: string; qty: number; note?: string }[]): OpItem[] {
     return l.map((x) => {

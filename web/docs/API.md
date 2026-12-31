@@ -38,6 +38,8 @@ Success statuses: creating calls (`POST /orders`, `/orders/:id/items`, `/orders/
 
 **Auth**: `Authorization: Bearer <token>` or the `delve_session` cookie (HttpOnly, SameSite=Lax, `Secure` in production unless `COOKIE_SECURE=0`). Cookie-authenticated writes with a foreign `Origin` are rejected. Tokens are 30 days, stored hashed.
 
+**Local relay**: `PUT /relay {url}` [owner] → `{business, secret}` (the secret is shown once; calling again makes a new one and ends every older pass) · `DELETE /relay` [owner]. When set, `business.relay` is `{url, v}` and `GET /snapshot` adds `relay {url, v, token}` for the person signed in. See `relay/README.md`.
+
 ## Main flow (curl)
 
 ```bash
