@@ -5,6 +5,7 @@ import { eatDayStart, fmtAge, fmtTime } from "@/lib/client";
 import { formatTzs, METHOD_LABEL } from "@/lib/money";
 import { itemCount, MethodBadges, plural, StatusBadge, TYPE_LABEL } from "./order-bits";
 import { MoneyCard } from "./money-card";
+import { PulseCard } from "./pulse-card";
 import { orderTableName, staffName, useNow, useStore } from "./store";
 import { Badge, Card, cx, Empty, Loading, PageHeader } from "./ui";
 
@@ -104,6 +105,7 @@ export function LiveView() {
       </div>
 
       <MoneyCard />
+      <PulseCard />
 
       {restaurant && (
         <section className="mt-8" aria-labelledby="floor">

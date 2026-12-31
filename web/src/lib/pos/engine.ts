@@ -41,6 +41,8 @@ export interface Deps {
   stream: (url: string, on: { open(): void; change(data: string): void; error(final: boolean): void }) => Stream;
 }
 /** Commands that change what a bill comes to, or settle it. */
+/** Work that later work on the order can build on. Steps in the kitchen and a promised time hold nothing up. */
+const basis = (op: Op) => op.t !== "status" && op.t !== "promise";
 const MONEY = new Set<Op["t"]>(["create", "add", "update", "discount", "pay", "ask", "void"]);
 interface Answer { status: number; data: unknown; code: string; message: string }
 
@@ -103,7 +105,7 @@ export class PosEngine {
     // Other devices' commands and our own, in the relay's order; what the relay does not have yet comes last.
     const waiting = new Map<string, { op: Op; n: number; peer?: { role: Role; name: string } }[]>(), waits: Record<string, string> = {};
     const put = (x: { op: Op; n: number; peer?: { role: Role; name: string } }) => { const l = waiting.get(x.op.orderId); if (l) l.push(x); else waiting.set(x.op.orderId, [x]); };
-    for (const x of this.link.peers()) { put({ op: x.op, n: x.n, peer: x }); if (!x.done && x.op.t !== "status") waits[x.op.orderId] ??= x.name; }
+    for (const x of this.link.peers()) { put({ op: x.op, n: x.n, peer: x }); if (!x.done && basis(x.op)) waits[x.op.orderId] ??= x.name; }
     for (const e of this.q.entries) if (!e.failed) put({ op: e.op, n: e.n ?? Infinity });
     const rate = this.s.business?.vatRatePercent ?? 18, orders = this.s.orders.filter((o) => !waiting.has(o.id));
     for (const [id, ops] of waiting) {
@@ -325,12 +327,12 @@ export class PosEngine {
     } finally { this.flushing = false; }
   }
   /** Work that builds on another device's: the server must have that first. A step in the kitchen holds nothing up. */
-  private held(e: Entry) { return this.link.peers().some((p) => !p.done && p.op.t !== "status" && p.op.orderId === e.op.orderId && p.n < (e.n ?? Infinity)); }
+  private held(e: Entry) { return this.link.peers().some((p) => !p.done && basis(p.op) && p.op.orderId === e.op.orderId && p.n < (e.n ?? Infinity)); }
   /** Sends another device's part of an order from here, when that phone is broken or has gone home. The ids stay, so it cannot be recorded twice. */
   take(orderId: string) {
     const me = this.v.me;
     if (!me || !canPay(me.role) || this.v.conn !== "live") throw new Rejected("forbidden");
-    const l = this.link.peers().filter((p) => !p.done && p.op.t !== "status" && p.op.orderId === orderId), before = this.q;
+    const l = this.link.peers().filter((p) => !p.done && basis(p.op) && p.op.orderId === orderId), before = this.q;
     if (!l.length) return;
     this.q = { owner: { staffId: me.id, businessId: this.v.business!.id, name: me.name }, entries: [...l.map((p): Entry => ({ id: p.id, op: p.op, attempts: 0, made: this.d.now(), out: true, n: p.n })), ...before.entries] };
     try { this.saveQueue(); } catch { this.q = before; throw new Rejected("storage"); }
@@ -407,7 +409,16 @@ export class PosEngine {
     this.run({ t: "deliver", orderId, at: this.time(), ...p, riderName: this.s.business?.delivery?.riders.find((r) => r.id === p.riderId)?.name });
   }
   void(orderId: string, reason: string) { this.run({ t: "void", orderId, reason: reason.trim() || undefined, at: this.time() }); }
-  status(orderId: string, itemId: string, status: ItemStatus) { this.run({ t: "status", orderId, itemId, status }); }
+  status(orderId: string, itemId: string, status: ItemStatus) { this.run({ t: "status", orderId, itemId, status, at: this.time() }); }
+  /** The guest was told this time. */
+  promise(orderId: string, from: number, to: number) { this.run({ t: "promise", orderId, from, to, at: this.time() }); }
+  /** Online only: a station, or the whole kitchen, is behind by this many minutes; 0 = on time again. False when it was not saved. */
+  async delay(categoryId: string | undefined, minutes: number) {
+    const r = await this.call("PUT", "/kitchen/delay", { categoryId, minutes });
+    if (r.status !== 200) return false;
+    this.s = { ...this.s, business: r.data as Business }; this.saveSoon(); this.emit();
+    return true;
+  }
   /** Online only: where the riders' phones are now, and the key of Google's map if the server has one. */
   async places() { const r = await this.call("GET", "/delivery/places"); return r.status === 200 ? (r.data as { mapsKey?: string; now: number; riders: RiderPlace[] }) : null; }
   /** Online only: a new private link for a rider's phone. The old one stops working. */
