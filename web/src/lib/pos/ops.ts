@@ -3,7 +3,8 @@
 import { vatOf } from "../money.ts";
 import type { Business, ItemStatus, Order, OrderItem, OrderType, PaymentMethod, Product, Role } from "../types.ts";
 
-export interface OpItem { id: string; productId: string; name: string; unitPrice: number; qty: number; note?: string }
+/** productId null: a line typed at the till (name and unitPrice are what the waiter wrote). */
+export interface OpItem { id: string; productId: string | null; name: string; unitPrice: number; qty: number; note?: string }
 export type Op =
   | { t: "create"; orderId: string; type: OrderType; tableId?: string; customerName?: string; staffId: string; at: number; items: OpItem[] }
   | { t: "add"; orderId: string; items: OpItem[]; send?: { at: number; skip: string[] } }   // send: these lines go to the kitchen in the same step
@@ -37,7 +38,7 @@ export function withTotals(o: Order, vatRate: number): Order {
 }
 const toDraft = (i: OpItem): OrderItem => ({ ...i, status: "draft", voided: false });
 const sendDrafts = (o: Order, at: number, skip: string[]): Order => ({
-  ...o, items: o.items.map((i) => (i.status === "draft" && !i.voided ? { ...i, status: skip.includes(i.productId) ? "served" : "new", sentAt: at } : i)),
+  ...o, items: o.items.map((i) => (i.status === "draft" && !i.voided ? { ...i, status: i.productId !== null && skip.includes(i.productId) ? "served" : "new", sentAt: at } : i)),
 });
 
 /** What the command does to the order. Applying it twice changes nothing more. Null only when the order is unknown. */
@@ -51,7 +52,7 @@ export function applyOp(o: Order | null, op: Op, vatRate: number): Order | null 
     case "add": {
       const fresh = op.items.filter((n) => !o.items.some((i) => i.id === n.id));
       if (isClosed(o) || !fresh.length) return o;
-      const added: OrderItem[] = fresh.map((n) => (op.send ? { ...toDraft(n), status: op.send.skip.includes(n.productId) ? "served" : "new", sentAt: op.send.at } : toDraft(n)));
+      const added: OrderItem[] = fresh.map((n) => (op.send ? { ...toDraft(n), status: n.productId !== null && op.send.skip.includes(n.productId) ? "served" : "new", sentAt: op.send.at } : toDraft(n)));
       return withTotals({ ...o, items: [...o.items, ...added], status: "open" }, vatRate);
     }
     case "update":
@@ -72,7 +73,10 @@ export function applyOp(o: Order | null, op: Op, vatRate: number): Order | null 
 
 /** `settled`: on a repeat, "already done" from the server means our first try arrived and only its answer was lost. */
 export function requestOf(op: Op): { method: "POST" | "PATCH"; path: string; body: unknown; settled: boolean } {
-  const at = `/orders/${op.orderId}`, items = (l: OpItem[]) => l.map(({ id, productId, qty, note, unitPrice }) => ({ id, productId, qty, note, unitPrice }));
+  const at = `/orders/${op.orderId}`;
+  // A typed line goes as custom {name, price}; a catalogue line as productId (and the price the customer saw).
+  const items = (l: OpItem[]) => l.map(({ id, productId, qty, note, unitPrice, name }) =>
+    productId === null ? { id, custom: { name, price: unitPrice }, qty, note } : { id, productId, qty, note, unitPrice });
   const post = (path: string, body: unknown, settled = false) => ({ method: "POST" as const, path, body, settled });
   switch (op.t) {
     case "create": return post("/orders", { id: op.orderId, type: op.type, tableId: op.tableId, customerName: op.customerName, items: items(op.items) });
@@ -136,7 +140,8 @@ export function check(op: Op, o: Order | null, role: Role, b: Business) {
 export const onBoard = (o: Order, now: number) => o.status === "void" ? [] : o.items.filter((i) => !i.voided && (i.status === "new" || i.status === "preparing" || (i.status === "ready" && (o.status !== "paid" || now - o.updatedAt < 15 * 60_000))));
 
 /** A line not sent to the server yet: product, quantity, note. */
-export interface CartLine { key: string; productId: string; qty: number; note?: string }
+/** productId null: a line typed at the till, priced by [custom]. */
+export interface CartLine { key: string; productId: string | null; qty: number; note?: string; custom?: { name: string; price: number } }
 export const MAX_QTY = 999, MAX_LINES = 100;
 export const cart = {
   add(l: CartLine[], productId: string, key: string): CartLine[] {
@@ -145,8 +150,14 @@ export const cart = {
   },
   qty: (l: CartLine[], key: string, qty: number) => (qty < 1 ? l.filter((x) => x.key !== key) : l.map((x) => (x.key === key ? { ...x, qty: Math.min(MAX_QTY, qty) } : x))),
   note: (l: CartLine[], key: string, note: string) => l.map((x) => (x.key === key ? { ...x, note: note.trim() || undefined } : x)),
+  addCustom: (l: CartLine[], name: string, price: number, key: string): CartLine[] => [...l, { key, productId: null, qty: 1, custom: { name, price } }],
   /** Priced from today's menu. A product that left the menu drops out. */
   lines: (l: CartLine[], products: Product[]): OrderItem[] => l.flatMap((x) => {
+    if (x.productId === null) {
+      if (!x.custom) return [];
+      const row: OrderItem = { id: x.key, productId: null, name: x.custom.name, unitPrice: x.custom.price, qty: x.qty, note: x.note, status: "draft", voided: false };
+      return [row];
+    }
     const p = products.find((y) => y.id === x.productId);
     return p ? [{ id: x.key, productId: p.id, name: p.name, unitPrice: p.price, qty: x.qty, note: x.note, status: "draft" as const, voided: false }] : [];
   }),

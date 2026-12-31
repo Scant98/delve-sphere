@@ -52,13 +52,16 @@ fun filterProducts(products: List<Product>, categoryId: String?, query: String):
 @Composable
 fun ProductPicker(
     categories: List<Category>, products: List<Product>, qtyOf: Map<String, Int>, showPrepHint: Boolean,
-    onAdd: (Product) -> Unit, modifier: Modifier = Modifier,
+    onAdd: (Product) -> Unit, modifier: Modifier = Modifier, onCustom: (() -> Unit)? = null,
 ) {
     var categoryId by rememberSaveable { mutableStateOf<String?>(null) }
     var query by rememberSaveable { mutableStateOf("") }
     val shown = remember(products, categoryId, query) { filterProducts(products, categoryId, query) }
 
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (onCustom != null) androidx.compose.material3.OutlinedButton(
+            onClick = onCustom, modifier = Modifier.fillMaxWidth().heightIn(min = TouchTarget), shape = MaterialTheme.shapes.medium,
+        ) { Text(stringResource(R.string.action_custom_item)) }
         OutlinedTextField(
             value = query, onValueChange = { query = it }, singleLine = true,
             placeholder = { Text(stringResource(R.string.search_products)) },

@@ -83,4 +83,10 @@
     <string name="add_items_title">Add to order</string>
     <string name="add_items_hint">Added items go to the kitchen now. Drinks are served straight away.</string>
     <string name="add_items_done">Done</string>
+    <string name="action_custom_item">Item not on the menu</string>
+    <string name="custom_title">Item not on the menu</string>
+    <string name="custom_hint">Type what it is and the price. It goes to the kitchen like any other item.</string>
+    <string name="custom_name">What is it?</string>
+    <string name="custom_price">Price (TZS)</string>
+    <string name="custom_add">Add to order</string>
 </resources>

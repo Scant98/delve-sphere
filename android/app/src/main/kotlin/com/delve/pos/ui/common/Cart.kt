@@ -7,13 +7,19 @@ import com.delve.pos.domain.OrderItem
 import com.delve.pos.domain.Product
 import kotlinx.serialization.Serializable
 
-/** A not-yet-submitted line (new order / quick sale). [key] is local only; the repository assigns the real item id. */
+/**
+ * A not-yet-submitted line (new order / quick sale). [key] is local only; the repository assigns the real item id.
+ * productId null: a line typed at the till, priced by [customName] / [customPrice].
+ */
 @Serializable
-data class CartLine(val key: String, val productId: String, val qty: Int = 1, val note: String? = null)
+data class CartLine(
+    val key: String, val productId: String?, val qty: Int = 1, val note: String? = null,
+    val customName: String? = null, val customPrice: Long? = null,
+)
 
 /** One row as the UI shows it, whether it comes from the local cart or from an order's items. */
 data class LineUi(
-    val key: String, val productId: String, val name: String, val unitPrice: Long, val qty: Int,
+    val key: String, val productId: String?, val name: String, val unitPrice: Long, val qty: Int,
     val note: String?, val status: ItemStatus,
 ) {
     val lineTotal get() = Money.lineTotal(unitPrice, qty)
@@ -31,6 +37,10 @@ object Cart {
         return if (i >= 0) lines.mapIndexed { j, l -> if (j == i) l.copy(qty = l.qty + 1) else l } else lines + CartLine(newKey(), productId)
     }
 
+    /** A line typed at the till (not on the menu); the waiter sends it with the rest. */
+    fun addCustom(lines: List<CartLine>, name: String, price: Long, newKey: () -> String): List<CartLine> =
+        lines + CartLine(newKey(), null, 1, null, name, price)
+
     /** qty < 1 removes the line. */
     fun setQty(lines: List<CartLine>, key: String, qty: Int): List<CartLine> =
         if (qty < 1) lines.filter { it.key != key } else lines.map { if (it.key == key) it.copy(qty = qty.coerceAtMost(MAX_QTY)) else it }
@@ -44,6 +54,11 @@ object Cart {
 
     /** Lines whose product is unknown are dropped (menu changed under us); prices come from the current catalog. */
     fun toUi(lines: List<CartLine>, products: Map<String, Product>): List<LineUi> = lines.mapNotNull { l ->
+        if (l.productId == null) {
+            val name = l.customName
+            val price = l.customPrice
+            return@mapNotNull if (name != null && price != null) LineUi(l.key, null, name, price, l.qty, l.note, ItemStatus.Draft) else null
+        }
         products[l.productId]?.let { LineUi(l.key, it.id, it.name, it.price, l.qty, l.note, ItemStatus.Draft) }
     }
 

@@ -58,6 +58,8 @@ class ComposerActions(
     val onServeAll: (() -> Unit)? = null,
     /** Kitchen bell only (no kitchen screen): the waiter also marks new and preparing food served when it comes back. */
     val bellServe: Boolean = false,
+    /** Waiter only: a line typed in (name, price) for something not on the menu. Null when the order cannot take lines. */
+    val onCustom: ((String, Long) -> Unit)? = null,
 )
 
 /**
@@ -72,13 +74,18 @@ fun SaleComposer(
     header: @Composable () -> Unit, footer: @Composable ColumnScope.() -> Unit, modifier: Modifier = Modifier,
 ) {
     var showCart by rememberSaveable { mutableStateOf(startOnCart) }
-    val qtyOf = remember(lines) { lines.filter { it.isDraft }.groupBy { it.productId }.mapValues { (_, l) -> l.sumOf { it.qty } } }
+    val qtyOf = remember(lines) { lines.filter { it.isDraft && it.productId != null }.groupBy { it.productId!! }.mapValues { (_, l) -> l.sumOf { it.qty } } }
+    var typing by rememberSaveable { mutableStateOf(false) }
+    val customHere = actions.onCustom?.let { { typing = true } }
+    if (typing && actions.onCustom != null) CustomItemDialog(
+        onSave = { n, p -> typing = false; actions.onCustom.invoke(n, p) }, onDismiss = { typing = false },
+    )
     val itemCount = lines.sumOf { it.qty }
 
     BoxWithConstraints(modifier.fillMaxSize()) {
         if (maxWidth >= 600.dp) {
             Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                ProductPicker(categories, products, qtyOf, showPrepHint, actions.onAdd, Modifier.weight(1.4f).fillMaxHeight().padding(start = 12.dp, top = 8.dp))
+                ProductPicker(categories, products, qtyOf, showPrepHint, actions.onAdd, Modifier.weight(1.4f).fillMaxHeight().padding(start = 12.dp, top = 8.dp), onCustom = customHere)
                 CartPanel(lines, totals, vatRatePercent, canVoidSent, actions, header, footer, Modifier.weight(1f).fillMaxHeight().padding(end = 12.dp, top = 8.dp))
             }
         } else if (showCart) {
@@ -88,7 +95,7 @@ fun SaleComposer(
             }
         } else {
             Column(Modifier.fillMaxSize()) {
-                ProductPicker(categories, products, qtyOf, showPrepHint, actions.onAdd, Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp))
+                ProductPicker(categories, products, qtyOf, showPrepHint, actions.onAdd, Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), onCustom = customHere)
                 Button(
                     onClick = { showCart = true },
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp).heightIn(min = 60.dp),

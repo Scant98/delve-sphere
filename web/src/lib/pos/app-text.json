@@ -265,7 +265,13 @@
   "seats.one": "%1$d seat",
   "seats.other": "%1$d seats",
   "checks.one": "%1$d check",
-  "checks.other": "%1$d checks"
+  "checks.other": "%1$d checks",
+  "action_custom_item": "Item not on the menu",
+  "custom_title": "Item not on the menu",
+  "custom_hint": "Type what it is and the price. It goes to the kitchen like any other item.",
+  "custom_name": "What is it?",
+  "custom_price": "Price (TZS)",
+  "custom_add": "Add to order"
  },
  "sw": {
   "app_name": "DELVE POS",
@@ -533,6 +539,12 @@
   "seats.one": "kiti %1$d",
   "seats.other": "viti %1$d",
   "checks.one": "bili %1$d",
-  "checks.other": "bili %1$d"
+  "checks.other": "bili %1$d",
+  "action_custom_item": "Bidhaa isiyo kwenye menyu",
+  "custom_title": "Bidhaa isiyo kwenye menyu",
+  "custom_hint": "Andika bidhaa ni nini na bei yake. Inaenda jikoni kama vitu vingine.",
+  "custom_name": "Ni nini?",
+  "custom_price": "Bei (TZS)",
+  "custom_add": "Ongeza kwenye oda"
  }
 }

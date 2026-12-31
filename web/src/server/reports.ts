@@ -43,7 +43,7 @@ export function summary(biz: BizRow, q: URLSearchParams, now = Date.now()) {
   const topProducts = all(
     `SELECT i.productId, MAX(i.name) AS name, SUM(i.qty) AS qty, SUM(i.qty * i.unitPrice) AS amount FROM order_items i JOIN orders o ON o.id = i.orderId
      WHERE o.businessId = ? AND o.status = 'paid' AND o.closedAt >= ? AND o.closedAt < ? AND i.voided = 0
-     GROUP BY i.productId ORDER BY amount DESC, qty DESC LIMIT 10`, biz.id, from, to);
+     GROUP BY COALESCE(i.productId, 'typed:' || i.name) ORDER BY amount DESC, qty DESC LIMIT 10`, biz.id, from, to);
   return {
     orders: orders.length, gross, vat, net: gross - vat, discounts, byMethod,
     byDay: [...byDay].sort(([a], [b]) => (a < b ? -1 : 1)).map(([date, v]) => ({ date, ...v })),

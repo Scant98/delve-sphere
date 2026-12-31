@@ -6,13 +6,18 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
-/** A product line as submitted by the UI: the repository adds the item id and snapshots name/price. */
-data class NewItem(val productId: String, val qty: Int = 1, val note: String? = null)
+/**
+ * A line as submitted by the UI: the repository adds the item id and snapshots name/price. productId null = a line typed at the till,
+ * priced by [customName] and [customPrice].
+ */
+data class NewItem(
+    val productId: String?, val qty: Int = 1, val note: String? = null, val customName: String? = null, val customPrice: Long? = null,
+)
 
 /** An item to add, with the snapshot (name, price) used for the optimistic local order. */
 @Serializable
 data class OpItem(
-    val id: String, val productId: String, val name: String, val unitPrice: Long,
+    val id: String, val productId: String?, val name: String, val unitPrice: Long,
     val qty: Int, val note: String? = null,
 )
 
@@ -71,7 +76,11 @@ data class OpRequest(val method: String, val path: String, val body: String, val
 fun Op.request(): OpRequest {
     fun itemsJson(list: List<OpItem>) = JsonArray(list.map {
         buildJsonObject {
-            put("id", it.id); put("productId", it.productId); put("qty", it.qty)
+            put("id", it.id)
+            // A typed line goes as custom {name, price}; a catalogue line as productId.
+            if (it.productId != null) put("productId", it.productId)
+            else put("custom", buildJsonObject { put("name", it.name); put("price", it.unitPrice) })
+            put("qty", it.qty)
             it.note?.let { n -> put("note", n) }
         }
     })
@@ -121,7 +130,7 @@ object Optimistic {
                 if (fresh.isEmpty()) return o
                 // With send, only these new lines go to the kitchen now; the rest of the order stays as it was.
                 val added = if (send == null) fresh else fresh.map {
-                    it.copy(status = if (it.productId in send.skipKitchen) ItemStatus.Served else ItemStatus.New, sentAt = send.at)
+                    it.copy(status = if (it.productId != null && it.productId in send.skipKitchen) ItemStatus.Served else ItemStatus.New, sentAt = send.at)
                 }
                 o.copy(items = o.items + added, status = OrderStatus.Open).withTotals(vatRatePercent)
             }
@@ -157,7 +166,7 @@ object Optimistic {
 
     private fun Order.sendDrafts(at: Long, skipKitchen: Set<String>): Order = copy(items = items.map {
         if (it.status == ItemStatus.Draft && !it.voided) {
-            it.copy(status = if (it.productId in skipKitchen) ItemStatus.Served else ItemStatus.New, sentAt = at)
+            it.copy(status = if (it.productId != null && it.productId in skipKitchen) ItemStatus.Served else ItemStatus.New, sentAt = at)
         } else it
     })
 }

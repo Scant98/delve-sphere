@@ -75,6 +75,14 @@ class WaiterViewModel(private val repo: PosRepository, private val saved: SavedS
         }
     }
 
+    /** A line typed in for something not on the menu: a draft on the order, or on the new-order cart. */
+    fun addCustom(name: String, price: Long) {
+        val d = dest.value as? WaiterDest.Order ?: return
+        val id = d.orderId
+        if (id == null) setCart(Cart.addCustom(cart.value, name, price) { newKey() })
+        else runner.queue { repo.addItems(id, listOf(NewItem(null, 1, null, name, price))) }
+    }
+
     fun setQty(line: LineUi, qty: Int) {
         val id = orderId()
         if (id == null) setCart(Cart.setQty(cart.value, line.key, qty))
@@ -100,7 +108,7 @@ class WaiterViewModel(private val repo: PosRepository, private val saved: SavedS
             if (id == null) {
                 val lines = cart.value
                 if (lines.isEmpty()) throw CommandRejected("nothing_to_send")
-                val order = repo.createOrder(d.orderType, d.tableId, customerName.value.ifBlank { null }, null, lines.map { NewItem(it.productId, it.qty, it.note) })
+                val order = repo.createOrder(d.orderType, d.tableId, customerName.value.ifBlank { null }, null, lines.map { NewItem(it.productId, it.qty, it.note, it.customName, it.customPrice) })
                 id = order.id
                 // From here the order exists: if sending fails the waiter retries on the real order, never creating a second one.
                 _dest.value = d.copy(orderId = id); saved[DEST] = PosJson.encodeToString(WaiterDest.serializer(), _dest.value)

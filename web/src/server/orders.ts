@@ -2,7 +2,7 @@ import { z } from "zod";
 import { PAYMENT_METHODS, type Order, type OrderAction, type OrderItem, type OrderStatus, type Payment, type PaymentMethod, type Receipt, type Role } from "../lib/types.ts";
 import { vatOf } from "../lib/money.ts";
 import { all, bool, emit, get, run } from "./db.ts";
-import { conflict, forbidden, notFound, unprocessable, id, money, optText } from "./http.ts";
+import { conflict, forbidden, notFound, unprocessable, id, money, optText, text } from "./http.ts";
 import { enabledMethods, opt } from "./views.ts";
 import { VERTICALS } from "./verticals.ts";
 import { eatDate } from "./time.ts";
@@ -12,7 +12,11 @@ import type { BizRow, StaffRow } from "./auth.ts";
 type R = Record<string, unknown>;
 
 // ---------- inputs ----------
-const itemInput = z.object({ id, productId: id, qty: z.number().int().min(1).max(999), note: optText(200), unitPrice: money.optional() });
+// A catalogue line (productId) or a line typed at the till (custom: the name and price the waiter wrote). Never both, never neither.
+const itemInput = z.object({
+  id, productId: id.optional(), qty: z.number().int().min(1).max(999), note: optText(200), unitPrice: money.optional(),
+  custom: z.object({ name: text(60), price: z.number().int().min(1).max(1_000_000_000) }).optional(),
+}).refine((i) => (i.productId !== undefined) !== (i.custom !== undefined), "give a productId or a custom line, not both");
 const uniqueIds = (items: { id: string }[]) => new Set(items.map((i) => i.id)).size === items.length;
 export const createOrderBody = z.object({
   id, type: z.enum(["dine_in", "takeaway", "counter"]), tableId: id.nullish(), customerName: optText(100), note: optText(300),
@@ -32,7 +36,7 @@ export const discountBody = z.object({ amount: money, reason: optText(100) });
 
 // ---------- loading ----------
 const itemOf = (r: R): OrderItem => ({
-  id: r.id as string, productId: r.productId as string, name: r.name as string, unitPrice: r.unitPrice as number, qty: r.qty as number,
+  id: r.id as string, productId: (r.productId as string | null) ?? null, name: r.name as string, unitPrice: r.unitPrice as number, qty: r.qty as number,
   note: opt(r.note), status: r.status as OrderItem["status"], voided: bool(r.voided), sentAt: opt(r.sentAt),
 });
 const payOf = (r: R): Payment => ({
@@ -91,7 +95,13 @@ function itemReplay(biz: BizRow, orderId: string, itemId: string): boolean {
 
 function insertItems(biz: BizRow, orderId: string, items: z.infer<typeof itemInput>[]) {
   for (const it of items) {
-    const p = get("SELECT * FROM products WHERE id = ? AND businessId = ? AND active = 1", it.productId, biz.id);
+    if (it.custom) {
+      // Typed at the till: kitchen-side like any food, priced as the waiter typed it.
+      run("INSERT INTO order_items (id, orderId, businessId, productId, name, unitPrice, qty, note, status, needsPrep) VALUES (?,?,?,NULL,?,?,?,?, 'draft', 1)",
+        it.id, orderId, biz.id, it.custom.name, it.custom.price, it.qty, it.note ?? null);
+      continue;
+    }
+    const p = get("SELECT * FROM products WHERE id = ? AND businessId = ? AND active = 1", it.productId!, biz.id);
     if (!p) throw unprocessable(`Unknown product ${it.productId}`);
     if (!bool(p.available)) throw conflict("product_unavailable", `${p.name} is not available`);
     // The price the customer was told, when the client sends it. An offline sale must not quietly change price on arrival.

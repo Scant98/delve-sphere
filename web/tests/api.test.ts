@@ -784,6 +784,38 @@ describe("cashier add-and-send (one tap = one line, sent at once)", () => {
   });
 });
 
+describe("items typed at the till (custom name and price)", () => {
+  it("a waiter's typed line is priced as typed, goes to the kitchen when sent, and repeats add nothing", async () => {
+    const id = uuid();
+    const r = await api.post("/orders", A.waiter, { id, type: "dine_in", tableId: A.tableId, items: [{ id: uuid(), custom: { name: "Juice special", price: 3000 }, qty: 2 }] });
+    ok(r, 201);
+    const line = r.body.items[0];
+    assert.equal(line.productId, null);
+    assert.equal(line.name, "Juice special");
+    assert.equal(line.unitPrice, 3000);
+    assert.equal(line.status, "draft");
+    assert.equal(r.body.total, 6000);   // the typed price x qty, the same as a catalogue line
+    assert.equal(r.body.subtotal, 6000);
+    // added during service and sent at once: the kitchen gets it
+    const extra = { id: uuid(), custom: { name: "Chef's bread", price: 1500 }, qty: 1 };
+    const added = await api.post(`/orders/${id}/items`, A.waiter, { items: [extra], send: true });
+    ok(added, 201);
+    assert.equal(added.body.items.find((i: any) => i.id === extra.id).status, "new");
+    const again = await api.post(`/orders/${id}/items`, A.waiter, { items: [extra], send: true });
+    ok(again, 200);
+    assert.equal(again.body.items.filter((i: any) => i.id === extra.id).length, 1);
+    assert.equal(again.body.subtotal, 7500);
+    // validation: exactly one of productId or custom; a name and a positive whole price
+    for (const bad of [
+      { id: uuid(), productId: A.product.Pilau.id, custom: { name: "x", price: 1 }, qty: 1 },
+      { id: uuid(), qty: 1 },
+      { id: uuid(), custom: { name: "", price: 1000 }, qty: 1 },
+      { id: uuid(), custom: { name: "x", price: 0 }, qty: 1 },
+      { id: uuid(), custom: { name: "x", price: 12.5 }, qty: 1 },
+    ]) err(await api.post(`/orders/${id}/items`, A.waiter, { items: [bad] }), 400, "invalid");
+  });
+});
+
 describe("payment channels (business.paymentMethods)", () => {
   const ALL = ["cash", "mpesa", "tigopesa", "airtelmoney", "halopesa", "card"];
   it("defaults to all six; PATCH validates, normalises order, emits business.upserted; managers only", async () => {

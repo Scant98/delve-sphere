@@ -23,7 +23,7 @@ export interface Category { id: string; name: string; sort: number }
 export interface Product { id: string; categoryId: string; name: string; price: number; available: boolean; needsPrep: boolean }
 export interface Table { id: string; name: string; seats: number; zone?: string; active: boolean }
 export interface OrderItem {
-  id: string; productId: string; name: string; unitPrice: number; qty: number; note?: string;
+  id: string; productId: string | null; name: string; unitPrice: number; qty: number; note?: string;   // productId null: a line typed at the till
   status: ItemStatus; voided: boolean; sentAt?: number;
 }
 export interface Payment { id: string; method: PaymentMethod; amount: number; reference?: string; staffId: string; createdAt: number }

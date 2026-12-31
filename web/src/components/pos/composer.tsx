@@ -5,18 +5,20 @@ import { formatTzs } from "@/lib/money";
 import type { Order, OrderItem, Product } from "@/lib/types";
 import { Badge, Button, cx } from "../ui";
 import { Ask, AskText, Chip, Icon, IconButton, INPUT, Note, usePos, useT } from "./kit";
+import { CustomItem } from "./custom-item";
 
 export type Totals = Pick<Order, "total" | "vat" | "subtotal" | "discount" | "discountReason">;
-interface Actions { add: (p: Product) => void; qty: (i: OrderItem, n: number) => void; remove: (i: OrderItem) => void; note: (i: OrderItem, v: string) => void; serve?: (l: OrderItem[]) => void }
+interface Actions { add: (p: Product) => void; qty: (i: OrderItem, n: number) => void; remove: (i: OrderItem) => void; note: (i: OrderItem, v: string) => void; serve?: (l: OrderItem[]) => void; custom?: (name: string, price: number) => void }
 
 export function Composer({ lines, totals, canVoidSent, startOnCart, locked, actions, header, footer }: {
   lines: OrderItem[]; totals: Totals; canVoidSent?: boolean; startOnCart?: boolean; locked?: boolean; actions: Actions; header?: ReactNode; footer: ReactNode;
 }) {
-  const t = useT(), [showCart, setShowCart] = useState(!!startOnCart), count = lines.reduce((n, l) => n + l.qty, 0);
+  const t = useT(), [showCart, setShowCart] = useState(!!startOnCart), [typing, setTyping] = useState(false), count = lines.reduce((n, l) => n + l.qty, 0);
   return (
     <div className="mx-auto flex min-h-0 w-full max-w-7xl flex-1 gap-3 px-3 pt-2 pb-3">
       <div className={cx("min-h-0 min-w-0 flex-[1.4] flex-col gap-2", showCart ? "hidden min-[700px]:flex" : "flex")}>
-        <Menu lines={lines} onAdd={actions.add} locked={locked} />
+        <Menu lines={lines} onAdd={actions.add} locked={locked} onCustom={actions.custom && !locked ? () => setTyping(true) : undefined} />
+        {typing && actions.custom && <CustomItem onSave={(n, p) => { setTyping(false); actions.custom!(n, p); }} onClose={() => setTyping(false)} />}
         <Button variant="primary" className="min-h-15 w-full justify-between px-5 text-base min-[700px]:hidden" onClick={() => setShowCart(true)}>
           <span className="flex items-center gap-3"><Icon d="cart" />{t("view_order", count)}</span><span className="tnum">{formatTzs(totals.total)}</span>
         </Button>
@@ -33,7 +35,7 @@ export function Composer({ lines, totals, canVoidSent, startOnCart, locked, acti
   );
 }
 
-function Menu({ lines, onAdd, locked }: { lines: OrderItem[]; onAdd: (p: Product) => void; locked?: boolean }) {
+function Menu({ lines, onAdd, locked, onCustom }: { lines: OrderItem[]; onAdd: (p: Product) => void; locked?: boolean; onCustom?: () => void }) {
   const t = useT(), v = usePos(), [cat, setCat] = useState<string | null>(null), [q, setQ] = useState("");
   const find = q.trim().toLowerCase(), shown = v.products.filter((p) => (!cat || p.categoryId === cat) && (!find || p.name.toLowerCase().includes(find)));
   const has = (id: string) => lines.reduce((n, l) => n + (l.status === "draft" && l.productId === id ? l.qty : 0), 0);
@@ -43,6 +45,7 @@ function Menu({ lines, onAdd, locked }: { lines: OrderItem[]; onAdd: (p: Product
         <span className="pointer-events-none absolute inset-y-0 left-3 grid place-items-center text-signal"><Icon d="search" className="size-5" /></span>
         <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("search_products")} aria-label={t("search_products")} className={cx(INPUT, "pl-11")} />
       </div>
+      {onCustom && <Button className="min-h-12 w-full" onClick={onCustom}><Icon d="plus" className="size-5" />{t("action_custom_item")}</Button>}
       <div className="-mx-3 flex shrink-0 gap-2 overflow-x-auto px-3 pb-1">
         <Chip on={!cat} onClick={() => setCat(null)}>{t("category_all")}</Chip>
         {v.categories.map((c) => <Chip key={c.id} on={cat === c.id} onClick={() => setCat(c.id)}>{c.name}</Chip>)}

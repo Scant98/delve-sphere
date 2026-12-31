@@ -2,6 +2,8 @@
 // sends the queue in order when there is a connection, and follows the server's change stream. No React in here, so it can be tested alone.
 import type { Business, Category, ChangeEvent, Order, OrderType, PaymentMethod, Product, Snapshot, Staff, Table, ItemStatus } from "../types.ts";
 import { applyOp, check, isClosed, MAX_QTY, Rejected, requestOf, type Op, type OpItem } from "./ops.ts";
+/** A line to send: a catalogue product (productId) or a line typed at the till (productId null, with name and unitPrice). */
+type CartItem = { productId: string | null; qty: number; note?: string; name?: string; unitPrice?: number };
 
 interface Entry { op: Op; attempts: number; failed?: { code: string; message: string } }
 interface Queue { owner?: { staffId: string; businessId: string; name: string }; entries: Entry[] }
@@ -273,8 +275,14 @@ export class PosEngine {
     try { this.saveQueue(); } catch { this.q = before; throw new Rejected("storage"); }
     this.emit(); void this.send();
   }
-  private items(l: { productId: string; qty: number; note?: string }[]): OpItem[] {
+  private items(l: CartItem[]): OpItem[] {
     return l.map((x) => {
+      if (x.productId === null) {
+        // A line typed at the till: the name and price the waiter wrote (the server checks them too).
+        const name = x.name?.trim() ?? "";
+        if (!name || name.length > 60 || !Number.isInteger(x.unitPrice) || (x.unitPrice ?? 0) < 1 || (x.unitPrice ?? 0) > 1_000_000_000) throw new Rejected("invalid");
+        return { id: this.d.newId(), productId: null, name, unitPrice: x.unitPrice!, qty: x.qty, note: x.note || undefined };
+      }
       const p = this.s.products.find((y) => y.id === x.productId);
       if (!p) throw new Rejected("not_found");
       if (!p.available) throw new Rejected("product_unavailable");
@@ -285,12 +293,14 @@ export class PosEngine {
   private skip = () => this.s.products.filter((p) => !p.needsPrep).map((p) => p.id);
   order = (id: string) => this.v.orders.find((o) => o.id === id);
 
-  create(o: { type: OrderType; tableId?: string; customerName?: string; items: { productId: string; qty: number; note?: string }[] }): string {
+  create(o: { type: OrderType; tableId?: string; customerName?: string; items: CartItem[] }): string {
     if (!o.items.length) throw new Rejected("empty_order");
     const orderId = this.d.newId();
     this.run({ t: "create", orderId, type: o.type, tableId: o.tableId, customerName: o.customerName?.trim() || undefined, staffId: this.s.me?.id ?? "", at: this.time(), items: this.items(o.items) });
     return orderId;
   }
+  /** A line typed at the till, added to an open order as a draft (the waiter sends it with the rest). */
+  addCustom(orderId: string, name: string, unitPrice: number) { this.run({ t: "add", orderId, items: this.items([{ productId: null, qty: 1, name, unitPrice }]) }); }
   /** One more of a product: raises the unsent line without a note, or adds a line. */
   add(orderId: string, productId: string) {
     const same = this.order(orderId)?.items.find((i) => i.productId === productId && i.status === "draft" && !i.voided && !i.note);

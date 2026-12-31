@@ -87,7 +87,8 @@ data class Business(
 
 @Serializable
 data class OrderItem(
-    val id: String, val productId: String, val name: String, val unitPrice: Long, val qty: Int,
+    /** Null for a line typed at the till (name and unitPrice are what was typed). */
+    val id: String, val productId: String?, val name: String, val unitPrice: Long, val qty: Int,
     val note: String? = null, val status: ItemStatus = ItemStatus.Draft, val voided: Boolean = false, val sentAt: Long? = null,
 )
 

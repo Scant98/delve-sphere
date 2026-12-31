@@ -76,7 +76,7 @@ class CounterViewModel(private val repo: PosRepository, private val saved: Saved
         runner.run {
             if (lines.isEmpty()) throw CommandRejected("empty_order")
             val type = if (retail) OrderType.Counter else saleType.value
-            val order = repo.createOrder(type, null, null, null, lines.map { NewItem(it.productId, it.qty, it.note) })
+            val order = repo.createOrder(type, null, null, null, lines.map { NewItem(it.productId, it.qty, it.note, it.customName, it.customPrice) })
             // The order exists now: the cart must not be charged twice.
             setCart(emptyList())
             openPay(order.id)

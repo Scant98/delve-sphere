@@ -83,4 +83,10 @@
     <string name="add_items_title">Ongeza kwenye oda</string>
     <string name="add_items_hint">Bidhaa zilizoongezwa zinaenda jikoni sasa. Vinywaji vinatolewa mara moja.</string>
     <string name="add_items_done">Imekamilika</string>
+    <string name="action_custom_item">Bidhaa isiyo kwenye menyu</string>
+    <string name="custom_title">Bidhaa isiyo kwenye menyu</string>
+    <string name="custom_hint">Andika bidhaa ni nini na bei yake. Inaenda jikoni kama vitu vingine.</string>
+    <string name="custom_name">Ni nini?</string>
+    <string name="custom_price">Bei (TZS)</string>
+    <string name="custom_add">Ongeza kwenye oda</string>
 </resources>

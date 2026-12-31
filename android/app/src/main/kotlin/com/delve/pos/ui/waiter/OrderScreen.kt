@@ -91,6 +91,7 @@ fun OrderScreen(repo: PosRepository, vm: WaiterViewModel, dest: WaiterDest.Order
             actions = ComposerActions(
                 onAdd = { if (!closed) vm.add(it) }, onSetQty = vm::setQty, onRemove = vm::remove, onNote = vm::setNote,
                 onServe = vm::markServed, onServeAll = vm::markAllServed, bellServe = biz.kitchenScreen == false,
+                onCustom = if (!closed) vm::addCustom else null,
             ),
             header = {
                 if (o == null && dest.orderType == OrderType.Takeaway) {

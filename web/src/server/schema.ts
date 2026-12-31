@@ -318,4 +318,19 @@ CREATE TABLE activation (
 `,
   // v8: the owner can replace the kitchen screen with a kitchen bell. 1 = screen (default), 0 = bell only.
   `ALTER TABLE businesses ADD COLUMN kitchenScreen INTEGER NOT NULL DEFAULT 1 CHECK (kitchenScreen IN (0, 1));`,
+  // v9: a line typed at the till has no catalogue product (productId NULL); its name and price are on the line.
+  `
+CREATE TABLE order_items_v9 (
+  id TEXT PRIMARY KEY, orderId TEXT NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+  businessId TEXT NOT NULL, productId TEXT REFERENCES products(id),
+  name TEXT NOT NULL, unitPrice INTEGER NOT NULL, qty INTEGER NOT NULL CHECK (qty >= 1), note TEXT,
+  status TEXT NOT NULL CHECK (status IN ('draft','new','preparing','ready','served')),
+  voided INTEGER NOT NULL DEFAULT 0, needsPrep INTEGER NOT NULL, sentAt INTEGER
+);
+INSERT INTO order_items_v9 (id, orderId, businessId, productId, name, unitPrice, qty, note, status, voided, needsPrep, sentAt)
+  SELECT id, orderId, businessId, productId, name, unitPrice, qty, note, status, voided, needsPrep, sentAt FROM order_items ORDER BY rowid;
+DROP TABLE order_items;
+ALTER TABLE order_items_v9 RENAME TO order_items;
+CREATE INDEX order_items_order ON order_items(orderId);
+`,
 ];

@@ -114,6 +114,7 @@ function OrderPage({ at, setAt, lines, setLines, name, setName, onBack, onDone, 
           remove: (i) => (at.orderId ? run(() => e.update(at.orderId!, i.id, { voided: true })) : setLines(cart.qty(lines, i.id, 0))),
           note: (i, n) => (at.orderId ? run(() => e.update(at.orderId!, i.id, { note: n })) : setLines(cart.note(lines, i.id, n))),
           serve: closed ? undefined : (l) => run(() => l.forEach((i) => e.status(at.orderId!, i.id, "served"))),
+          custom: closed ? undefined : (n, p) => (at.orderId ? run(() => e.addCustom(at.orderId!, n, p)) : setLines(cart.addCustom(lines, n, p, uuid()))),
         }}
         header={!o && at.type === "takeaway" ? <input value={name} onChange={(x) => setName(x.target.value)} maxLength={100} placeholder={t("customer_name_optional")} aria-label={t("customer_name_optional")} className={cx(INPUT, "mb-2")} />
           : o?.customerName && <p className="mb-1 font-medium">{o.customerName}</p>}

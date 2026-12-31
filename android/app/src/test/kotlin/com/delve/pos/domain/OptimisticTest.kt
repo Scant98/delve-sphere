@@ -64,6 +64,15 @@ class OptimisticTest {
         assertTrue(!Op.AddItems("o1", listOf(OpItem("i21", "p-chips", "Chips Kuku", 8_000, 1))).request().body.contains("send"))
     }
 
+    @Test fun `a typed line is a draft with its name and price, and says so in its request`() {
+        val o = applyAll(create, Op.AddItems("o1", listOf(OpItem("i31", null, "Juice special", 3_000, 2))))!!
+        val line = o.items.first { it.id == "i31" }
+        assertEquals(null, line.productId)
+        assertEquals(ItemStatus.Draft, line.status)
+        assertEquals(3_000L, line.unitPrice)
+        assertTrue(Op.AddItems("o1", listOf(OpItem("i31", null, "Juice special", 3_000, 2))).request().body.contains("\"custom\":{\"name\":\"Juice special\",\"price\":3000}"))
+    }
+
     @Test fun `full payment closes the order, partial does not, overpay is change`() {
         val partial = applyAll(create, Op.Pay("o1", "p1", PaymentMethod.MPesa, 5_000, "TX1", "s1", 3_000, emptySet()))!!
         assertEquals(OrderStatus.Open, partial.status); assertEquals(12_500L, partial.balance)

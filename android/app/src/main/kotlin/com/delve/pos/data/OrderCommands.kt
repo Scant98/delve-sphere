@@ -155,6 +155,13 @@ class OrderCommands(
 
     private suspend fun resolve(items: List<NewItem>): List<OpItem> = items.map {
         if (it.qty < 1) throw CommandRejected("invalid", "qty must be >= 1")
+        if (it.productId == null) {
+            // A line typed at the till: the server checks the name and the price again.
+            val name = it.customName?.trim().orEmpty()
+            val price = it.customPrice ?: 0L
+            if (name.isEmpty() || name.length > 60 || price < 1L || price > 1_000_000_000L) throw CommandRejected("invalid", "custom line")
+            return@map OpItem(newId(), null, name, price, it.qty, it.note?.ifBlank { null })
+        }
         val p = store.product(it.productId) ?: throw CommandRejected("not_found", "product")
         if (!p.available) throw CommandRejected("product_unavailable", p.name)
         OpItem(newId(), p.id, p.name, p.price, it.qty, it.note?.ifBlank { null })
