@@ -1,7 +1,7 @@
 // The web till's engine (SPEC §6, same behaviour as Android): works from what is saved on this device, queues every command,
 // sends the queue in order when there is a connection, and follows the server's change stream. No React in here, so it can be tested alone.
-import type { Business, Category, ChangeEvent, Order, OrderType, PaymentMethod, Product, Snapshot, Staff, Table, ItemStatus } from "../types.ts";
-import { applyOp, check, isClosed, MAX_QTY, Rejected, requestOf, type Op, type OpItem } from "./ops.ts";
+import type { Business, Category, ChangeEvent, Delivery, Order, OrderType, PaymentMethod, Place, Product, RiderPlace, Snapshot, Staff, Table, ItemStatus } from "../types.ts";
+import { applyOp, check, isClosed, MAX_QTY, Rejected, requestOf, type DeliveryStep, type Op, type OpItem } from "./ops.ts";
 
 interface Entry { op: Op; attempts: number; failed?: { code: string; message: string } }
 interface Queue { owner?: { staffId: string; businessId: string; name: string }; entries: Entry[] }
@@ -282,13 +282,15 @@ export class PosEngine {
     });
   }
   private time = () => this.d.now() + this.v.skew;
-  private skip = () => this.s.products.filter((p) => !p.needsPrep).map((p) => p.id);
+  private skip = () => [this.s.business!.id, ...this.s.products.filter((p) => !p.needsPrep).map((p) => p.id)];   // the first is the delivery fee
   order = (id: string) => this.v.orders.find((o) => o.id === id);
 
-  create(o: { type: OrderType; tableId?: string; customerName?: string; items: { productId: string; qty: number; note?: string }[] }): string {
+  create(o: { type: OrderType; tableId?: string; customerName?: string; note?: string; items: { productId: string; qty: number; note?: string }[]; delivery?: Pick<Delivery, "phone" | "area" | "address"> & { minutes?: number; place?: Place } }): string {
     if (!o.items.length) throw new Rejected("empty_order");
-    const orderId = this.d.newId();
-    this.run({ t: "create", orderId, type: o.type, tableId: o.tableId, customerName: o.customerName?.trim() || undefined, staffId: this.s.me?.id ?? "", at: this.time(), items: this.items(o.items) });
+    const orderId = this.d.newId(), to = o.delivery, fee = this.s.business?.delivery?.areas.find((a) => a.name === to?.area)?.fee;
+    if (to && fee === undefined) throw new Rejected("price_changed");
+    this.run({ t: "create", orderId, type: o.type, tableId: o.tableId, customerName: o.customerName?.trim() || undefined, note: o.note?.trim() || undefined, staffId: this.s.me?.id ?? "", at: this.time(), items: this.items(o.items),
+      delivery: to && { phone: to.phone.trim(), area: to.area, address: to.address?.trim() || undefined, dueAt: to.minutes ? this.time() + to.minutes * 60_000 : undefined, ...to.place, fee: fee!, feeId: this.d.newId(), feeProduct: this.s.business!.id } });
     return orderId;
   }
   /** One more of a product: raises the unsent line without a note, or adds a line. */
@@ -303,8 +305,16 @@ export class PosEngine {
     this.run({ t: "pay", orderId, paymentId: this.d.newId(), method, amount, reference: reference?.trim() || undefined, staffId: this.s.me?.id ?? "", at: this.time(), skip: this.skip() });
   }
   discount(orderId: string, amount: number, reason?: string) { this.run({ t: "discount", orderId, amount, reason: (amount > 0 && reason?.trim().slice(0, 100)) || undefined }); }
+  /** Who carries it and how far it is; or a correction of the customer's details. */
+  deliver(orderId: string, p: { step?: DeliveryStep; riderId?: string; customerName?: string; phone?: string; address?: string; place?: Place | null }) {
+    this.run({ t: "deliver", orderId, at: this.time(), ...p, riderName: this.s.business?.delivery?.riders.find((r) => r.id === p.riderId)?.name });
+  }
   void(orderId: string, reason: string) { this.run({ t: "void", orderId, reason: reason.trim() || undefined, at: this.time() }); }
   status(orderId: string, itemId: string, status: ItemStatus) { this.run({ t: "status", orderId, itemId, status }); }
+  /** Online only: where the riders' phones are now, and the key of Google's map if the server has one. */
+  async places() { const r = await this.call("GET", "/delivery/places"); return r.status === 200 ? (r.data as { mapsKey?: string; now: number; riders: RiderPlace[] }) : null; }
+  /** Online only: a new private link for a rider's phone. The old one stops working. */
+  async riderLink(id: string) { const r = await this.call("POST", `/delivery/riders/${id}/link`, {}); return r.status === 200 || r.status === 201 ? (r.data as { path: string }).path : null; }
   /** Online only (SPEC §12). */
   attendance = (action?: "in" | "out") => (action ? this.call("POST", "/attendance/clock", { id: this.d.newId(), action }) : this.call("GET", "/attendance/me"));
 }

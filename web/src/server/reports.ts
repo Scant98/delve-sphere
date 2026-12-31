@@ -42,7 +42,7 @@ export function summary(biz: BizRow, q: URLSearchParams, now = Date.now()) {
   if (change) byMethod.cash = (byMethod.cash ?? 0) - change;
   const topProducts = all(
     `SELECT i.productId, MAX(i.name) AS name, SUM(i.qty) AS qty, SUM(i.qty * i.unitPrice) AS amount FROM order_items i JOIN orders o ON o.id = i.orderId
-     WHERE o.businessId = ? AND o.status = 'paid' AND o.closedAt >= ? AND o.closedAt < ? AND i.voided = 0
+     WHERE o.businessId = ? AND o.status = 'paid' AND o.closedAt >= ? AND o.closedAt < ? AND i.voided = 0 AND i.productId <> o.businessId   -- the delivery fee is not a product
      GROUP BY i.productId ORDER BY amount DESC, qty DESC LIMIT 10`, biz.id, from, to);
   return {
     orders: orders.length, gross, vat, net: gross - vat, discounts, byMethod,

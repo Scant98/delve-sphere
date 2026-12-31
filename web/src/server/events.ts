@@ -17,7 +17,8 @@ export function snapshot(a: Auth, now = Date.now()): Snapshot {
     categories: all("SELECT * FROM categories WHERE businessId = ? AND active = 1 ORDER BY sort, name", bid).map(toCategory),
     products: all("SELECT * FROM products WHERE businessId = ? AND active = 1 ORDER BY name", bid).map(toProduct),
     tables: all("SELECT * FROM dining_tables WHERE businessId = ? AND archived = 0 ORDER BY zone, name", bid).map(toTable),
-    orders: loadOrders("o.businessId = ? AND (o.status IN ('open','billing') OR o.closedAt >= ?) ORDER BY o.number", bid, eatDayStart(now)),
+    orders: loadOrders(`o.businessId = ? AND (o.status IN ('open','billing') OR o.closedAt >= ?
+      OR (o.status = 'paid' AND o.closedAt >= ? AND o.delivery IS NOT NULL AND json_extract(o.delivery, '$.doneAt') IS NULL)) ORDER BY o.number`, bid, eatDayStart(now), now - 2 * 86_400_000),   // paid, and still on its way at midnight
   }));
 }
 

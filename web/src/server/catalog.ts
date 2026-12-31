@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { MARK_KINDS, PAYMENT_METHODS, type Role } from "../lib/types.ts";
 import { all, bool, emit, get, run } from "./db.ts";
-import { conflict, forbidden, notFound, unprocessable, id, text, optText } from "./http.ts";
+import { conflict, forbidden, notFound, unprocessable, id, money, text, optText } from "./http.ts";
 import { revokeSessions, pinSchema, type BizRow, type StaffRow } from "./auth.ts";
 import { VERTICALS, roleAllowed } from "./verticals.ts";
 import { toBusiness, toCategory, toProduct, toStaff, toTable } from "./views.ts";
@@ -34,7 +34,13 @@ export const staffBody = z.object({
   role: z.enum(["owner", "manager", "accountant", "cashier", "waiter", "kitchen"]), pin: pinSchema.optional(), active: z.boolean().default(true),
 });
 const clearable = (max: number) => z.string().trim().max(max).nullish().transform((v) => (v === undefined ? undefined : v || null));
+const unique = <X,>(l: X[], key: (x: X) => string) => new Set(l.map((x) => key(x).toLowerCase())).size === l.length;
 export const businessBody = z.object({
+  /** The whole set-up; left out = unchanged, null = this business does not deliver. */
+  delivery: z.object({
+    areas: z.array(z.object({ name: text(40), fee: money })).min(1).max(100).refine((l) => unique(l, (a) => a.name), "two areas have the same name"),
+    riders: z.array(z.object({ id, name: text(60), phone: optText(30) })).max(100).refine((l) => unique(l, (r) => r.id) && unique(l, (r) => r.name), "two riders have the same name"),
+  }).nullish().transform((v) => (v === undefined ? undefined : v && JSON.stringify(v))),
   name: text(100).optional(), tin: clearable(40), vrn: clearable(40), address: clearable(200), phone: clearable(40),
   receiptFooter: clearable(300), vatRatePercent: z.number().int().min(0).max(30).optional(),
   paymentMethods: z.array(z.enum(PAYMENT_METHODS)).min(1).max(PAYMENT_METHODS.length).refine((a) => new Set(a).size === a.length, "duplicate methods")
@@ -178,6 +184,7 @@ export function deleteStaff(biz: BizRow, actor: StaffRow, sid: string) {
 }
 
 export function patchBusiness(biz: BizRow, b: z.infer<typeof businessBody>) {
+  if (b.delivery && !VERTICALS[biz.vertical].orderTypes.includes("takeaway")) throw unprocessable("Deliveries are not available for this kind of business");
   const cols = Object.entries(b).filter(([, v]) => v !== undefined);
   if (cols.length) run(`UPDATE businesses SET ${cols.map(([k]) => `${k} = ?`).join(", ")} WHERE id = ?`, ...cols.map(([, v]) => v as string | number | null), biz.id);
   const v = toBusiness(get("SELECT * FROM businesses WHERE id = ?", biz.id)!);

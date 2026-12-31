@@ -1,8 +1,8 @@
 import { z } from "zod";
-import { PAYMENT_METHODS, type Order, type OrderAction, type OrderItem, type OrderStatus, type Payment, type PaymentMethod, type Receipt, type Role } from "../lib/types.ts";
+import { PAYMENT_METHODS, type Delivery, type DeliverySetup, type Order, type OrderAction, type OrderItem, type OrderStatus, type Payment, type PaymentMethod, type Receipt, type Role } from "../lib/types.ts";
 import { vatOf } from "../lib/money.ts";
 import { all, bool, emit, get, run } from "./db.ts";
-import { conflict, forbidden, notFound, unprocessable, id, money, optText } from "./http.ts";
+import { conflict, forbidden, notFound, unprocessable, id, money, optText, text } from "./http.ts";
 import { enabledMethods, opt } from "./views.ts";
 import { VERTICALS } from "./verticals.ts";
 import { eatDate } from "./time.ts";
@@ -14,10 +14,17 @@ type R = Record<string, unknown>;
 // ---------- inputs ----------
 const itemInput = z.object({ id, productId: id, qty: z.number().int().min(1).max(999), note: optText(200), unitPrice: money.optional() });
 const uniqueIds = (items: { id: string }[]) => new Set(items.map((i) => i.id)).size === items.length;
+export const place = z.object({ lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180) });
 export const createOrderBody = z.object({
   id, type: z.enum(["dine_in", "takeaway", "counter"]), tableId: id.nullish(), customerName: optText(100), note: optText(300),
   items: z.array(itemInput).max(100).default([]).refine(uniqueIds, "duplicate item ids"),
+  /** `fee` is what the customer was told, `feeId` the id of its line. */
+  delivery: z.object({ place: place.nullish(), phone: text(30), area: text(40), address: optText(200), fee: money, feeId: id, dueAt: z.number().int().min(0).max(1e14).nullish().transform((v) => v ?? undefined) }).nullish(),
 });
+export const deliveryBody = z.object({
+  step: z.enum(["waiting", "out", "done"]).optional(), riderId: id.optional(),
+  customerName: text(100).optional(), phone: text(30).optional(), address: z.string().trim().max(200).optional(), place: place.nullish(),
+}).refine((b) => Object.values(b).some((v) => v !== undefined), "nothing to change");
 export const addItemsBody = z.object({ items: z.array(itemInput).min(1).max(100).refine(uniqueIds, "duplicate item ids") });
 export const patchItemBody = z.object({ qty: z.number().int().min(1).max(999).optional(), note: z.string().trim().max(200).nullish(), voided: z.boolean().optional() })
   .refine((b) => b.qty !== undefined || b.note !== undefined || b.voided !== undefined, "nothing to change");
@@ -49,6 +56,7 @@ function build(o: R): Order {
     subtotal: (o.total as number) + (o.discount as number), discount: o.discount as number, discountReason: opt(o.discountReason),
     total: o.total as number, vat: vatOf(o.total as number, rate), vatRatePercent: rate, paid: o.paid as number,
     createdAt: o.createdAt as number, updatedAt: o.updatedAt as number, closedAt: opt(o.closedAt), receiptNo: opt(o.receiptNo), voidReason: opt(o.voidReason),
+    delivery: typeof o.delivery === "string" ? JSON.parse(o.delivery) as Delivery : undefined,
   };
 }
 const SEL = "SELECT o.*, b.vatRatePercent AS bizRate, (SELECT name FROM staff WHERE id = o.staffId) AS staffName FROM orders o JOIN businesses b ON b.id = o.businessId";
@@ -118,12 +126,68 @@ export function createOrder(biz: BizRow, staff: StaffRow, b: z.infer<typeof crea
     if (!get("SELECT id FROM dining_tables WHERE id = ? AND businessId = ? AND archived = 0", b.tableId, biz.id)) throw unprocessable("Unknown table");
     tableId = b.tableId;
   }
+  const to = b.delivery ? newDelivery(biz, staff, b) : null;
   const number = get<{ n: number }>("UPDATE businesses SET orderSeq = orderSeq + 1 WHERE id = ? RETURNING orderSeq AS n", biz.id)!.n;
-  run("INSERT INTO orders (id, businessId, number, type, tableId, staffId, customerName, note, status, createdAt, updatedAt) VALUES (?,?,?,?,?,?,?,?, 'open', ?, ?)",
-    b.id, biz.id, number, b.type, tableId, staff.id, b.customerName ?? null, b.note ?? null, now, now);
+  run("INSERT INTO orders (id, businessId, number, type, tableId, staffId, customerName, note, status, createdAt, updatedAt, delivery) VALUES (?,?,?,?,?,?,?,?, 'open', ?, ?, ?)",
+    b.id, biz.id, number, b.type, tableId, staff.id, b.customerName ?? null, b.note ?? null, now, now, to && JSON.stringify(to));
   for (const it of b.items) if (get("SELECT 1 FROM order_items WHERE id = ?", it.id)) throw conflict("id_conflict", "Item id already in use");
   insertItems(biz, b.id, b.items);
+  if (b.delivery?.fee) addFee(biz, b.id, b.delivery.feeId, b.delivery.area, b.delivery.fee);
   return { order: save(biz, b.id, "created", now), created: true };
+}
+
+// ---------- deliveries: a takeaway order that somebody brings ----------
+const desk: Role[] = ["cashier", "manager", "owner"];
+export const setupOf = (biz: BizRow): DeliverySetup => JSON.parse(get<{ d: string | null }>("SELECT delivery d FROM businesses WHERE id = ?", biz.id)?.d ?? '{"areas":[],"riders":[]}');
+
+function newDelivery(biz: BizRow, staff: StaffRow, b: z.infer<typeof createOrderBody>): Delivery {
+  const d = b.delivery!;
+  if (!desk.includes(staff.role)) throw forbidden();
+  if (b.type !== "takeaway") throw unprocessable("Only a takeaway order can be delivered");
+  if (!b.customerName) throw unprocessable("customerName is required for a delivery");
+  if (!b.items.length) throw conflict("empty_order", "A delivery needs at least one item");
+  // As with product prices: an order made offline must not change price when it arrives.
+  if (setupOf(biz).areas.find((a) => a.name === d.area)?.fee !== d.fee) throw conflict("price_changed", `The delivery fee for ${d.area} has changed`);
+  return { phone: d.phone, area: d.area, address: d.address, dueAt: d.dueAt, lat: d.place?.lat, lng: d.place?.lng };
+}
+/** The fee is an ordinary line, so totals, VAT, receipts, books and older apps need no rule of their own. Its product carries the business's id and is never on the menu. */
+function addFee(biz: BizRow, orderId: string, feeId: string, area: string, fee: number) {
+  if (get("SELECT 1 FROM order_items WHERE id = ?", feeId)) throw conflict("id_conflict", "Item id already in use");
+  run("INSERT OR IGNORE INTO categories (id, businessId, name, active) VALUES (?, ?, 'Delivery', 0)", biz.id, biz.id);
+  run("INSERT OR IGNORE INTO products (id, businessId, categoryId, name, price, available, needsPrep, active) VALUES (?, ?, ?, 'Delivery', 0, 0, 0, 0)", biz.id, biz.id, biz.id);
+  run("INSERT INTO order_items (id, orderId, businessId, productId, name, unitPrice, qty, status, needsPrep) VALUES (?,?,?,?,?,?, 1, 'draft', 0)", feeId, orderId, biz.id, biz.id, `Delivery: ${area}`, fee);
+}
+
+/** Who carries it and how far it is. Allowed after payment too: people often pay by phone before the food arrives. */
+export function setDelivery(biz: BizRow, orderId: string, b: z.infer<typeof deliveryBody>, now = Date.now()): Result {
+  const o = mustOrder(biz, orderId);
+  if (o.status === "void") throw conflict("order_closed", "Order was voided");
+  if (typeof o.delivery !== "string") throw conflict("not_delivery", "This order is not a delivery");
+  const was = JSON.parse(o.delivery) as Delivery, d = { ...was };
+  if (b.phone) d.phone = b.phone;
+  if (b.address !== undefined) d.address = b.address || undefined;
+  if (b.place !== undefined) { d.lat = b.place?.lat; d.lng = b.place?.lng; }
+  if (b.riderId && b.riderId !== d.riderId) {
+    const r = setupOf(biz).riders.find((x) => x.id === b.riderId);
+    if (!r) throw unprocessable("Unknown rider");
+    d.riderId = r.id; d.riderName = r.name;
+  }
+  if (b.step === "waiting") { delete d.outAt; delete d.doneAt; }
+  if (b.step === "out") {
+    if (!d.riderId) throw unprocessable("riderId is required");
+    if (get("SELECT 1 FROM order_items WHERE orderId = ? AND status = 'draft' AND voided = 0", orderId)) throw conflict("unsent_items", "Send the new items to the kitchen first");
+    d.outAt ??= now; delete d.doneAt;
+  }
+  if (b.step === "done") {
+    if (!d.outAt) throw conflict("invalid_transition", "The order has not left yet");
+    d.doneAt ??= now;
+  }
+  const name = b.customerName ?? (o.customerName as string), text = JSON.stringify(d);
+  if (text === JSON.stringify(was) && name === o.customerName) return { order: loadOrder(biz.id, orderId)!, created: false };
+  // Food that left is no longer the kitchen's.
+  if (b.step === "out") run("UPDATE order_items SET status = 'served' WHERE orderId = ? AND voided = 0", orderId);
+  run("UPDATE orders SET delivery = ?, customerName = ? WHERE id = ?", text, name, orderId);
+  return { order: save(biz, orderId, "delivery", now), created: false };
 }
 
 export function addItems(biz: BizRow, orderId: string, b: z.infer<typeof addItemsBody>, now = Date.now()): Result {

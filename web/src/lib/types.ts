@@ -17,7 +17,21 @@ export interface Business {
   modules: Module[];
   floor?: FloorMark[];               // landmarks of the floor plan; absent = none were ever drawn
   paymentMethods: PaymentMethod[];   // enabled channels, display order; never empty
+  delivery?: DeliverySetup;          // absent = this business does not deliver
 }
+export interface DeliveryArea { name: string; fee: number }
+/** Someone who carries orders. Not a login. */
+export interface Rider { id: string; name: string; phone?: string }
+export interface DeliverySetup { areas: DeliveryArea[]; riders: Rider[] }
+/** What a takeaway order has when it is brought to the customer. The fee itself is a line of the order. */
+export interface Delivery {
+  phone: string; area: string; address?: string; dueAt?: number;   // dueAt = when the customer was told to expect it
+  lat?: number; lng?: number;        // the customer's place on the map
+  riderId?: string; riderName?: string; outAt?: number; doneAt?: number;
+}
+export interface Place { lat: number; lng: number }
+/** Where a rider's phone last said it was. */
+export interface RiderPlace extends Place { id: string; accuracy?: number; at: number }
 export interface Staff { id: string; name: string; username: string; role: Role; active: boolean }
 export interface Category { id: string; name: string; sort: number }
 export interface Product { id: string; categoryId: string; name: string; price: number; available: boolean; needsPrep: boolean; picture?: string }
@@ -42,7 +56,7 @@ export interface Order {
   customerName?: string; note?: string; status: OrderStatus; items: OrderItem[]; payments: Payment[];
   subtotal: number; discount: number; discountReason?: string;
   total: number; vat: number; vatRatePercent?: number; paid: number; createdAt: number; updatedAt: number;
-  closedAt?: number; receiptNo?: number; voidReason?: string;
+  closedAt?: number; receiptNo?: number; voidReason?: string; delivery?: Delivery;
 }
 export interface Receipt {
   business: { name: string; tin?: string; vrn?: string; address?: string; phone?: string; receiptFooter?: string };
@@ -53,7 +67,7 @@ export interface Receipt {
 }
 export type Entity = "order" | "product" | "category" | "table" | "staff" | "business";
 export type OrderAction =
-  | "created" | "items_added" | "item_updated" | "sent" | "item_status" | "billing" | "discount" | "payment" | "paid" | "voided";
+  | "created" | "items_added" | "item_updated" | "sent" | "item_status" | "billing" | "discount" | "payment" | "paid" | "voided" | "delivery";
 export interface ChangeEvent {
   seq: number; type: `${Entity}.upserted` | `${Entity}.deleted`; entity: Entity; id: string;
   action?: OrderAction; data: unknown | null; at: number;

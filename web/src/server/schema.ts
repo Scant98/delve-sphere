@@ -336,4 +336,12 @@ CREATE TABLE product_pictures (
   `
 ALTER TABLE businesses ADD COLUMN floorMarks TEXT;
 `,
+  // v11: deliveries. businesses.delivery = areas with their fee, and riders; orders.delivery = where, who carries it, and when. Both JSON, NULL = none.
+  `
+ALTER TABLE businesses ADD COLUMN delivery TEXT;
+ALTER TABLE orders ADD COLUMN delivery TEXT;
+-- A rider's private link (only its digest is kept) and the last place their phone reported. One row each: no trail is stored.
+CREATE TABLE rider_links (riderId TEXT PRIMARY KEY, businessId TEXT NOT NULL REFERENCES businesses(id) ON DELETE CASCADE, digest TEXT NOT NULL UNIQUE, createdAt INTEGER NOT NULL);
+CREATE TABLE rider_places (riderId TEXT PRIMARY KEY, businessId TEXT NOT NULL REFERENCES businesses(id) ON DELETE CASCADE, lat REAL NOT NULL, lng REAL NOT NULL, accuracy INTEGER, at INTEGER NOT NULL);
+`,
 ];
