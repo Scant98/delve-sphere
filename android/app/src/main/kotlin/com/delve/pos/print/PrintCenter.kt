@@ -2,12 +2,14 @@ package com.delve.pos.print
 
 import com.delve.pos.domain.Business
 import com.delve.pos.domain.Category
+import com.delve.pos.domain.ChangeEvent
 import com.delve.pos.domain.ItemStatus
 import com.delve.pos.domain.Money
 import com.delve.pos.domain.Module
 import com.delve.pos.domain.Order
 import com.delve.pos.domain.OrderItem
 import com.delve.pos.domain.PosJson
+import com.delve.pos.domain.PrintAsk
 import com.delve.pos.domain.Product
 import com.delve.pos.domain.Staff
 import com.delve.pos.domain.Table
@@ -26,6 +28,10 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.builtins.ListSerializer
+import java.util.Collections
+
+/** The server drops a request that nobody took for this long: the customer has left. */
+private const val ASK_AGE_MS = 10 * 60_000L
 
 /** Everything the printing needs to know of the business. [businessId] is who is signed in now; null: nobody. */
 data class PrintWorld(
@@ -47,6 +53,16 @@ interface PrintTexts {
     fun test(role: PrintRole, printer: Printer): String
 }
 
+/** The server's side of printing for devices that reach no printer themselves. */
+interface PrintDesk {
+    /** Says what this device prints for them. False: the server was not reached. */
+    suspend fun station(kinds: List<String>): Boolean
+    /** Null: another device has it, it is too old, or the server was not reached. */
+    suspend fun take(id: String): PrintAsk?
+    /** It is in the queue here: only now the one who asked hears that it worked. */
+    suspend fun queued(id: String)
+}
+
 /**
  * Printing on this device: remembers the printers, plans slips and receipts from the orders as they arrive, and works through the queue.
  * A slip that cannot be printed stays in the queue, is tried again, and is shown to the user until it is printed or removed.
@@ -64,6 +80,7 @@ class PrintCenter(
     private val clock: (Long) -> String,
     private val retryMs: (Int) -> Long = { n -> minOf(60_000L, 4_000L shl (n - 1).coerceIn(0, 4)) },
     private val numberWaitMs: Long = 5_000,
+    private val desk: PrintDesk? = null,
 ) {
     private val _settings = MutableStateFlow(load())
     val settings: StateFlow<PrintSettings> = _settings
@@ -107,7 +124,7 @@ class PrintCenter(
 
     // ---------- settings ----------
     private fun update(f: (PrintSettings) -> PrintSettings) = synchronized(this) { val s = f(_settings.value); save(s); _settings.value = s }
-    fun setPrinter(role: PrintRole, printer: Printer?) { update { if (printer == null) it.without(role) else it.copy(printers = it.printers + (role to printer)) }; soon() }
+    fun setPrinter(role: PrintRole, printer: Printer?) { update { if (printer == null) it.without(role) else it.copy(printers = it.printers + (role to printer)) }; soon(); online() }
     fun setBar(categories: Set<String>) = update { it.copy(barCategories = categories) }
     fun barOf(categories: List<Category>, s: PrintSettings = _settings.value): Set<String> = s.barCategories ?: categories.filter { looksLikeBar(it.name) }.map { it.id }.toSet()
 
@@ -117,7 +134,13 @@ class PrintCenter(
         val old = _settings.value.let { if (it.businessId == w.businessId) it else it.copy(autoSlips = false, autoReceipts = false, ownSlips = false) }
         val seen = dao.seen().associate { it.key to it.value }
         dao.mark(PrintPlanner.baseline(w.orders, slips && !old.autoSlips, receipts && !old.autoReceipts, seen).rows())
-        update { it.copy(autoSlips = slips, autoReceipts = receipts, ownSlips = own, businessId = w.businessId) }
+        update { it.copy(autoSlips = slips, autoReceipts = receipts, ownSlips = own, businessId = w.businessId, forOthers = it.forOthers.takeIf { _ -> it.businessId == w.businessId }) }
+        online()
+    } }
+    suspend fun setForOthers(on: Boolean) = tried(Unit) { planning.withLock {
+        val b = last?.businessId ?: return@withLock
+        update { (if (it.businessId == b) it else it.copy(autoSlips = false, autoReceipts = false, ownSlips = false)).copy(forOthers = on, businessId = b) }
+        online()
     } }
 
     /** Lines that this device is about to send to the kitchen. Told before the sale is saved, so a crash in between loses no slip. */
@@ -184,10 +207,11 @@ class PrintCenter(
      * The order on paper for the waiter to take to the kitchen. What is new or changed since the last paper prints alone, at the station that
      * makes it, so nothing is cooked twice; with nothing new it is the whole order again, marked as a copy. False: no printer, or nothing sent yet.
      */
-    suspend fun printOrder(orderId: String): Boolean = tried(false) { planning.withLock {
+    suspend fun printOrder(orderId: String, asked: Order? = null): Boolean = tried(false) { planning.withLock {
         val w = newest(world.first()); val s = _settings.value
         val b = w.business?.takeIf { it.id == w.businessId } ?: return@withLock false
-        val o = w.orders.firstOrNull { it.id == orderId } ?: return@withLock false
+        // [asked] is the server's copy, newer than what this device may have while it catches up.
+        val o = asked ?: w.orders.firstOrNull { it.id == orderId } ?: return@withLock false
         val sent = o.items.filter { !it.voided && it.status != ItemStatus.Draft }
         if (sent.isEmpty() || s.printers.isEmpty()) return@withLock false
         val seen = dao.seen().associate { it.key to it.value }
@@ -203,6 +227,32 @@ class PrintCenter(
             dao.insert(job(b, role, texts.testTitle, texts.test(role, p).lines().mapIndexed { i, l -> Line(l, bold = i == 0, big = i == 0, center = true) }, p.columns))
             wake.trySend(Unit)
         }
+    }
+
+    // ---------- for iPads and computers ----------
+    private val telling = Mutex()
+    private val handled = Collections.synchronizedSet(HashSet<String>())
+
+    /** Tells the server whether this device prints for the others: on every connection, and when it changes. */
+    fun online() { scope.launch { tried(Unit) { telling.withLock {
+        val b = newest(world.first()).businessId; val s = _settings.value
+        if (desk == null || b == null || s.businessId != b || (s.helpsWith.isEmpty() && s.announced.isEmpty())) return@withLock
+        if (desk.station(s.helpsWith) && s.announced != s.helpsWith) update { it.copy(announced = s.helpsWith) }
+    } } } }
+
+    fun changed(e: ChangeEvent) {
+        if (e.entity != "print" || e.action != "asked" || desk == null) return
+        val ask = e.data?.let { runCatching { PosJson.decodeFromJsonElement(PrintAsk.serializer(), it) }.getOrNull() } ?: return
+        scope.launch { tried(Unit) { printFor(ask, desk) } }
+    }
+    private suspend fun printFor(ask: PrintAsk, desk: PrintDesk) {
+        val s = _settings.value
+        if (ask.kind !in s.helpsWith || now() - ask.at > ASK_AGE_MS || newest(world.first()).businessId != s.businessId) return
+        if (!handled.add(ask.id)) return
+        val o = desk.take(ask.id)?.order ?: return
+        val w = newest(world.first())
+        if (w.businessId != s.businessId || w.business == null) return // signed out meanwhile
+        if (if (ask.kind == "receipt") printReceipt(w.business, o, w.table(o), w.waiter(o)) else printOrder(o.id, o)) desk.queued(ask.id)
     }
 
     // ---------- the queue ----------

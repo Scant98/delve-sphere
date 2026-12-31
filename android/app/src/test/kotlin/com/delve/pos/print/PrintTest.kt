@@ -1,5 +1,9 @@
 package com.delve.pos.print
 
+import com.delve.pos.domain.OrderStatus
+import com.delve.pos.domain.PosJson
+import com.delve.pos.domain.PrintAsk
+import com.delve.pos.domain.ChangeEvent
 import com.delve.pos.Fixtures
 import com.delve.pos.domain.*
 import kotlinx.coroutines.*
@@ -256,6 +260,52 @@ class PrintTest {
     @Test fun anAutomaticSlipIsAsOldAsItsOrder() = runBlocking {
         link.off = "AA"; center(); world.value = world(order(item("a", at = t0 - 3_600_000))); until("waits") { dao.list.value.size == 1 }
         assertEquals(t0 - 3_600_000, dao.list.value.single().createdAt)
+    }
+    private inner class Desk : PrintDesk {
+        val told = CopyOnWriteArrayList<List<String>>(); val queued = CopyOnWriteArrayList<String>(); val taken = CopyOnWriteArrayList<String>()
+        @Volatile var reachable = true
+        @Volatile var order: Order? = null
+        override suspend fun station(kinds: List<String>) = reachable.also { if (it) told += kinds }
+        override suspend fun queued(id: String) { check(dao.id > 0); queued += id }
+        override suspend fun take(id: String): PrintAsk? { taken += id; return order?.let { PrintAsk(id, it.id, "x", t0, it) } }
+    }
+    private fun ask(id: String, kind: String, at: Long = t0) = ChangeEvent(9, "print.upserted", "print", id, "asked", PosJson.encodeToJsonElement(PrintAsk.serializer(), PrintAsk(id, "o1", kind, at)))
+    private fun helper(desk: Desk, set: PrintSettings) = PrintCenter(dao, link, texts, world, { set }, {}, scope, { t0 }, { "14:32" }, retryMs = { 30 }, numberWaitMs = 300, desk = desk).also { it.start() }
+    @Test fun printsWhatAnIpadAsksForOnce() {
+        val desk = Desk(); val c = helper(desk, byHand.copy(forOthers = true)); val paid = order(item("a")).copy(status = OrderStatus.Paid, receiptNo = 5, closedAt = t0)
+        desk.order = paid; world.value = world(paid)
+        c.changed(ask("r1", "receipt")); until("receipt") { link.sent.size == 1 }; assertEquals("CC", link.sent[0].first); assertFalse("COPY" in link.sent[0].second)
+        c.changed(ask("r1", "receipt")); Thread.sleep(150); assertEquals(1, link.sent.size) // the same request again
+        c.changed(ask("r2", "receipt")); until("a second one") { link.sent.size == 2 }; assertTrue("COPY" in link.sent[1].second)
+        val open = order(item("a")); desk.order = open; world.value = world() // closed long ago or not here yet: the server's copy is used
+        c.changed(ask("r3", "order")); until("order") { link.sent.size == 3 }; assertEquals("AA", link.sent[2].first)
+        c.changed(ask("r4", "order", t0 - 10 * 60_000 - 1)); desk.order = null; c.changed(ask("r5", "order")); until("asked") { "r5" in desk.taken }; Thread.sleep(100)
+        assertEquals(3, link.sent.size); assertFalse("r4" in desk.taken) // too old; and one that another device has
+        assertEquals(listOf("r1", "r2", "r3"), desk.queued.toList())
+        dao.broken = true; desk.order = open; c.changed(ask("r6", "order")); until("taken") { "r6" in desk.taken }; Thread.sleep(100)
+        assertFalse("never says it worked when it did not", "r6" in desk.queued)
+    }
+    @Test fun printsTheOrderAsTheServerHasItNow() {
+        val desk = Desk(); val c = helper(desk, byHand.copy(forOthers = true)); world.value = world(order(item("a"), item("b", latte)))
+        desk.order = order(item("a", qty = 3), item("b", latte).copy(voided = true)) // changed while this device was catching up
+        c.changed(ask("r1", "order")); until("the newer order") { link.sent.size == 1 }; Thread.sleep(100)
+        assertTrue("3 x Chips" in link.sent.single().second); assertFalse("Latte" in link.sent.single().second)
+    }
+    @Test fun leavesRequestsToTheDeviceThatPrintsForOthers() {
+        val desk = Desk(); val o = order(item("a")); desk.order = o; world.value = world(o)
+        for (s in listOf(byHand, all.copy(forOthers = false, autoSlips = false), byHand.copy(forOthers = true, businessId = "b2"), byHand.copy(forOthers = true, printers = emptyMap()))) helper(desk, s).changed(ask("x", "order"))
+        helper(desk, byHand.copy(forOthers = true, printers = mapOf(PrintRole.Kitchen to k))).changed(ask("y", "receipt")) // no receipt printer
+        Thread.sleep(150); assertEquals(emptyList<String>(), desk.taken)
+    }
+    @Test fun tellsTheServerWhetherItPrintsForOthers() = runBlocking {
+        val desk = Desk(); val c = helper(desk, byHand); val both = listOf("order", "receipt"); val none = emptyList<String>(); world.value = world(); Thread.sleep(50)
+        c.online(); Thread.sleep(100); assertEquals(emptyList<List<String>>(), desk.told) // a waiter's phone has nothing to say
+        c.setAuto(slips = false, receipts = true); until("goes with printing by itself") { desk.told.lastOrNull() == both }; until("kept") { c.settings.value.announced == both }
+        desk.reachable = false; c.setForOthers(false); Thread.sleep(100); assertEquals(both, c.settings.value.announced)
+        desk.reachable = true; c.online(); until("told later") { desk.told.lastOrNull() == none }; until("kept") { c.settings.value.announced.isEmpty() }
+        c.setForOthers(true); until("on again") { desk.told.lastOrNull() == both }
+        c.setPrinter(PrintRole.Receipt, null); until("no receipts any more") { desk.told.lastOrNull() == listOf("order") }
+        PrintRole.entries.forEach { c.setPrinter(it, null) }; until("no printer left") { desk.told.lastOrNull() == none }
     }
     @Test fun troubleWithTheQueueDoesNotStopTheTill() = runBlocking {
         dao.broken = true; val c = center(); c.sentHere("b1", setOf("a")); assertFalse(c.printOrder("o1")); Thread.sleep(50)

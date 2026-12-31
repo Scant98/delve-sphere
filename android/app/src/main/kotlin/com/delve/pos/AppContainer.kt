@@ -1,5 +1,8 @@
 package com.delve.pos
 
+import kotlinx.coroutines.delay
+import com.delve.pos.print.PrintDesk
+import com.delve.pos.data.api.ApiResult
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
@@ -62,7 +65,8 @@ class AppContainer(context: Context) {
         onAccessChanged = sessionStore::setAccessPaused)
     private val applier = ChangeApplier(store)
     private val flusher = OutboxFlusher(api, store, applier) { sessionStore.session.value?.accessPaused == true }
-    private val engine = SyncEngine(api, store, applier, flusher, appScope, onUnauthorized = { repo.onTokenRejected() })
+    private val engine = SyncEngine(api, store, applier, flusher, appScope, onUnauthorized = { repo.onTokenRejected() },
+        onOpen = { printing.online() }, onChange = { printing.changed(it) })
     private val commands = OrderCommands(
         store, session = { sessionStore.session.value }, now = System::currentTimeMillis,
         newId = { UUID.randomUUID().toString() }, onEnqueued = engine::kick,
@@ -77,8 +81,23 @@ class AppContainer(context: Context) {
         printDb.dao(), BlePrinterLink(context), AndroidPrintTexts(context), printWorld(),
         load = { settings.printing?.let { runCatching { PosJson.decodeFromString(PrintSettings.serializer(), it) }.getOrNull() } ?: PrintSettings() },
         save = { settings.printing = PosJson.encodeToString(PrintSettings.serializer(), it) },
-        scope = appScope, now = now, clock = { ReceiptText.eat(it).substring(11, 16) },
+        scope = appScope, now = now, clock = { ReceiptText.eat(it).substring(11, 16) }, desk = printDesk(),
     )
+
+    private fun printDesk() = object : PrintDesk {
+        override suspend fun station(kinds: List<String>) = api.printStation(settings.deviceId, kinds) is ApiResult.Ok
+        override suspend fun take(id: String) = again { api.takePrint(id, settings.deviceId) }
+        override suspend fun queued(id: String) { again { api.printQueued(id, settings.deviceId) } }
+        private suspend fun <T> again(call: suspend () -> ApiResult<T>): T? {
+            repeat(4) { n ->
+                val r = call()
+                if (r is ApiResult.Ok) return r.value
+                if (r is ApiResult.Failure && r.status < 500 && r.status != 429) return null
+                delay(1_000L shl n)
+            }
+            return null
+        }
+    }
 
     /** Read in one transaction: an order must never be looked at with half a menu. */
     private fun printWorld() = combine(db.invalidationTracker.createFlow("entity", "orders").conflate(), sessionStore.session) { _, s -> s }.map { s ->

@@ -16,7 +16,7 @@
     <string name="field_server_url">Server address</string>
     <string name="err_fields_required">Enter the business code, your username and a PIN of 4 to 8 digits.</string>
     <string name="err_invalid_credentials">Wrong business code, username or PIN.</string>
-    <string name="err_rate_limited">Too many attempts. Wait 15 minutes, then try again.</string>
+    <string name="err_rate_limited">Too many tries at once. Wait a few seconds, then try again.</string>
     <string name="err_offline">Cannot reach the server. Check the internet connection and the server address, then try again.</string>
     <string name="err_invalid_url">The server address must start with https://</string>
     <string name="err_server">Server error: %1$s</string>

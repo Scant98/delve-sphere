@@ -22,6 +22,8 @@
     <string name="print_auto_warning">Washa kwenye kifaa KIMOJA tu, karibu na printa, la sivyo kila kitu kitachapishwa mara mbili. Acha DELVE ikiwa wazi. Inachapisha oda kutoka kila simu, iPad na kompyuta.</string>
     <string name="print_auto_slips">Karatasi za jikoni na baa</string>
     <string name="print_auto_receipts">Risiti baada ya kila malipo</string>
+    <string name="print_for_others">Vitufe vya Chapisha kwenye iPad na kompyuta</string>
+    <string name="print_for_others_desc">Mtu akigusa Chapisha huko, inatoka kwenye printa za kifaa hiki. Acha DELVE ikiwa wazi hapa.</string>
     <string name="print_bar_categories">Vinavyoandaliwa baa</string>
     <string name="print_bar_categories_desc">Vingine vyote vinaenda jikoni.</string>
     <string name="print_waiting">Vinasubiri kuchapishwa</string>

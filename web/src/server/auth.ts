@@ -84,10 +84,13 @@ export function cookieHeader(token: string | null, clockOnly = false): string {
   return `${COOKIE}=${token ?? ""}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${token ? (clockOnly ? CLOCK_MS : SESSION_MS) / 1000 : 0}${secure}`;
 }
 
-// ---- login with rate limiting ----
+// ---- login ----
+// Nobody is locked out after wrong PINs (the owner's choice): the right PIN works at once, and there is no limit on tries.
+// A program that guesses is only slowed down: after SLOW_AFTER wrong PINs for a username, each wrong answer takes SLOW_MS, and only AT_ONCE are
+// checked at a time from one place. By place, so that someone guessing elsewhere cannot keep the staff out.
 const WINDOW = 15 * 60_000;
-const USER_LIMIT = 5;
-const ip_limit = () => Number(process.env.LOGIN_IP_LIMIT) || 5;
+const SLOW_AFTER = 5, SLOW_MS = 2000, AT_ONCE = 2;
+const checking = ((globalThis as { __delveChecking?: Map<string, number> }).__delveChecking ??= new Map<string, number>());
 
 /** Client IP is only knowable behind a proxy we trust (Next route handlers don't expose the socket). */
 export function clientIp(req: Request): string | null {
@@ -99,7 +102,7 @@ export function clientIp(req: Request): string | null {
 }
 
 const failures = (key: string, now: number) =>
-  registry().prepare("SELECT COUNT(*) n, MIN(at) first FROM login_failures WHERE key = ? AND at > ?").get(key, now - WINDOW) as { n: number; first: number };
+  registry().prepare("SELECT COUNT(*) n FROM login_failures WHERE key = ? AND at > ?").get(key, now - WINDOW)!.n as number;
 
 export type LoginResult = { ok: true; token: string; staff: StaffRow; biz: BizRow } | { ok: false; limited: boolean; retryAfter?: number; suspended?: boolean };
 
@@ -107,30 +110,25 @@ export async function login(code: string, username: string, pin: string, ip: str
   const customer = byCode(code);
   if (customer && !currentCustomer()) return inCustomer(customer, () => login(code, username, pin, ip, now, clockOnly));
   const userKey = failureKey(`u:${code.toUpperCase()}|${username.toLowerCase()}`);
-  const ipKey = ip ? failureKey(`ip:${ip}`) : null;
-  function limited(): LoginResult | undefined {
-    for (const [k, lim] of [[userKey, USER_LIMIT], [ipKey, ip_limit()]] as const) {
-      if (!k) continue;
-      const f = failures(k, now);
-      if (f.n >= lim) return { ok: false, limited: true, retryAfter: Math.max(1, Math.ceil((f.first + WINDOW - now) / 1000)) };
-    }
-  }
-  const denied = limited();
-  if (denied) return denied;
+  const place = `${userKey}|${ip ?? ""}`, busy = checking.get(place) ?? 0;
+  if (busy >= AT_ONCE && failures(userKey, now) + busy >= SLOW_AFTER) return { ok: false, limited: true, retryAfter: 3 };
+  checking.set(place, busy + 1);
+  try { return await checkPin(customer, code, username, pin, userKey, now, clockOnly); }
+  finally { const left = checking.get(place)! - 1; if (left > 0) checking.set(place, left); else checking.delete(place); }
+}
+
+async function checkPin(customer: ReturnType<typeof byCode>, code: string, username: string, pin: string, userKey: string, now: number, clockOnly: boolean): Promise<LoginResult> {
   const biz = customer && get<BizRow>("SELECT * FROM businesses WHERE code = ?", code.toUpperCase());
   const staff = biz ? get<StaffRow & { pinHash: string }>("SELECT * FROM staff WHERE businessId = ? AND username = ? AND active = 1", biz.id, username.toLowerCase()) : undefined;
   // always run one scrypt so unknown business/user costs the same as a wrong PIN
   const ok = await verifyPin(pin, staff?.pinHash ?? (await (dummy ??= hashPin("00000000")))) && !!staff && !!biz;
-  // Other attempts, PIN resets or deactivation may have completed during scrypt.
-  const concurrentLimit = limited();
-  if (concurrentLimit) return concurrentLimit;
+  // A PIN reset or deactivation may have completed during scrypt.
   if (!ok || !staff || !biz || !get("SELECT 1 FROM staff WHERE id=? AND businessId=? AND active=1 AND pinHash=? AND username=?", staff.id, biz.id, staff.pinHash, staff.username)) {
     registry().prepare("DELETE FROM login_failures WHERE at < ?").run(now - WINDOW);
     registry().prepare("INSERT INTO login_failures (key, at) VALUES (?, ?)").run(userKey, now);
-    if (ipKey) registry().prepare("INSERT INTO login_failures (key, at) VALUES (?, ?)").run(ipKey, now);
+    if (failures(userKey, now) > SLOW_AFTER) await new Promise((r) => setTimeout(r, SLOW_MS));
     return { ok: false, limited: false };
   }
-  registry().prepare("DELETE FROM login_failures WHERE key = ?").run(userKey);
   if (blocked()) return { ok: false, limited: false, suspended: true };   // only after correct credentials: never reveals which codes exist
   audit(biz.id, "signed in");
   return { ok: true, token: createSession(staff.id, biz.id, now, clockOnly), staff, biz };

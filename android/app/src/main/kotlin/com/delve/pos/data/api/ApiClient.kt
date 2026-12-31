@@ -5,6 +5,7 @@ import com.delve.pos.domain.AttendanceMe
 import com.delve.pos.domain.ChangeEvent
 import com.delve.pos.domain.ClockResult
 import com.delve.pos.domain.PosJson
+import com.delve.pos.domain.PrintAsk
 import com.delve.pos.domain.Receipt
 import com.delve.pos.domain.Snapshot
 import com.delve.pos.domain.Staff
@@ -52,6 +53,8 @@ class StreamFailure(val status: Int?, cause: Throwable?) : IOException("event st
 @Serializable private data class ApiErrorBody(val error: String = "", val message: String = "")
 @Serializable private data class LoginRequest(val businessCode: String, val username: String, val pin: String)
 @Serializable private data class ClockRequest(val id: String, val action: String)
+@Serializable private data class StationRequest(val device: String, val kinds: List<String>)
+@Serializable private data class TakeRequest(val device: String)
 @Serializable data class LoginResponse(val token: String, val staff: Staff, val business: Business)
 
 /**
@@ -99,6 +102,18 @@ class ApiClient(
     suspend fun clock(id: String, clockIn: Boolean): ApiResult<ClockResult> =
         call("POST", "/attendance/clock", PosJson.encodeToString(ClockRequest.serializer(), ClockRequest(id, if (clockIn) "in" else "out")))
             .decode(ClockResult.serializer())
+
+    /** Tells the server what this device prints for iPads and computers ("order", "receipt"). */
+    suspend fun printStation(device: String, kinds: List<String>): ApiResult<String> =
+        call("PUT", "/printer", PosJson.encodeToString(StationRequest.serializer(), StationRequest(device, kinds)))
+
+    /** Takes a print request for this device; the server gives it to one device only. */
+    suspend fun takePrint(id: String, device: String): ApiResult<PrintAsk> =
+        call("POST", "/prints/$id/take", PosJson.encodeToString(TakeRequest.serializer(), TakeRequest(device))).decode(PrintAsk.serializer())
+
+    /** The request is in this device's queue: whoever asked for it hears so. */
+    suspend fun printQueued(id: String, device: String): ApiResult<String> =
+        call("POST", "/prints/$id/queued", PosJson.encodeToString(TakeRequest.serializer(), TakeRequest(device)))
 
     /** Raw call used by the outbox flusher; the body of a 2xx is returned as text. */
     suspend fun execute(method: String, path: String, body: String?): ApiResult<String> = call(method, path, body)

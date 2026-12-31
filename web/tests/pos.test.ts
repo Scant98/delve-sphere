@@ -56,6 +56,52 @@ const refused = (fn: () => unknown, code: string) => assert.throws(fn, (e) => e 
 const server = async (t: Tenant, id: string) => (await api.get(`/orders/${id}`, t.owner)).body;
 const line = (t: Tenant, name: string, qty = 1) => ({ productId: t.product[name].id, qty });
 
+describe("web till: printing through the Android device beside the printers", () => {
+  const station = (t: Tenant, device: string, on: boolean, kinds = ["order", "receipt"]) => api.put("/printer", t.owner, { device, kinds: on ? kinds : [] });
+  const queued = (t: Tenant, id: string, device: string) => api.post(`/prints/${id}/queued`, t.owner, { device });
+  const take = (t: Tenant, id: string, device: string) => api.post(`/prints/${id}/take`, t.owner, { device });
+  const asked = async (t: Tenant, since: number) => (await api.get(`/events?since=${since}&format=json`, t.owner)).body.events.filter((e: any) => e.entity === "print");
+  it("an iPad asks, one Android device takes it, once", async () => {
+    const d = await signedIn(A, "cashier"), phone = uuid(), other = uuid(), chips = A.product["Chips Kuku"];
+    assert.deepEqual(d.engine.view().printer, []);
+    const id = d.engine.create({ type: "takeaway", items: [line(A, "Chips Kuku")] }); d.engine.pay(id, "cash", chips.price);
+    assert.equal(await d.engine.print(id, "receipt", 300), "failed", "nobody prints here");
+    ok(await station(A, other, true, ["order"])); await until(d.engine, (v) => v.printer.join() === "order"); assert.equal(await d.engine.print(id, "receipt", 300), "failed", "only a kitchen printer");
+    ok(await station(A, phone, true)); await until(d.engine, (v) => v.printer.length === 2, "the button changes by itself");
+    const since = (await api.get("/snapshot", A.owner)).body.seq; assert.deepEqual((await api.get("/snapshot", A.owner)).body.printer, ["order", "receipt"]);
+    const job = d.engine.print(id, "receipt"); let e: any;
+    while (!e) [e] = await asked(A, since);
+    assert.deepEqual([e.type, e.action, e.data.orderId, e.data.kind, e.data.device], ["print.upserted", "asked", id, "receipt", undefined]);
+    const [x, y] = await Promise.all([take(A, e.id, phone), take(A, e.id, other)]);
+    assert.deepEqual([x.status, y.status].sort(), [200, 409]); const won = x.status === 200 ? x : y;
+    assert.deepEqual([won.body.kind, won.body.order.id, won.body.order.status], ["receipt", id, "paid"]);
+    ok(await take(A, e.id, won.body.device));   // its answer was lost: the same device may ask again
+    let told = false; void job.then(() => { told = true; }); await new Promise((r) => setTimeout(r, 150)); assert.equal(told, false, "taken is not yet in the queue");
+    assert.equal((await queued(A, e.id, uuid())).status, 404); ok(await queued(A, e.id, won.body.device)); ok(await queued(A, e.id, won.body.device));
+    assert.equal(await job, "sent");
+    assert.deepEqual((await asked(A, since)).map((z: any) => z.action), ["asked", "taken", "queued"]);
+    // nobody there: told so, and it can still be taken when the device is back
+    assert.equal(await d.engine.print(id, "receipt", 200), "silent");
+    const late = (await asked(A, since)).at(-1); ok(await take(A, late.id, phone));
+    d.net = "down"; assert.equal(await d.engine.print(id, "receipt", 200), "offline"); d.net = "ok";
+    ok(await station(A, other, false)); assert.equal((await api.get("/snapshot", A.owner)).body.printer.length, 2, "the other device still prints");
+    ok(await station(A, phone, false)); d.engine.wake(); await until(d.engine, (v) => !v.printer.length);
+    d.engine.stop();
+  });
+  it("keeps businesses, roles and unpaid receipts apart", async () => {
+    const phone = uuid(), id = uuid(), ask = (t: Tenant, order: string, b: object, as = t.owner) => api.post(`/orders/${order}/print`, as, b);
+    ok(await station(A, phone, true));
+    const o = await api.post("/orders", A.owner, { id: uuid(), type: "takeaway", items: [{ id: uuid(), productId: A.product["Chips Kuku"].id, qty: 1 }] }); ok(o, 201);
+    assert.equal((await ask(A, o.body.id, { id, kind: "receipt" })).body.error, "not_paid");
+    ok(await ask(A, o.body.id, { id, kind: "order" }), 202); ok(await ask(A, o.body.id, { id, kind: "order" }), 202);
+    assert.equal((await ask(A, o.body.id, { id, kind: "receipt" })).status, 409, "the same id for something else");
+    assert.equal((await ask(B, o.body.id, { id: uuid(), kind: "order" })).status, 404); assert.equal((await take(B, id, phone)).status, 404);
+    assert.equal((await ask(A, uuid(), { id: uuid(), kind: "order" })).status, 404); assert.equal((await ask(A, o.body.id, { id: "x", kind: "order" })).status, 400);
+    assert.equal((await api.post(`/orders/${o.body.id}/print`, undefined, { id: uuid(), kind: "order" })).status, 401);
+    ok(await station(A, phone, false));
+  });
+});
+
 describe("web till: with a connection", () => {
   it("waiter, kitchen and counter see each other's work, up to the receipt", async () => {
     const [w, k, c] = await Promise.all(["waiter", "kitchen", "cashier"].map((r) => signedIn(A, r)));

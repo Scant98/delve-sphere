@@ -25,7 +25,7 @@ const COUNTER: Step[] = [
   { title: "Ring up a sale", body: "Search by name or pick a category, set the quantity and charge. Table bills and takeaway are paid here too.", img: "/site/counter-quick-sale.webp", alt: "Counter building a quick sale" },
   { title: "Give a discount", body: "An amount or a percentage, with a reason. It shows on the receipt and in the reports.", img: "/site/discount-dialog.webp", alt: "Discount dialog with 10% chosen and a reason" },
   { title: "Give the right change", body: "Type what the customer handed over, or tap a note.", img: "/site/pay-cash-change.webp", alt: "Cash payment showing TZS 2,500 change" },
-  { title: "Share the receipt", body: "Send it from the phone in Swahili or English. To print, open it in the back office.", img: "/site/swahili-receipt.webp", alt: "Receipt in Swahili for a shop sale" },
+  { title: "Share the receipt", body: "Send it from the phone in Swahili or English, or print it.", img: "/site/swahili-receipt.webp", alt: "Receipt in Swahili for a shop sale" },
   { title: "Close the day", body: "See how each order was paid and send the owner a summary of the takings.", img: "/site/day-summary.webp", alt: "Counter Today tab with a share summary button" },
 ];
 const METHODS = ["Cash", "M-Pesa", "Tigo Pesa / Mixx by Yas", "Airtel Money", "HaloPesa", "Card"];
@@ -35,7 +35,7 @@ const OFFLINE = [
 ];
 const FAQ: [string, string][] = [
   ["Can I scan barcodes?", "Not yet. Products are found by search or by category."],
-  ["Does it print to a receipt printer?", "Receipts print from the back office in a browser, to a printer connected to that computer. Printing straight from the phone to a Bluetooth printer is not supported yet."],
+  ["Does it print to a receipt printer?", "Yes. The Android app prints receipts and kitchen slips on Bluetooth receipt printers (80 or 58 mm). An iPad or iPhone cannot reach those printers, so an Android device beside the printer prints for it. A computer can also use its own printer."],
   ["Will the kitchen see an order while the waiter’s phone is offline?", "Not until that phone reconnects. Phones don’t talk to each other directly, so the order has to reach the server first."],
   ["What if two phones change the same order?", "The server’s copy wins, and each phone is brought into line when it syncs. If the server refuses a change, the phone shows it so someone can look at it."],
 ];

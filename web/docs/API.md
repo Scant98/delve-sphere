@@ -30,7 +30,7 @@ JSON, camelCase, epoch-ms times, integer TZS. Errors: `{ "error": "<code>", "mes
 | 410 `gone` | event cursor outside retention (or ahead of the server) -> re-fetch `/snapshot` |
 | 413 | body > 256 KB |
 | 422 `invalid` | well-formed but not allowed (retail `dine_in`, unknown table/product, discount above the subtotal, SSRF-rejected webhook URL, report range > 93 days) |
-| 429 `rate_limited` | login failures (has `Retry-After`), too many SSE streams |
+| 429 `rate_limited` | many login guesses at once for one username (has `Retry-After`, seconds), too many SSE streams |
 
 Success statuses: creating calls (`POST /orders`, `/orders/:id/items`, `/orders/:id/payments`, catalog `PUT`) return **201 when something was created, 200 on an idempotent replay** (same body, no side effects). Everything else is 200. List endpoints (`GET /orders`, `GET /webhooks`, `.../deliveries`) return bare JSON arrays. `DELETE`s return `{"ok":true}`.
 

@@ -7,6 +7,7 @@ import com.delve.pos.domain.PosJson
 import com.delve.pos.domain.Session
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import java.util.UUID
 
 /**
  * The login session (bearer token + staff). Persisted only encrypted with a Keystore-backed key; the token never
@@ -85,6 +86,9 @@ class Settings(context: Context, private val defaultServerUrl: String) {
         get() = prefs.getString(PRINTING, null)
         set(v) = prefs.edit { putString(PRINTING, v) }
 
+    /** Tells this device from the others when it takes a print request. */
+    val deviceId: String by lazy { prefs.getString(DEVICE, null) ?: UUID.randomUUID().toString().also { id -> prefs.edit { putString(DEVICE, id) } } }
+
     var lastBusinessCode: String
         get() = prefs.getString(LAST_BUSINESS, "") ?: ""
         set(v) = prefs.edit { putString(LAST_BUSINESS, v) }
@@ -103,5 +107,6 @@ class Settings(context: Context, private val defaultServerUrl: String) {
         const val LAST_USERNAME = "last_username"; const val LAST_USER = "last_user"
         const val THEME = "theme"; const val KITCHEN_SOUND = "kitchenSound"
         const val PRINTING = "printing"
+        const val DEVICE = "device_id"
     }
 }

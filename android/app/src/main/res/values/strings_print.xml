@@ -22,6 +22,8 @@
     <string name="print_auto_warning">Switch this on for ONE device only, near the printers, or everything prints twice. Leave DELVE open on it. It prints orders from every phone, iPad and computer.</string>
     <string name="print_auto_slips">Kitchen and bar slips</string>
     <string name="print_auto_receipts">A receipt after each payment</string>
+    <string name="print_for_others">The Print buttons on the iPad and computers</string>
+    <string name="print_for_others_desc">When someone taps Print there, it comes out of the printers of this device. Leave DELVE open here.</string>
     <string name="print_bar_categories">Made at the bar</string>
     <string name="print_bar_categories_desc">Everything else goes to the kitchen.</string>
     <string name="print_waiting">Waiting to print</string>

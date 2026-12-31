@@ -5,6 +5,7 @@ import com.delve.pos.data.api.ApiClient
 import com.delve.pos.data.api.ApiResult
 import com.delve.pos.data.api.StreamEvent
 import com.delve.pos.data.api.StreamFailure
+import com.delve.pos.domain.ChangeEvent
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -36,6 +37,9 @@ class SyncEngine(
     private val onUnauthorized: () -> Unit,
     private val initialBackoffMs: Long = 1_000,
     private val maxBackoffMs: Long = 30_000,
+    private val onOpen: () -> Unit = {},
+    /** Each change once, after it was applied. */
+    private val onChange: (ChangeEvent) -> Unit = {},
 ) {
     private val _connection = MutableStateFlow(Connection.Offline)
     val connection: StateFlow<Connection> = _connection
@@ -85,10 +89,11 @@ class SyncEngine(
                 if (store.seq() == NO_SEQ && !snapshot()) return
                 api.events(store.seq()).collect { ev ->
                     when (ev) {
-                        StreamEvent.Open -> { _connection.value = Connection.Live; backoff = initialBackoffMs; Log.i(TAG, "event stream connected (since=${store.seq()})") }
+                        StreamEvent.Open -> { _connection.value = Connection.Live; backoff = initialBackoffMs; Log.i(TAG, "event stream connected (since=${store.seq()})"); onOpen() }
                         is StreamEvent.Change -> {
                             val applied = applier.applyEvent(ev.event)
                             Log.i(TAG, "event seq=${ev.event.seq} ${ev.event.type} ${ev.event.action.orEmpty()} id=${ev.event.id} applied=$applied")
+                            if (applied) onChange(ev.event)
                         }
                     }
                 }

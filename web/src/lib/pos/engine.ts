@@ -1,14 +1,14 @@
 // The web till's engine (SPEC §6, same behaviour as Android): works from what is saved on this device, queues every command,
 // sends the queue in order when there is a connection, and follows the server's change stream. No React in here, so it can be tested alone.
-import type { Business, Category, ChangeEvent, Order, OrderType, PaymentMethod, Product, Snapshot, Staff, Table, ItemStatus } from "../types.ts";
+import type { Business, Category, ChangeEvent, Order, OrderType, PaymentMethod, PrintAsk, PrintKind, Product, Snapshot, Staff, Table, ItemStatus } from "../types.ts";
 import { applyOp, check, isClosed, MAX_QTY, Rejected, requestOf, type Op, type OpItem } from "./ops.ts";
 /** A line to send: a catalogue product (productId) or a line typed at the till (productId null, with name and unitPrice). */
 type CartItem = { productId: string | null; qty: number; note?: string; name?: string; unitPrice?: number };
 
 interface Entry { op: Op; attempts: number; failed?: { code: string; message: string } }
 interface Queue { owner?: { staffId: string; businessId: string; name: string }; entries: Entry[] }
-interface Saved { me: Staff | null; signedOut: boolean; business: Business | null; staff: Staff[]; categories: Category[]; products: Product[]; tables: Table[]; orders: Order[] }
-const NOTHING: Saved = { me: null, signedOut: false, business: null, staff: [], categories: [], products: [], tables: [], orders: [] };
+interface Saved { me: Staff | null; signedOut: boolean; business: Business | null; staff: Staff[]; categories: Category[]; products: Product[]; tables: Table[]; orders: Order[]; /** What an Android device prints when it is asked for here. */ printer: PrintKind[] }
+const NOTHING: Saved = { me: null, signedOut: false, business: null, staff: [], categories: [], products: [], tables: [], orders: [], printer: [] };
 
 export interface Failed { code: string; message: string; op: Op }
 export type Conn = "connecting" | "live" | "offline";
@@ -60,6 +60,8 @@ export class PosEngine {
   private flushing = false;
   private guest: { staff: Staff; business: Business } | null = null;
   private wait = { load: 1000, send: 1000 };
+  /** Print requests that the Android device has not confirmed yet. */
+  private asked = new Map<string, () => void>();
   private timers: Partial<Record<"load" | "send" | "save", ReturnType<typeof setTimeout>>> = {};
 
   constructor(d: Deps) { this.d = d; }
@@ -195,7 +197,7 @@ export class PosEngine {
     if (who.status !== 200 || snap.status !== 200) { this.emit({ conn: "offline" }); return this.later("load"); }
     const x = snap.data as Snapshot;
     this.seq = x.seq; this.wait.load = 1000;
-    this.s = { me: (who.data as { staff: Staff }).staff, signedOut: false, business: x.business, staff: x.staff, categories: x.categories, products: x.products, tables: [...x.tables].sort(byZone), orders: x.orders };
+    this.s = { me: (who.data as { staff: Staff }).staff, signedOut: false, business: x.business, staff: x.staff, categories: x.categories, products: x.products, tables: [...x.tables].sort(byZone), orders: x.orders, printer: x.printer ?? [] };
     this.saveSoon(); this.emit({ paused: false, skew: x.serverTime - this.d.now() });
     this.listen(); void this.send();
   }
@@ -218,6 +220,8 @@ export class PosEngine {
     else if (e.entity === "category") this.s = { ...s, categories: list(s.categories).sort((a, b) => a.sort - b.sort) };
     else if (e.entity === "table") this.s = { ...s, tables: list(s.tables).sort(byZone) };
     else if (e.entity === "staff") this.s = { ...s, staff: list(s.staff) };
+    else if (e.entity === "printer") this.s = { ...s, printer: gone ? [] : (e.data as { kinds: PrintKind[] }).kinds };
+    else if (e.entity === "print") { if (e.action === "queued") this.asked.get(e.id)?.(); return; }
     else if (e.entity === "business" && !gone) this.s = { ...s, business: { ...s.business!, ...(e.data as Business) } };
     this.saveSoon(); this.emit();
   }
@@ -325,6 +329,30 @@ export class PosEngine {
   discount(orderId: string, amount: number, reason?: string) { this.run({ t: "discount", orderId, amount, reason: (amount > 0 && reason?.trim().slice(0, 100)) || undefined }); }
   void(orderId: string, reason: string) { this.run({ t: "void", orderId, reason: reason.trim() || undefined, at: this.time() }); }
   status(orderId: string, itemId: string, status: ItemStatus) { this.run({ t: "status", orderId, itemId, status }); }
+  /**
+   * Asks the Android device beside the printers to print. "sent": it is in its queue. "silent": it does not answer (it still prints if it comes
+   * back within ten minutes). The server must know the order as this screen shows it, so unsent work goes first.
+   */
+  async print(orderId: string, kind: PrintKind, wait = 12_000): Promise<"sent" | "silent" | "offline" | "failed"> {
+    const life = this.life, until = this.d.now() + 8000;
+    while (this.q.entries.some((e) => !e.failed && e.op.orderId === orderId)) {
+      if (this.d.now() > until || this.v.conn === "offline") return "offline";
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    const id = this.d.newId(), ask = () => this.call("POST", `/orders/${orderId}/print`, { id, kind });
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const heard = new Promise<boolean>((done) => { this.asked.set(id, () => done(true)); timer = setTimeout(() => done(false), wait); });
+    try {
+      const a = await ask();
+      if (life !== this.life) return "failed";
+      if (a.status === 401) { this.expired(); return "failed"; }
+      if (a.status === 0 || a.status >= 500) return "offline";
+      if (a.status >= 300) return "failed";
+      if (await heard) return "sent";
+      const b = await ask();   // the stream may have missed it
+      return b.status < 300 && (b.data as PrintAsk | null)?.queued ? "sent" : "silent";
+    } finally { clearTimeout(timer); this.asked.delete(id); }
+  }
   /** Online only (SPEC §12). */
   attendance = (action?: "in" | "out") => (action ? this.call("POST", "/attendance/clock", { id: this.d.newId(), action }) : this.call("GET", "/attendance/me"));
 }

@@ -24,10 +24,17 @@ import kotlinx.serialization.Serializable
     val ownSlips: Boolean = false,
     /** Categories made at the bar. Null: not chosen yet, guessed from the names. */
     val barCategories: Set<String>? = null,
+    /** Prints what someone asks for on an iPad or computer. Null: not chosen, then it goes with printing by itself. */
+    val forOthers: Boolean? = null,
+    /** What the server was last told that this device prints for them. */
+    val announced: List<String> = emptyList(),
 ) {
     /** Prints for the whole business, so the device must stay awake. */
     val auto get() = autoSlips || autoReceipts
     val plans get() = auto || ownSlips
+    val helps get() = (forOthers ?: auto) && printers.isNotEmpty()
+    /** What it can print for them: a receipt needs the receipt printer, an order any printer. */
+    val helpsWith: List<String> get() = if (!helps) emptyList() else listOfNotNull("order", "receipt".takeIf { PrintRole.Receipt in printers })
 
     /**
      * The printer that makes a slip: drinks at the bar, the rest in the kitchen. A place with one printer uses that one. Null: no kitchen

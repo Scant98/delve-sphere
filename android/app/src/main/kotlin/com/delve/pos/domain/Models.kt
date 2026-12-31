@@ -149,6 +149,9 @@ data class ChangeEvent(
     val isDeleted get() = type.endsWith(".deleted")
 }
 
+/** Someone tapped Print on an iPad or computer. [kind]: "receipt" or "order". [order] comes with the answer when this device takes it. */
+@Serializable data class PrintAsk(val id: String, val orderId: String, val kind: String, val at: Long, val order: Order? = null)
+
 @Serializable data class Session(val token: String, val staff: Staff, val businessId: String, val businessCode: String, val accessPaused: Boolean = false)
 
 @Serializable

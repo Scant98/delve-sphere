@@ -78,22 +78,24 @@ describe("auth: login, rate limit, sessions", () => {
     assert.match(cookie, /HttpOnly/i); assert.match(cookie, /SameSite=Lax/i); assert.match(cookie, /Max-Age=2592000/);
   });
 
-  it("rate limit: 5 failures per business+username -> 429 (even for the right PIN); other users unaffected", async () => {
-    const t = await tenant(api, "restaurant", "Rate Co");
-    for (let i = 0; i < 5; i++) err(await api.login(t.code, "cashier", "999999"), 401, "unauthorized");
-    const locked = await api.login(t.code, "cashier", "654321");
-    err(locked, 429, "rate_limited");
-    assert.ok(Number(locked.headers.get("retry-after")) > 0);
-    ok(await api.login(t.code, "waiter", "654321"));
+  it("wrong PINs never lock anyone out; after five, a wrong answer only takes longer", async () => {
+    const t = await tenant(api, "restaurant", "Rate Co"), ip = { "x-forwarded-for": "203.0.113.77" };
+    const time = async (pin: string) => { const at = Date.now(), r = await api.login(t.code, "cashier", pin, ip); return { r, ms: Date.now() - at }; };
+    for (let i = 0; i < 5; i++) { const { r, ms } = await time("999999"); err(r, 401, "unauthorized"); assert.ok(ms < 1500, `${ms} ms`); }
+    for (let i = 0; i < 2; i++) { const { r, ms } = await time("999999"); err(r, 401, "unauthorized"); assert.ok(ms >= 1900, `${ms} ms`); }
+    const right = await time("654321"); ok(right.r); assert.ok(right.ms < 1500, `${right.ms} ms`);
+    ok(await api.login(t.code, "waiter", "654321", ip));                              // the others on the same internet connection too
+    const again = await time("999999"); assert.ok(again.ms >= 1900, "the answer time does not tell that someone just signed in");
   });
 
-  it("rate limit per IP (TRUST_PROXY): 5 failures from one IP lock that IP only", async () => {
-    const t = await tenant(api, "retail", "Ip Co");
-    const ip = { "x-forwarded-for": "203.0.113.77" };
-    for (let i = 0; i < 5; i++) err(await api.login(t.code, `nouser${i}`, "111111", ip), 401, "unauthorized");
-    err(await api.login(t.code, "boss", "123456", ip), 429, "rate_limited");
-    ok(await api.login(t.code, "boss", "123456", { "x-forwarded-for": "203.0.113.78" }));
-    ok(await api.login(t.code, "boss", "123456"));   // no proxy header -> not IP limited
+  it("a flood of guesses for one username is told to wait seconds, and keeps nobody out who signs in from elsewhere", async () => {
+    const t = await tenant(api, "retail", "Flood Co"), there = { "x-forwarded-for": "203.0.113.78" };
+    const flood = Promise.all(Array.from({ length: 30 }, () => api.login(t.code, "cashier", "999999", there)));
+    await new Promise((r) => setTimeout(r, 700));
+    ok(await api.login(t.code, "cashier", "654321")); ok(await api.login(t.code, "boss", "123456", there));
+    const all = await flood, told = all.filter((r) => r.status === 429);
+    assert.ok(told.length >= 15, `${told.length}`); told.forEach((r) => assert.equal(r.headers.get("retry-after"), "3"));
+    ok(await api.login(t.code, "cashier", "654321", there));
   });
 
   it("bearer and cookie both authenticate; logout kills the session; bad/empty tokens are 401", async () => {

@@ -51,15 +51,19 @@ export interface Receipt {
   subtotal: number; discount: number; discountReason?: string;
   total: number; vat: number; net: number; vatRatePercent: number; payments: (Payment & { methodName: string })[]; change: number;
 }
-export type Entity = "order" | "product" | "category" | "table" | "staff" | "business";
+export type Entity = "order" | "product" | "category" | "table" | "staff" | "business" | "print" | "printer";
 export type OrderAction =
   | "created" | "items_added" | "item_updated" | "sent" | "item_status" | "billing" | "discount" | "payment" | "paid" | "voided";
 export interface ChangeEvent {
   seq: number; type: `${Entity}.upserted` | `${Entity}.deleted`; entity: Entity; id: string;
-  action?: OrderAction; data: unknown | null; at: number;
+  action?: OrderAction | "asked" | "taken" | "queued"; data: unknown | null; at: number;
 }
+/** Someone tapped Print where no printer can be reached (an iPad). The Android device beside the printers takes it ([device]), and says when it is safely in its queue. */
+export interface PrintAsk { id: string; orderId: string; kind: "order" | "receipt"; staffId: string; at: number; device?: string; queued?: boolean }
+export type PrintKind = PrintAsk["kind"];
 export interface Snapshot {
   seq: number; serverTime: number; business: Business; staff: Staff[]; categories: Category[];
   products: Product[]; tables: Table[]; orders: Order[];
+  printer: PrintKind[];   // what an Android device prints when the others ask for it
 }
 export interface ApiError { error: string; message: string }

@@ -16,7 +16,7 @@
     <string name="field_server_url">Anwani ya seva</string>
     <string name="err_fields_required">Weka msimbo wa biashara, jina lako la mtumiaji na PIN ya tarakimu 4 hadi 8.</string>
     <string name="err_invalid_credentials">Msimbo wa biashara, jina la mtumiaji au PIN si sahihi.</string>
-    <string name="err_rate_limited">Majaribio mengi mno. Subiri dakika 15, kisha ujaribu tena.</string>
+    <string name="err_rate_limited">Majaribio mengi kwa wakati mmoja. Subiri sekunde chache, kisha ujaribu tena.</string>
     <string name="err_offline">Seva haipatikani. Angalia mtandao wa intaneti na anwani ya seva, kisha ujaribu tena.</string>
     <string name="err_invalid_url">Anwani ya seva lazima ianze na https://</string>
     <string name="err_server">Hitilafu ya seva: %1$s</string>

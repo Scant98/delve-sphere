@@ -6,7 +6,7 @@ import { balanceOf, canPay, changeOf } from "@/lib/pos/ops";
 import { receiptText, slipText, type Printed } from "@/lib/pos/receipt";
 import { splitPay, type SplitRow } from "@/lib/pos/split";
 import { offeredMethods } from "@/lib/pay-methods";
-import type { Order } from "@/lib/types";
+import type { Order, PrintKind } from "@/lib/types";
 import { useNow } from "../store";
 import { Badge, Button, cx, Modal } from "../ui";
 import { BIG, Chip, engine, Icon, INPUT, keep, kept, Say, usePos, useMethodName, useRun, useT, useTitle } from "./kit";
@@ -20,13 +20,36 @@ export async function share(text: string, title: string, copied: () => void) {
   try { await navigator.clipboard.writeText(text); copied(); } catch { /* the text is on the screen */ }
 }
 
+/**
+ * Where an Android device prints for the business, Print goes there: a browser never finds Bluetooth printers. The browser's own print window
+ * stays within reach, for a computer with its own printer.
+ */
+function PrintButton({ o, kind, label, here }: { o: Order; kind: PrintKind; label: string; here: () => void }) {
+  const t = useT(), v = usePos(), say = useContext(Say), [busy, setBusy] = useState(false), [bad, setBad] = useState<string | null>(null);
+  const icon = <Icon d="print" className="size-5" />, wide = kind === "order" ? "w-full" : "";
+  if (!v.printer.includes(kind)) return <Button className={cx("min-h-12", wide)} onClick={here}>{icon}{label}</Button>;
+  const ask = async () => {
+    setBusy(true); setBad(null);
+    const r = await engine().print(o.id, kind);
+    setBusy(false);
+    if (r === "sent") say(t("print_sent")); else setBad(t(({ silent: "print_silent", offline: "err_offline", failed: "err_server" } as const)[r]));
+  };
+  return <>
+    <Button className={cx("min-h-12", wide)} disabled={busy} onClick={ask}>{icon}{busy ? t("print_asking") : label}</Button>
+    <div className={kind === "receipt" ? "col-span-2 text-end" : "text-center"}>
+      {bad && <p role="alert" className="text-start text-sm text-crit">{bad}</p>}
+      <button type="button" className="min-h-11 text-sm underline underline-offset-4" onClick={here}>{t("print_here")}</button>
+    </div>
+  </>;
+}
+
 export function ReceiptBox({ o, table, staff }: { o: Order; table?: string; staff?: string }) {
   const t = useT(), v = usePos(), say = useContext(Say), text = receiptText(v.business!, o, table, staff, t);
   return (
     <div className="space-y-3">
       <div className="grid grid-cols-2 gap-2">
         <Button className="min-h-12" onClick={() => share(text, t("receipt_share_subject", v.business!.name), () => say(t("copied")))}><Icon d="share" className="size-5" />{t("action_share_receipt")}</Button>
-        <Button className="min-h-12" onClick={() => window.print()}><Icon d="print" className="size-5" />{t("print")}</Button>
+        <PrintButton o={o} kind="receipt" label={t("print")} here={() => window.print()} />
       </div>
       <pre className="mx-auto w-fit max-w-full overflow-x-auto rounded-lg bg-white p-4 font-mono text-xs leading-snug whitespace-pre text-black">{text}</pre>
       {/* What the printer gets: the page itself is hidden (globals.css). */}
@@ -48,7 +71,7 @@ export function PrintOrder({ o, table, staff }: { o: Order; table?: string; staf
     window.print();
   };
   return <>
-    <Button className="min-h-12 w-full" onClick={print}><Icon d="print" className="size-5" />{t("action_print_order")}</Button>
+    <PrintButton o={o} kind="order" label={t("action_print_order")} here={print} />
     {createPortal(<pre className="receipt-paper slip-paper pos-print">{slip.text}</pre>, document.body)}
   </>;
 }

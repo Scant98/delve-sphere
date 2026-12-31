@@ -116,7 +116,8 @@ class AndroidPrintTexts(private val context: Context) : PrintTexts {
 fun KeepAwakeWhilePrinting() {
     val s = LocalPrinting.current?.settings?.collectAsStateWithLifecycle()?.value ?: return
     val view = LocalView.current
-    DisposableEffect(s.auto) { view.keepScreenOn = s.auto; onDispose { view.keepScreenOn = false } }
+    val awake = s.auto || s.helps
+    DisposableEffect(awake) { view.keepScreenOn = awake; onDispose { view.keepScreenOn = false } }
 }
 
 @Composable
@@ -185,11 +186,11 @@ fun PrintersScreen(repo: PosRepository, onDismiss: () -> Unit) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             PrintersContent(
                 // Automatic printing belongs to one business: signed in to another, it is off.
-                settings.let { if (it.businessId == business?.id) it else it.copy(autoSlips = false, autoReceipts = false, ownSlips = false) },
+                settings.let { if (it.businessId == business?.id) it else it.copy(autoSlips = false, autoReceipts = false, ownSlips = false, forOthers = false) },
                 jobs, categories, printing.barOf(categories, settings), kitchen = business?.vertical == Vertical.Restaurant, // also without a kitchen screen: then the paper is all the kitchen has
                 onDismiss = onDismiss, onChoose = { choosing = it }, onRemove = { printing.setPrinter(it, null) },
                 onColumns = { r, n -> settings.printers[r]?.let { printing.setPrinter(r, it.copy(columns = n)) } },
-                onTest = { scope.launch { printing.printTest(it) } }, onAuto = { s, r, own -> scope.launch { printing.setAuto(s, r, own) } },
+                onTest = { scope.launch { printing.printTest(it) } }, onAuto = { s, r, own -> scope.launch { printing.setAuto(s, r, own) } }, onForOthers = { scope.launch { printing.setForOthers(it) } },
                 onBar = printing::setBar, onRetry = printing::retry, onRemoveJob = { scope.launch { printing.remove(it) } },
             )
         }
@@ -206,7 +207,7 @@ fun PrintersScreen(repo: PosRepository, onDismiss: () -> Unit) {
 fun PrintersContent(
     settings: PrintSettings, jobs: List<PrintJob>, categories: List<Category>, bar: Set<String>, kitchen: Boolean,
     onDismiss: () -> Unit, onChoose: (PrintRole) -> Unit, onRemove: (PrintRole) -> Unit, onColumns: (PrintRole, Int) -> Unit, onTest: (PrintRole) -> Unit,
-    onAuto: (slips: Boolean, receipts: Boolean, own: Boolean) -> Unit, onBar: (Set<String>) -> Unit, onRetry: () -> Unit, onRemoveJob: (Long) -> Unit,
+    onAuto: (slips: Boolean, receipts: Boolean, own: Boolean) -> Unit, onForOthers: (Boolean) -> Unit, onBar: (Set<String>) -> Unit, onRetry: () -> Unit, onRemoveJob: (Long) -> Unit,
 ) {
     val c = MaterialTheme.colorScheme
     val t = MaterialTheme.typography
@@ -266,6 +267,8 @@ fun PrintersContent(
             Text(stringResource(R.string.print_auto_warning), color = c.onSurfaceVariant)
             if (kitchen) SwitchRow(stringResource(R.string.print_auto_slips), settings.autoSlips, settings.autoSlips || any) { onAuto(it, settings.autoReceipts, false) }
             SwitchRow(stringResource(R.string.print_auto_receipts), settings.autoReceipts, settings.autoReceipts || PrintRole.Receipt in settings.printers) { onAuto(settings.autoSlips, it, settings.ownSlips) }
+            SwitchRow(stringResource(R.string.print_for_others), settings.helps, settings.helps || any, onForOthers)
+            Text(stringResource(R.string.print_for_others_desc), color = c.onSurfaceVariant)
             if (kitchen && PrintRole.Bar in settings.printers) {
                 Text(stringResource(R.string.print_bar_categories), style = t.titleLarge)
                 Text(stringResource(R.string.print_bar_categories_desc), color = c.onSurfaceVariant)
