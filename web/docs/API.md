@@ -38,6 +38,13 @@ Success statuses: creating calls (`POST /orders`, `/orders/:id/items`, `/orders/
 
 **Auth**: `Authorization: Bearer <token>` or the `delve_session` cookie (HttpOnly, SameSite=Lax, `Secure` in production unless `COOKIE_SECURE=0`). Cookie-authenticated writes with a foreign `Origin` are rejected. Tokens are 30 days, stored hashed.
 
+**Pay Match** (mobile money that is confirmed later):
+- `POST /orders/:id/requests {id, method, amount}` [cashier, manager, owner] asks for money. It appears in `order.requests` and never counts as paid. `POST /orders/:id/requests/:requestId/cancel` stops waiting. A payment sent with the request's id confirms it by hand.
+- `PUT /payments/confirmations` [owner, signed in within 15 minutes] → `{business, secret}`: turns provider reports on, key shown once. `DELETE` turns them off.
+- `POST /payments/notify`: a report that money arrived, sent by whatever connects your provider. Headers `X-Delve-Business: <code>`, `X-Delve-Timestamp: <ms>` (within 10 minutes) and `X-Delve-Signature: sha256=HMAC(key, "<timestamp>.<raw body>")`, the same signature as our webhooks. Body `{method, reference, amount, account?, payer?, paidAt?}`; `reference` is the provider's transaction id, `account` what the customer typed. Answers 200 `{outcome}`: `settled` (on its bill), `waiting` (kept, a person chooses the bill) or `repeat` (reported before: nothing changes). It settles a bill by itself only when `account` is the request's payment number and the amount is the same. The same id with another amount is 409. Send again on 5xx.
+- `GET /payments/received` → `MoneyView` · `POST /payments/received/:id/match {orderId}` · `POST /payments/received/:id/dismiss {note}` [owner, manager]. Changes arrive as `money.upserted` events that carry only the id.
+- To try it without a provider: `node scripts/simulate-payment.mjs` (test businesses only).
+
 **Local relay**: `PUT /relay {url}` [owner] → `{business, secret}` (the secret is shown once; calling again makes a new one and ends every older pass) · `DELETE /relay` [owner]. When set, `business.relay` is `{url, v}` and `GET /snapshot` adds `relay {url, v, token}` for the person signed in. See `relay/README.md`.
 
 ## Main flow (curl)

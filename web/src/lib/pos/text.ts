@@ -4,6 +4,11 @@ import app from "./app-text.json" with { type: "json" };
 export type Lang = "en" | "sw";
 const WEB: Record<Lang, Record<string, string>> = {
   en: {
+    pm_wait: "Ask, and wait for", pm_or_wait: "Type the transaction ID if the money is already there. If not, ask and wait for it.", pm_left: "Left to pay or ask for", pm_row: "%1$s asked for",
+    pm_title: "Asked for, not confirmed", pm_account: "Payment number: %1$s", pm_since: "Waiting %1$s", pm_confirm: "Money is there", pm_code: "Transaction ID from the business phone", pm_cancel: "Stop waiting", pm_used: "This transaction ID is already on order #%1$s. Check that it is a new payment.",
+    pm_here: "Received, on no bill yet", pm_take: "Use for this bill", "pm_banner.one": "1 payment received, on no bill yet", "pm_banner.other": "%1$d payments received, on no bill yet", pm_pick: "Choose the bill", pm_all: "The rest of this bill has been asked for. To take it another way, press Stop waiting first.", pm_choose: "Which bill is this for?", pm_none: "No open bill is large enough for this payment.", pm_done: "The payment is on the bill",
+    pm_err_unsent: "This bill still has changes to send. Try again in a moment.", pm_err_money_used: "This payment is already on a bill.", pm_auto: "Confirmed by the provider as soon as the money arrives.", pm_hand: "Look at the business phone. When the money is there, type its transaction ID.",
+    err_cmd_money_used: "This payment is already on a bill.", op_ask: "Payment asked for", op_unask: "Stopped waiting for a payment",
     conn_local: "No internet · Café network works", conn_local_pending: "No internet · Café network works · To sync: %1$d",
     tr_later: "Saved. It goes to the kitchen when there is a connection.", tr_label: "Where this order is", tr_saved: "Saved on this device", tr_kitchen: "Received by the kitchen", tr_kitchen_sent: "Sent to the kitchen", tr_kitchen_no: "Kitchen does not have it yet", tr_cloud: "Synced to DELVE", tr_cloud_no: "Waiting for the internet",
     tr_ticket: "Sent over the café network, no number yet", tr_other: "Part of this order is still on %1$s's device", tr_other_help: "It arrives by itself when that device is online. If the device is broken or gone, send it from here. Nothing is recorded twice.", tr_take: "Send it from here", tr_taken: "Sending",
@@ -299,6 +304,11 @@ const WEB: Record<Lang, Record<string, string>> = {
     rd_sent: "Last sent %1$s",
   },
   sw: {
+    pm_wait: "Omba, kisha subiri", pm_or_wait: "Andika namba ya muamala kama pesa imeshafika. Kama bado, omba kisha uisubiri.", pm_left: "Kilichobaki kulipa au kuomba", pm_row: "%1$s imeombwa",
+    pm_title: "Imeombwa, bado haijathibitishwa", pm_account: "Namba ya malipo: %1$s", pm_since: "Inasubiri %1$s", pm_confirm: "Pesa imefika", pm_code: "Namba ya muamala kutoka simu ya biashara", pm_cancel: "Acha kusubiri", pm_used: "Namba hii ya muamala tayari iko kwenye oda #%1$s. Hakikisha ni malipo mapya.",
+    pm_here: "Yamepokelewa, hayako kwenye bili", pm_take: "Tumia kwa bili hii", "pm_banner.one": "Malipo 1 yamepokelewa, hayako kwenye bili", "pm_banner.other": "Malipo %1$d yamepokelewa, hayako kwenye bili", pm_pick: "Chagua bili", pm_all: "Kilichobaki kwenye bili hii kimeombwa. Kukipokea kwa njia nyingine, bonyeza kwanza Acha kusubiri.", pm_choose: "Haya ni ya bili gani?", pm_none: "Hakuna bili iliyo wazi inayotosha malipo haya.", pm_done: "Malipo yamewekwa kwenye bili",
+    pm_err_unsent: "Bili hii bado ina mabadiliko ya kutuma. Jaribu tena baada ya muda mfupi.", pm_err_money_used: "Malipo haya tayari yako kwenye bili.", pm_auto: "Mtoa huduma atathibitisha pesa ikifika.", pm_hand: "Angalia simu ya biashara. Pesa ikifika, andika namba yake ya muamala.",
+    err_cmd_money_used: "Malipo haya tayari yako kwenye bili.", op_ask: "Malipo yameombwa", op_unask: "Kusubiri malipo kumesitishwa",
     conn_local: "Hakuna intaneti · Mtandao wa ndani upo", conn_local_pending: "Hakuna intaneti · Mtandao wa ndani upo · Kutumwa: %1$d",
     tr_later: "Imehifadhiwa. Itaenda jikoni mtandao ukirudi.", tr_label: "Oda hii ilipofika", tr_saved: "Imehifadhiwa kwenye kifaa hiki", tr_kitchen: "Imepokelewa jikoni", tr_kitchen_sent: "Imetumwa jikoni", tr_kitchen_no: "Jikoni bado hawajaipata", tr_cloud: "Imefika DELVE", tr_cloud_no: "Inasubiri intaneti",
     tr_ticket: "Imetumwa kwa mtandao wa ndani, bado haina namba", tr_other: "Sehemu ya oda hii bado iko kwenye kifaa cha %1$s", tr_other_help: "Itafika yenyewe kifaa hicho kikipata intaneti. Kama kifaa kimeharibika au hakipo, itume kutoka hapa. Hakuna kitakachorekodiwa mara mbili.", tr_take: "Itume kutoka hapa", tr_taken: "Inatuma",

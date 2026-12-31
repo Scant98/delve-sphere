@@ -10,7 +10,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 
 const KEEP_MS = 48 * 3600_000, MOST = 20_000, WAIT_MS = 25_000, MAX_BODY = 262_144;
-const SELL = ["create", "add", "update", "send", "bill", "status"], ALL = [...SELL, "pay", "discount", "void", "deliver"];
+const SELL = ["create", "add", "update", "send", "bill", "status"], ALL = [...SELL, "pay", "ask", "unask", "discount", "void", "deliver"];
 /** What each job may pass on. The server applies its own, stricter rules later. */
 const MAY = { kitchen: ["status"], waiter: SELL, cashier: ALL, manager: ALL, owner: ALL };
 const isId = (x) => typeof x === "string" && /^[\w-]{8,64}$/.test(x);

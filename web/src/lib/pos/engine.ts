@@ -1,6 +1,6 @@
 // The web till's engine (SPEC §6, same behaviour as Android): works from what is saved on this device, queues every command,
 // sends the queue in order when there is a connection, and follows the server's change stream. No React in here, so it can be tested alone.
-import type { Business, Category, ChangeEvent, Delivery, Order, OrderType, PaymentMethod, Place, Product, RelayPass, RiderPlace, Role, Snapshot, Staff, Table, ItemStatus } from "../types.ts";
+import type { Business, Category, MoneyView, ChangeEvent, Delivery, Order, OrderType, PaymentMethod, Place, Product, RelayPass, RiderPlace, Role, Snapshot, Staff, Table, ItemStatus } from "../types.ts";
 import { LocalLink, type LocalState, type Mark } from "./local.ts";
 import { applyOp, canPay, check, isClosed, MAX_QTY, Rejected, requestOf, type DeliveryStep, type Op, type OpItem } from "./ops.ts";
 
@@ -23,10 +23,12 @@ export interface View extends Saved {
   local: LocalState; trails: Record<string, Trail>;
   /** Orders with work that is still only on someone else's device: whose. */
   waits: Record<string, string>;
+  /** Raised when a provider reported money, or it was put on a bill. */
+  money: number;
   /** Server clock minus this device's clock. */
   skew: number;
 }
-export const FIRST: View = { ...NOTHING, phase: "loading", conn: "connecting", paused: false, expired: false, unsent: null, pending: 0, failed: [], local: "off", trails: {}, waits: {}, skew: 0 };
+export const FIRST: View = { ...NOTHING, phase: "loading", conn: "connecting", paused: false, expired: false, unsent: null, pending: 0, failed: [], local: "off", trails: {}, waits: {}, money: 0, skew: 0 };
 
 export interface Stream { close(): void }
 export interface Deps {
@@ -39,7 +41,7 @@ export interface Deps {
   stream: (url: string, on: { open(): void; change(data: string): void; error(final: boolean): void }) => Stream;
 }
 /** Commands that change what a bill comes to, or settle it. */
-const MONEY = new Set<Op["t"]>(["create", "add", "update", "discount", "pay", "void"]);
+const MONEY = new Set<Op["t"]>(["create", "add", "update", "discount", "pay", "ask", "void"]);
 interface Answer { status: number; data: unknown; code: string; message: string }
 
 /** A command the server has not answered after this long is also passed to the local relay. */
@@ -270,6 +272,7 @@ export class PosEngine {
   private change(e: ChangeEvent) {
     if (e.seq <= this.seq) return;
     this.seq = e.seq; this.known = Math.max(this.known, e.at);
+    if (e.entity === "money") return this.emit({ money: e.seq });
     const s = this.s, gone = e.type.endsWith(".deleted") || !e.data;
     const list = <T extends { id: string }>(l: T[]) => (gone ? l.filter((x) => x.id !== e.id) : upsert(l, e.data as T));
     if (e.entity === "order") { if (gone) this.s = { ...s, orders: list(s.orders) }; else this.put(e.data as Order); }
@@ -382,8 +385,21 @@ export class PosEngine {
   update(orderId: string, itemId: string, p: { qty?: number; note?: string; voided?: boolean }) { this.run({ t: "update", orderId, itemId, ...p }); }
   sendToKitchen(orderId: string) { this.run({ t: "send", orderId, at: this.time(), skip: this.skip() }); }
   bill(orderId: string) { this.run({ t: "bill", orderId }); }
-  pay(orderId: string, method: PaymentMethod, amount: number, reference?: string) {
-    this.run({ t: "pay", orderId, paymentId: this.d.newId(), method, amount, reference: reference?.trim() || undefined, staffId: this.s.me?.id ?? "", at: this.time(), skip: this.skip() });
+  /** `requestId`: this confirms mobile money that was asked for. */
+  pay(orderId: string, method: PaymentMethod, amount: number, reference?: string, requestId?: string) {
+    this.run({ t: "pay", orderId, paymentId: requestId ?? this.d.newId(), method, amount, reference: reference?.trim() || undefined, staffId: this.s.me?.id ?? "", at: this.time(), skip: this.skip() });
+  }
+  ask(orderId: string, method: PaymentMethod, amount: number) { const requestId = this.d.newId(); this.run({ t: "ask", orderId, requestId, method, amount, staffId: this.s.me?.id ?? "", at: this.time() }); return requestId; }
+  unask(orderId: string, requestId: string) { this.run({ t: "unask", orderId, requestId }); }
+  /** Online only: money a provider reported. */
+  async received() { const r = await this.call("GET", "/payments/received"); return r.status === 200 ? (r.data as MoneyView) : null; }
+  /** Online only: this money is for this bill. Empty when it worked, or why not. */
+  async match(moneyId: string, orderId: string): Promise<string> {
+    if (this.q.entries.some((e) => !e.failed && e.op.orderId === orderId)) return "unsent";
+    const who = this.s.me?.id, r = await this.call("POST", `/payments/received/${moneyId}/match`, { orderId });
+    if (r.status < 200 || r.status >= 300) return r.status ? r.code : "network";
+    if (who === this.s.me?.id) { this.put(r.data as Order); this.saveSoon(); this.emit(); }
+    return "";
   }
   discount(orderId: string, amount: number, reason?: string) { this.run({ t: "discount", orderId, amount, reason: (amount > 0 && reason?.trim().slice(0, 100)) || undefined }); }
   /** Who carries it and how far it is; or a correction of the customer's details. */
