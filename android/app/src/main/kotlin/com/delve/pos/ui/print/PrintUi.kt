@@ -1,5 +1,10 @@
 package com.delve.pos.ui.print
 
+import androidx.core.content.ContextCompat
+import android.os.BatteryManager
+import android.content.IntentFilter
+import android.content.Intent
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -116,7 +121,15 @@ class AndroidPrintTexts(private val context: Context) : PrintTexts {
 fun KeepAwakeWhilePrinting() {
     val s = LocalPrinting.current?.settings?.collectAsStateWithLifecycle()?.value ?: return
     val view = LocalView.current
-    val awake = s.auto || s.helps
+    val context = LocalContext.current
+    // One that only prints on request stays awake while it is plugged in: beside the printers it is, in a waiter's pocket it is not.
+    var plugged by remember { mutableStateOf(false) }
+    DisposableEffect(context) {
+        val power = object : BroadcastReceiver() { override fun onReceive(c: Context, i: Intent) { plugged = i.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0 } }
+        ContextCompat.registerReceiver(context, power, IntentFilter(Intent.ACTION_BATTERY_CHANGED), ContextCompat.RECEIVER_NOT_EXPORTED)
+        onDispose { context.unregisterReceiver(power) }
+    }
+    val awake = s.auto || (s.helps && (s.forOthers == true || plugged))
     DisposableEffect(awake) { view.keepScreenOn = awake; onDispose { view.keepScreenOn = false } }
 }
 

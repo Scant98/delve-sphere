@@ -24,7 +24,7 @@ import kotlinx.serialization.Serializable
     val ownSlips: Boolean = false,
     /** Categories made at the bar. Null: not chosen yet, guessed from the names. */
     val barCategories: Set<String>? = null,
-    /** Prints what someone asks for on an iPad or computer. Null: not chosen, then it goes with printing by itself. */
+    /** Prints what someone asks for on an iPad or computer. Null: not chosen, then a device with a printer does. */
     val forOthers: Boolean? = null,
     /** What the server was last told that this device prints for them. */
     val announced: List<String> = emptyList(),
@@ -32,7 +32,7 @@ import kotlinx.serialization.Serializable
     /** Prints for the whole business, so the device must stay awake. */
     val auto get() = autoSlips || autoReceipts
     val plans get() = auto || ownSlips
-    val helps get() = (forOthers ?: auto) && printers.isNotEmpty()
+    val helps get() = forOthers != false && printers.isNotEmpty()
     /** What it can print for them: a receipt needs the receipt printer, an order any printer. */
     val helpsWith: List<String> get() = if (!helps) emptyList() else listOfNotNull("order", "receipt".takeIf { PrintRole.Receipt in printers })
 
@@ -42,6 +42,13 @@ import kotlinx.serialization.Serializable
      */
     fun slipRole(drink: Boolean, kitchenScreen: Boolean): PrintRole? =
         listOfNotNull(PrintRole.Bar.takeIf { drink }, PrintRole.Kitchen, PrintRole.Receipt, PrintRole.Bar.takeIf { !kitchenScreen }).firstOrNull { it in printers }
+
+    /** The switches belong to one business: signed in to another they start afresh, with the same printers. */
+    fun belongingTo(business: String) = when (businessId) {
+        business -> this
+        null -> copy(businessId = business)
+        else -> PrintSettings(printers, businessId = business)
+    }
 
     /** Without a printer for it, printing by itself is off, and seen to be off: nothing is silently skipped. */
     fun without(role: PrintRole): PrintSettings = (printers - role).let { left ->

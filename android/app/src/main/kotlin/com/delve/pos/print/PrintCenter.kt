@@ -32,6 +32,7 @@ import java.util.Collections
 
 /** The server drops a request that nobody took for this long: the customer has left. */
 private const val ASK_AGE_MS = 10 * 60_000L
+private const val ORDER_WAIT_MS = 2_000L
 
 /** Everything the printing needs to know of the business. [businessId] is who is signed in now; null: nobody. */
 data class PrintWorld(
@@ -124,22 +125,26 @@ class PrintCenter(
 
     // ---------- settings ----------
     private fun update(f: (PrintSettings) -> PrintSettings) = synchronized(this) { val s = f(_settings.value); save(s); _settings.value = s }
-    fun setPrinter(role: PrintRole, printer: Printer?) { update { if (printer == null) it.without(role) else it.copy(printers = it.printers + (role to printer)) }; soon(); online() }
+    fun setPrinter(role: PrintRole, printer: Printer?) {
+        val b = last?.businessId
+        update { if (printer == null) it.without(role) else (if (b == null) it else it.belongingTo(b)).copy(printers = it.printers + (role to printer)) }
+        soon(); online()
+    }
     fun setBar(categories: Set<String>) = update { it.copy(barCategories = categories) }
     fun barOf(categories: List<Category>, s: PrintSettings = _settings.value): Set<String> = s.barCategories ?: categories.filter { looksLikeBar(it.name) }.map { it.id }.toSet()
 
     /** Switching on starts from now: what was sent or paid before is not printed. */
     suspend fun setAuto(slips: Boolean, receipts: Boolean, own: Boolean = false) = tried(Unit) { planning.withLock {
         val w = last?.takeIf { it.businessId != null && it.business?.id == it.businessId } ?: return@withLock
-        val old = _settings.value.let { if (it.businessId == w.businessId) it else it.copy(autoSlips = false, autoReceipts = false, ownSlips = false) }
+        val old = _settings.value.belongingTo(w.businessId!!)
         val seen = dao.seen().associate { it.key to it.value }
         dao.mark(PrintPlanner.baseline(w.orders, slips && !old.autoSlips, receipts && !old.autoReceipts, seen).rows())
-        update { it.copy(autoSlips = slips, autoReceipts = receipts, ownSlips = own, businessId = w.businessId, forOthers = it.forOthers.takeIf { _ -> it.businessId == w.businessId }) }
+        update { it.belongingTo(w.businessId!!).copy(autoSlips = slips, autoReceipts = receipts, ownSlips = own) }
         online()
     } }
     suspend fun setForOthers(on: Boolean) = tried(Unit) { planning.withLock {
         val b = last?.businessId ?: return@withLock
-        update { (if (it.businessId == b) it else it.copy(autoSlips = false, autoReceipts = false, ownSlips = false)).copy(forOthers = on, businessId = b) }
+        update { it.belongingTo(b).copy(forOthers = on) }
         online()
     } }
 
@@ -235,7 +240,10 @@ class PrintCenter(
 
     /** Tells the server whether this device prints for the others: on every connection, and when it changes. */
     fun online() { scope.launch { tried(Unit) { telling.withLock {
-        val b = newest(world.first()).businessId; val s = _settings.value
+        val b = newest(world.first()).businessId
+        // Printers chosen by hand only, before 0.7.1, were not tied to a business yet.
+        if (b != null && _settings.value.let { it.businessId == null && it.printers.isNotEmpty() }) update { it.belongingTo(b) }
+        val s = _settings.value
         if (desk == null || b == null || s.businessId != b || (s.helpsWith.isEmpty() && s.announced.isEmpty())) return@withLock
         if (desk.station(s.helpsWith) && s.announced != s.helpsWith) update { it.copy(announced = s.helpsWith) }
     } } } }
@@ -249,6 +257,8 @@ class PrintCenter(
         val s = _settings.value
         if (ask.kind !in s.helpsWith || now() - ask.at > ASK_AGE_MS || newest(world.first()).businessId != s.businessId) return
         if (!handled.add(ask.id)) return
+        // A device with a printer in the kitchen or at the bar goes first; one with only the receipt printer steps in when there is none.
+        if (ask.kind == "order" && s.printers.keys.all { it == PrintRole.Receipt }) delay(ORDER_WAIT_MS)
         val o = desk.take(ask.id)?.order ?: return
         val w = newest(world.first())
         if (w.businessId != s.businessId || w.business == null) return // signed out meanwhile

@@ -285,6 +285,23 @@ class PrintTest {
         dao.broken = true; desk.order = open; c.changed(ask("r6", "order")); until("taken") { "r6" in desk.taken }; Thread.sleep(100)
         assertFalse("never says it worked when it did not", "r6" in desk.queued)
     }
+    @Test fun aPhoneThatPrintedByHandBeforeTheUpdateHelpsWithoutAnySwitch() {
+        val desk = Desk(); val c = helper(desk, byHand.copy(businessId = null, barCategories = setOf("c-coffee"))); val o = order(item("a")); desk.order = o; world.value = world(o)
+        c.online(); until("told") { desk.told.lastOrNull() == listOf("order", "receipt") }; assertEquals(byHand.copy(barCategories = setOf("c-coffee")), c.settings.value.copy(announced = emptyList()))
+        c.changed(ask("r1", "order")); until("printed") { link.sent.size == 1 }
+        val own = Desk(); helper(own, byHand.copy(ownSlips = true)).online(); until("one that prints its own orders too") { own.told.size == 1 }
+        val elsewhere = Desk(); helper(elsewhere, byHand.copy(businessId = "b2")).online(); Thread.sleep(100); assertEquals(0, elsewhere.told.size)
+    }
+    @Test fun aKitchenPrinterGetsTheOrderBeforeAPhoneWithOnlyTheReceiptPrinter() {
+        val phone = Desk(); val o = order(item("a")); world.value = world(o); phone.order = o
+        helper(phone, byHand.copy(printers = mapOf(PrintRole.Receipt to r))).changed(ask("r1", "order"))
+        Thread.sleep(1_000); assertTrue(phone.taken.isEmpty()) // time for the kitchen's device
+        until("nobody else took it") { link.sent.size == 1 }; assertEquals("CC", link.sent.single().first)
+    }
+    @Test fun switchesDoNotFollowToAnotherBusiness() {
+        val s = all.copy(forOthers = false, announced = listOf("order")).belongingTo("b2")
+        assertEquals(all.printers, s.printers); assertFalse(s.auto); assertTrue(s.helps); assertTrue(s.announced.isEmpty()); assertEquals(all, all.belongingTo("b1"))
+    }
     @Test fun printsTheOrderAsTheServerHasItNow() {
         val desk = Desk(); val c = helper(desk, byHand.copy(forOthers = true)); world.value = world(order(item("a"), item("b", latte)))
         desk.order = order(item("a", qty = 3), item("b", latte).copy(voided = true)) // changed while this device was catching up
@@ -293,14 +310,15 @@ class PrintTest {
     }
     @Test fun leavesRequestsToTheDeviceThatPrintsForOthers() {
         val desk = Desk(); val o = order(item("a")); desk.order = o; world.value = world(o)
-        for (s in listOf(byHand, all.copy(forOthers = false, autoSlips = false), byHand.copy(forOthers = true, businessId = "b2"), byHand.copy(forOthers = true, printers = emptyMap()))) helper(desk, s).changed(ask("x", "order"))
+        for (s in listOf(byHand.copy(forOthers = false), all.copy(forOthers = false, autoSlips = false), byHand.copy(forOthers = true, businessId = "b2"), byHand.copy(forOthers = true, printers = emptyMap()))) helper(desk, s).changed(ask("x", "order"))
         helper(desk, byHand.copy(forOthers = true, printers = mapOf(PrintRole.Kitchen to k))).changed(ask("y", "receipt")) // no receipt printer
         Thread.sleep(150); assertEquals(emptyList<String>(), desk.taken)
     }
     @Test fun tellsTheServerWhetherItPrintsForOthers() = runBlocking {
-        val desk = Desk(); val c = helper(desk, byHand); val both = listOf("order", "receipt"); val none = emptyList<String>(); world.value = world(); Thread.sleep(50)
+        val desk = Desk(); val c = helper(desk, PrintSettings()); val both = listOf("order", "receipt"); val none = emptyList<String>(); world.value = world(); Thread.sleep(50)
         c.online(); Thread.sleep(100); assertEquals(emptyList<List<String>>(), desk.told) // a waiter's phone has nothing to say
-        c.setAuto(slips = false, receipts = true); until("goes with printing by itself") { desk.told.lastOrNull() == both }; until("kept") { c.settings.value.announced == both }
+        c.setPrinter(PrintRole.Kitchen, k); until("choosing a printer is enough") { desk.told.lastOrNull() == listOf("order") }
+        c.setPrinter(PrintRole.Receipt, r); until("receipts too") { desk.told.lastOrNull() == both }; until("kept") { c.settings.value.announced == both }
         desk.reachable = false; c.setForOthers(false); Thread.sleep(100); assertEquals(both, c.settings.value.announced)
         desk.reachable = true; c.online(); until("told later") { desk.told.lastOrNull() == none }; until("kept") { c.settings.value.announced.isEmpty() }
         c.setForOthers(true); until("on again") { desk.told.lastOrNull() == both }

@@ -20,24 +20,29 @@ export async function share(text: string, title: string, copied: () => void) {
   try { await navigator.clipboard.writeText(text); copied(); } catch { /* the text is on the screen */ }
 }
 
+/** An iPhone or iPad (which calls itself a Mac): its own print window only knows AirPrint printers, so first say how to get the usual ones to work. */
+const onApple = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 0);
+
 /**
  * Where an Android device prints for the business, Print goes there: a browser never finds Bluetooth printers. The browser's own print window
  * stays within reach, for a computer with its own printer.
  */
 function PrintButton({ o, kind, label, here }: { o: Order; kind: PrintKind; label: string; here: () => void }) {
-  const t = useT(), v = usePos(), say = useContext(Say), [busy, setBusy] = useState(false), [bad, setBad] = useState<string | null>(null);
+  const t = useT(), v = usePos(), say = useContext(Say), [busy, setBusy] = useState(false), [bad, setBad] = useState<"silent" | "offline" | "failed" | "nobody" | null>(null);
+  const asks = v.printer.includes(kind);
   const icon = <Icon d="print" className="size-5" />, wide = kind === "order" ? "w-full" : "";
-  if (!v.printer.includes(kind)) return <Button className={cx("min-h-12", wide)} onClick={here}>{icon}{label}</Button>;
+  if (!asks && !onApple()) return <Button className={cx("min-h-12", wide)} onClick={here}>{icon}{label}</Button>;
   const ask = async () => {
+    if (!asks) return setBad("nobody");
     setBusy(true); setBad(null);
     const r = await engine().print(o.id, kind);
     setBusy(false);
-    if (r === "sent") say(t("print_sent")); else setBad(t(({ silent: "print_silent", offline: "err_offline", failed: "err_server" } as const)[r]));
+    if (r === "sent") say(t("print_sent")); else setBad(r);
   };
   return <>
     <Button className={cx("min-h-12", wide)} disabled={busy} onClick={ask}>{icon}{busy ? t("print_asking") : label}</Button>
     <div className={kind === "receipt" ? "col-span-2 text-end" : "text-center"}>
-      {bad && <p role="alert" className="text-start text-sm text-crit">{bad}</p>}
+      {bad && !(asks && bad === "nobody") && <p role="alert" className="text-start text-sm text-crit">{t(({ silent: "print_silent", offline: "err_offline", failed: "err_server", nobody: "print_nobody" } as const)[bad])}</p>}
       <button type="button" className="min-h-11 text-sm underline underline-offset-4" onClick={here}>{t("print_here")}</button>
     </div>
   </>;
