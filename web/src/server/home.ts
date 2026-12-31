@@ -90,6 +90,12 @@ export function homeView(biz: BizRow, staff: StaffRow, now = Date.now()): HomeVi
       detail: `${n(bank, "line")} from the bank statement ${bank === 1 ? "is" : "are"} not yet matched to the books.` });
   }
 
+  // Money a provider reported that nobody has put on a bill.
+  if (till) {
+    const m = get<{ c: number; v: number | null }>("SELECT COUNT(*) c, SUM(amount) v FROM money_in WHERE businessId = ? AND status = 'waiting' AND at < ?", biz.id, now - 10 * 60_000)!;
+    if (m.c) add({ key: "money_waiting", tone: "warn", href: "/live", amount: m.v ?? 0, title: `${n(m.c, "mobile payment")} on no bill`,
+      detail: `${T(m.v ?? 0)} was received and is not on a bill yet. Choose the bill at the counter, or say under Live what it was for.` });
+  }
   // Orders left open from an earlier day (the till's job, not the accountant's).
   if (till) {
     const o = get<{ c: number; v: number | null }>("SELECT COUNT(*) c, SUM(total) v FROM orders WHERE businessId = ? AND status IN ('open','billing') AND createdAt < ?", biz.id, start)!;

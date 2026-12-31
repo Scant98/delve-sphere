@@ -2,7 +2,7 @@
 import { useContext, useEffect, useState } from "react";
 import { eatDayStart } from "@/lib/client";
 import { formatTzs, vatOf } from "@/lib/money";
-import { balanceOf, canPay, cart, isManager, type CartLine } from "@/lib/pos/ops";
+import { askedOf, balanceOf, canPay, cart, isManager, type CartLine } from "@/lib/pos/ops";
 import { dayText } from "@/lib/pos/receipt";
 import type { Order, OrderItem } from "@/lib/types";
 import { uuid } from "@/lib/client";
@@ -16,6 +16,7 @@ import { TrailSteps } from "./trail";
 import { toCollect } from "@/lib/pos/delivery";
 import { Deliveries } from "./deliveries";
 import { DiscountBox, PayBox, ReceiptBox, share } from "./pay";
+import { MoneyBanner, useReceived } from "./paymatch";
 
 type Tab = "tab_to_pay" | "tab_new_sale" | "dl_tab" | "tab_today";
 const TONE = { open: "teal", billing: "warn", paid: "neutral", void: "crit" } as const;
@@ -30,6 +31,7 @@ export function Counter() {
   const toPay = [...v.orders.filter((o) => o.status === "billing" && !o.delivery).sort(oldest), ...v.orders.filter((o) => o.status === "open" && o.total > 0 && !o.delivery).sort(oldest)];
   const day = eatDayStart(now), today = v.orders.filter((o) => (o.status === "paid" || o.status === "void") && (o.closedAt ?? 0) >= day).sort((a, b) => (b.closedAt ?? 0) - (a.closedAt ?? 0));
   const paid = today.filter((o) => o.status === "paid"), list = tab === "tab_to_pay" ? toPay : today;
+  const money = useReceived();
   const shown = v.orders.find((o) => o.id === open), pay = v.orders.find((o) => o.id === paying);
   const count = { tab_to_pay: toPay.length, tab_new_sale: 0, dl_tab: v.orders.filter((o) => o.delivery && o.status !== "void" && (!o.delivery.doneAt || toCollect(o) > 0)).length, tab_today: today.length };
   return (
@@ -42,6 +44,7 @@ export function Counter() {
           </div>
         </div>
       </div>
+      <MoneyBanner money={money} orders={v.orders.filter((o) => (o.status === "open" || o.status === "billing") && o.number > 0)} />
       {tab === "tab_new_sale" ? <Sale retail={retail} onCharge={setPaying} /> : tab === "dl_tab" ? <Deliveries onPay={setPaying} /> : (
         <div className="mx-auto flex min-h-0 w-full max-w-7xl flex-1">
           <div className={cx("min-h-0 flex-1 overflow-y-auto overscroll-contain p-3", shown && "hidden min-[800px]:block")}>
@@ -54,7 +57,7 @@ export function Counter() {
           </div>
         </div>
       )}
-      {pay && (pay.status !== "void") && <PayBox key={pay.id} o={pay} onClose={() => { setPaying(null); if (pay.status === "paid") setOpen(null); }} />}
+      {pay && (pay.status !== "void") && <PayBox key={pay.id} o={pay} money={money} onClose={() => { setPaying(null); if (pay.status === "paid") setOpen(null); }} />}
     </>
   );
 }
@@ -74,7 +77,7 @@ function Row({ o, now, on, onClick }: { o: Order; now: number; on: boolean; onCl
           <span className="block truncate text-sm text-signal">{[o.number ? t("order_short", o.number) : t("pending_sync"), o.customerName, who.staff(o), live && age(now - o.createdAt)].filter(Boolean).join(" · ")}</span>
           <MethodBadges order={o} />
         </span>
-        <span className="text-right"><span className="tnum block text-lg font-semibold whitespace-nowrap">{formatTzs(o.total)}</span>{live && o.paid > 0 && <span className="tnum text-xs text-warn">{t("balance_short", formatTzs(balanceOf(o)))}</span>}</span>
+        <span className="text-right"><span className="tnum block text-lg font-semibold whitespace-nowrap">{formatTzs(o.total)}</span>{live && o.paid > 0 && <span className="tnum text-xs text-warn">{t("balance_short", formatTzs(balanceOf(o)))}</span>}{live && askedOf(o) > 0 && <span className="tnum block text-xs text-warn">{t("pm_row", formatTzs(askedOf(o)))}</span>}</span>
       </button>
     </li>
   );

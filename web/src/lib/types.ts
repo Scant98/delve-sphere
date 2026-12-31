@@ -18,6 +18,7 @@ export interface Business {
   floor?: FloorMark[];               // landmarks of the floor plan; absent = none were ever drawn
   paymentMethods: PaymentMethod[];   // enabled channels, display order; never empty
   delivery?: DeliverySetup;          // absent = this business does not deliver
+  confirms?: true;                   // a provider connection reports mobile money (Pay Match)
   relay?: { url: string; v: number }; // the local relay; v changes with every new key
 }
 export interface DeliveryArea { name: string; fee: number }
@@ -58,7 +59,15 @@ export interface Order {
   subtotal: number; discount: number; discountReason?: string;
   total: number; vat: number; vatRatePercent?: number; paid: number; createdAt: number; updatedAt: number;
   closedAt?: number; receiptNo?: number; voidReason?: string; delivery?: Delivery;
+  requests?: PayRequest[];           // asked for and not confirmed; never part of `paid`
 }
+export interface PayRequest { id: string; method: PaymentMethod; amount: number; staffId: string; createdAt: number }
+/** Money a provider reported. `waiting` = on no bill yet. `repeats` = how often the same report came again. */
+export interface MoneyIn {
+  id: string; method: PaymentMethod; reference: string; amount: number; account?: string; payer?: string; at: number; repeats: number;
+  status: "waiting" | "matched" | "dismissed"; orderId?: string; orderNumber?: number; note?: string;
+}
+export interface MoneyView { waiting: MoneyIn[]; today: MoneyIn[]; asked: { count: number; amount: number }; repeats: number }
 export interface Receipt {
   business: { name: string; tin?: string; vrn?: string; address?: string; phone?: string; receiptFooter?: string };
   receiptNo: number; number: number; issuedAt: number; tableName?: string; staffName: string;
@@ -66,9 +75,9 @@ export interface Receipt {
   subtotal: number; discount: number; discountReason?: string;
   total: number; vat: number; net: number; vatRatePercent: number; payments: Payment[]; change: number;
 }
-export type Entity = "order" | "product" | "category" | "table" | "staff" | "business";
+export type Entity = "order" | "product" | "category" | "table" | "staff" | "business" | "money";
 export type OrderAction =
-  | "created" | "items_added" | "item_updated" | "sent" | "item_status" | "billing" | "discount" | "payment" | "paid" | "voided" | "delivery";
+  | "created" | "items_added" | "item_updated" | "sent" | "item_status" | "billing" | "discount" | "payment" | "paid" | "voided" | "delivery" | "payment_asked" | "payment_cancelled";
 export interface ChangeEvent {
   seq: number; type: `${Entity}.upserted` | `${Entity}.deleted`; entity: Entity; id: string;
   action?: OrderAction; data: unknown | null; at: number;

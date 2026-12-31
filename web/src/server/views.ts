@@ -21,6 +21,7 @@ export const toBusiness = (r: R): Business => ({
   paymentMethods: enabledMethods(r.paymentMethods),
   floor: typeof r.floorMarks === "string" ? JSON.parse(r.floorMarks) as FloorMark[] : undefined,
   delivery: typeof r.delivery === "string" ? JSON.parse(r.delivery) as DeliverySetup : undefined,
+  confirms: r.payKey ? true : undefined,
   relay: typeof r.relay === "string" ? (({ url, v }: { url: string; v: number }) => ({ url, v }))(JSON.parse(r.relay)) : undefined,
 });
 export const toStaff = (row: object): Staff => {

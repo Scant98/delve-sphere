@@ -13,6 +13,8 @@ export type Op =
   | { t: "send"; orderId: string; at: number; skip: string[] }          // skip = products that do not go to the kitchen
   | { t: "bill"; orderId: string }
   | { t: "pay"; orderId: string; paymentId: string; method: PaymentMethod; amount: number; reference?: string; staffId: string; at: number; skip: string[] }
+  | { t: "ask"; orderId: string; requestId: string; method: PaymentMethod; amount: number; staffId: string; at: number }   // mobile money asked for; confirmed by a "pay" with the same id
+  | { t: "unask"; orderId: string; requestId: string }
   | { t: "discount"; orderId: string; amount: number; reason?: string }
   | { t: "void"; orderId: string; reason?: string; at: number }
   | { t: "status"; orderId: string; itemId: string; status: ItemStatus };
@@ -31,6 +33,11 @@ export const canPay = (r: Role) => isManager(r) || r === "cashier";
 export const active = (o: Order) => o.items.filter((i) => !i.voided);
 export const drafts = (o: Order) => o.items.filter((i) => i.status === "draft" && !i.voided);
 export const balanceOf = (o: Pick<Order, "total" | "paid">) => Math.max(0, o.total - o.paid);
+/** Asked for and not confirmed. It is not paid, but it is not asked for twice either. */
+export const askedOf = (o: Pick<Order, "requests">) => (o.requests ?? []).reduce((n, r) => n + r.amount, 0);
+/** The number the customer types as the account number. It comes from the request's id, so it also exists without internet. */
+export const payCode = (id: string) => String((parseInt(id.replace(/-/g, "").slice(0, 8), 16) % 900_000) + 100_000);
+const without = (o: Order, id?: string) => { const l = id ? o.requests?.filter((r) => r.id !== id) : []; return l?.length ? l : undefined; };
 export const changeOf = (o: Pick<Order, "total" | "paid">) => Math.max(0, o.paid - o.total);
 
 export function withTotals(o: Order, vatRate: number): Order {
@@ -66,11 +73,14 @@ export function applyOp(o: Order | null, op: Op, vatRate: number): Order | null 
     case "bill": return o.status === "open" ? { ...o, status: "billing" } : o;
     case "pay": {
       if (isClosed(o) || o.payments.some((p) => p.id === op.paymentId)) return o;
-      const n = withTotals({ ...sendDrafts(o, op.at, op.skip), payments: [...o.payments, { id: op.paymentId, method: op.method, amount: op.amount, reference: op.reference, staffId: op.staffId, createdAt: op.at }] }, vatRate);
-      return n.total > 0 && n.paid >= n.total ? { ...n, status: "paid", closedAt: op.at } : n;
+      const n = withTotals({ ...sendDrafts(o, op.at, op.skip), payments: [...o.payments, { id: op.paymentId, method: op.method, amount: op.amount, reference: op.reference, staffId: op.staffId, createdAt: op.at }], requests: without(o, op.paymentId) }, vatRate);
+      return n.total > 0 && n.paid >= n.total ? { ...n, status: "paid", closedAt: op.at, requests: undefined } : n;
     }
+    case "ask": return isClosed(o) || o.requests?.some((r) => r.id === op.requestId) || o.payments.some((p) => p.id === op.requestId) ? o
+      : { ...o, requests: [...(o.requests ?? []), { id: op.requestId, method: op.method, amount: op.amount, staffId: op.staffId, createdAt: op.at }] };
+    case "unask": return o.requests?.some((r) => r.id === op.requestId) ? { ...o, requests: without(o, op.requestId) } : o;
     case "discount": return isClosed(o) || o.payments.length ? o : withTotals({ ...o, discount: op.amount, discountReason: op.amount > 0 ? op.reason : undefined }, vatRate);
-    case "void": return isClosed(o) || o.payments.length ? o : { ...o, status: "void", voidReason: op.reason, closedAt: op.at };
+    case "void": return isClosed(o) || o.payments.length ? o : { ...o, status: "void", voidReason: op.reason, closedAt: op.at, requests: undefined };
     case "deliver": {
       if (o.status === "void" || !o.delivery) return o;
       const d = { ...o.delivery, ...(op.phone ? { phone: op.phone } : {}), ...(op.address !== undefined ? { address: op.address || undefined } : {}), ...(op.riderId ? { riderId: op.riderId, riderName: op.riderName } : {}), ...(op.place !== undefined ? { lat: op.place?.lat, lng: op.place?.lng } : {}) };
@@ -95,6 +105,8 @@ export function requestOf(op: Op): { method: "POST" | "PATCH"; path: string; bod
     case "send": return post(`${at}/send`, {}, true);
     case "bill": return post(`${at}/bill`, {}, true);
     case "pay": return post(`${at}/payments`, { id: op.paymentId, method: op.method, amount: op.amount, reference: op.reference });
+    case "ask": return post(`${at}/requests`, { id: op.requestId, method: op.method, amount: op.amount });
+    case "unask": return post(`${at}/requests/${op.requestId}/cancel`, {}, true);
     case "discount": return post(`${at}/discount`, { amount: op.amount, reason: op.reason });
     case "void": return post(`${at}/void`, { reason: op.reason }, true);
     case "status": return post(`${at}/items/${op.itemId}/status`, { status: op.status }, true);
@@ -148,6 +160,13 @@ export function check(op: Op, o: Order | null, role: Role, b: Business) {
     if (o.total <= 0) no("empty_order");
     if (!Number.isInteger(op.amount) || op.amount <= 0) no("invalid");
     if (op.method !== "cash" && op.amount > balanceOf(o)) no("overpay");
+    if (b.paymentMethods.length && !b.paymentMethods.includes(op.method)) no("method_disabled");
+  }
+  if (op.t === "ask" || op.t === "unask") {
+    if (!canPay(role)) no("forbidden");
+    if (op.t === "unask") { if (!o.requests?.some((r) => r.id === op.requestId)) no("not_found"); return; }
+    if (op.method === "cash" || !Number.isInteger(op.amount) || op.amount <= 0) no("invalid");
+    if (op.amount > balanceOf(o) - askedOf(o)) no("overpay");
     if (b.paymentMethods.length && !b.paymentMethods.includes(op.method)) no("method_disabled");
   }
   if (op.t === "discount") {

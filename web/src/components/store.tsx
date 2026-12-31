@@ -8,6 +8,8 @@ import { Dishes } from "./dish";
 
 export type Conn = "connecting" | "live" | "reconnecting";
 interface Data {
+  /** Raised when a provider reported money, or it was put on a bill. */
+  money?: number;
   ready: boolean;
   seq: number;
   business: Business | null;
@@ -46,7 +48,8 @@ function reduce(s: Data, a: Action): Data {
     case "category": return { ...base, categories: patch(s.categories, e).sort((a, b) => a.sort - b.sort) };
     case "table": return { ...base, tables: patch(s.tables, e) };
     case "staff": return { ...base, staff: patch(s.staff, e) };
-    case "business": return e.data ? { ...base, business: { ...s.business, ...(e.data as Business) } } : base;
+    case "business": return e.data ? { ...base, business: e.data as Business } : base;   // whole, so a setting that was taken away goes here too
+    case "money": return { ...base, money: e.seq };
     default: return base;
   }
 }

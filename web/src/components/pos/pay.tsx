@@ -2,11 +2,12 @@
 import { useContext, useState } from "react";
 import { createPortal } from "react-dom";
 import { formatTzs } from "@/lib/money";
-import { balanceOf, canPay, changeOf } from "@/lib/pos/ops";
+import { askedOf, balanceOf, canPay, changeOf } from "@/lib/pos/ops";
 import { receiptText } from "@/lib/pos/receipt";
-import { PAYMENT_METHODS, type Order, type PaymentMethod } from "@/lib/types";
+import { PAYMENT_METHODS, type MoneyView, type Order, type PaymentMethod } from "@/lib/types";
 import { Badge, Button, cx, Modal } from "../ui";
 import { BIG, Chip, engine, Icon, INPUT, Say, usePos, useRun, useT, useTitle } from "./kit";
+import { Asked, ForThisBill } from "./paymatch";
 
 const QUICK = [1000, 2000, 5000, 10_000, 20_000], KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "00", "0", "⌫"], digits = (s: string) => s.replace(/\D/g, "").replace(/^0+/, "").slice(0, 9);
 
@@ -32,7 +33,7 @@ export function ReceiptBox({ o, table, staff }: { o: Order; table?: string; staf
 }
 
 /** Takes payments until nothing is left to pay, then shows the receipt. */
-export function PayBox({ o, onClose }: { o: Order; onClose: () => void }) {
+export function PayBox({ o, money, onClose }: { o: Order; money?: MoneyView | null; onClose: () => void }) {
   const t = useT(), v = usePos(), title = useTitle(), table = v.tables.find((x) => x.id === o.tableId)?.name;
   if (o.status === "paid") return (
     <Modal title={t("pay_success_title")} onClose={onClose}>
@@ -45,27 +46,37 @@ export function PayBox({ o, onClose }: { o: Order; onClose: () => void }) {
     </Modal>
   );
   // A payment or a discount changes what is left, and the form starts again from there.
-  return <Modal title={title(o, table)} onClose={onClose} sticky><PayForm key={`${o.payments.length}:${balanceOf(o)}`} o={o} onClose={onClose} /></Modal>;
+  return <Modal title={title(o, table)} onClose={onClose} sticky><div className="space-y-4"><Asked o={o} /><ForThisBill o={o} money={money} /><PayForm key={`${o.payments.length}:${balanceOf(o)}:${askedOf(o)}`} o={o} onClose={onClose} /></div></Modal>;
 }
 
 function PayForm({ o, onClose }: { o: Order; onClose: () => void }) {
-  const t = useT(), v = usePos(), run = useRun(), left = balanceOf(o), methods = v.business!.paymentMethods.length ? v.business!.paymentMethods : [...PAYMENT_METHODS];
-  const [chosen, setMethod] = useState<PaymentMethod>(methods[0]), [text, setText] = useState(o.payments.length ? "" : String(left || "")), [ref, setRef] = useState(""), [off, setOff] = useState(false), [fresh, setFresh] = useState(true);
-  const method = methods.includes(chosen) ? chosen : methods[0], cash = method === "cash", amount = Number(text || 0);
+  const t = useT(), v = usePos(), run = useRun(), asked = askedOf(o), whole = balanceOf(o), methods = v.business!.paymentMethods.length ? v.business!.paymentMethods : [...PAYMENT_METHODS];
+  const [chosen, setMethod] = useState<PaymentMethod>(methods[0]), [text, setText] = useState(o.payments.length || asked ? "" : String(whole || "")), [ref, setRef] = useState(""), [off, setOff] = useState(false), [fresh, setFresh] = useState(true);
+  const method = methods.includes(chosen) ? chosen : methods[0], cash = method === "cash", left = Math.max(0, whole - asked), amount = Number(text || 0);
   // After a part payment the amount starts empty: a second tap on the button must never take the rest.
-  const over = !cash && amount > left, ready = amount > 0 && !over && (cash || !!ref.trim());
+  const over = !cash && amount > left, fine = amount > 0 && !over, ready = fine && (cash || !!ref.trim());
+  // The same transaction id twice is usually an old message shown again. One payment for two bills does happen, so this warns and does not refuse.
+  const used = !cash && ref.trim() ? v.orders.find((x) => x.payments.some((p) => p.method === method && p.reference?.trim().toUpperCase() === ref.trim().toUpperCase())) : undefined;
   // The first key replaces the suggested amount instead of adding to it.
   const key = (k: string) => { setText(k === "⌫" ? text.slice(0, -1) : ((n) => (n.length > 9 ? text : n))(((fresh ? "" : text) + k).replace(/^0+/, ""))); setFresh(false); };
+  // Everything that is left has been asked for: taking it here as well would take it twice.
+  if (asked > 0 && !left) return (
+    <div className="space-y-3">
+      {o.payments.map((p) => <p key={p.id} className="text-sm text-signal">✓ {t(`method_${p.method}`)}{p.reference && ` (${p.reference})`} · {formatTzs(p.amount)}</p>)}
+      <p className="text-sm text-signal">{t("pm_all")}</p>
+      <Button variant="ghost" className="min-h-12 w-full" onClick={onClose}>{t("action_close")}</Button>
+    </div>
+  );
   return (
     <div className="space-y-3">
       <div className="flex items-end justify-between gap-3">
-        <div><p className="text-sm text-signal">{t("pay_balance_due")}</p><p className="tnum text-3xl font-semibold text-teal-hi">{formatTzs(left)}</p></div>
+        <div><p className="text-sm text-signal">{t(asked ? "pm_left" : "pay_balance_due")}</p><p className="tnum text-3xl font-semibold text-teal-hi">{formatTzs(left)}</p></div>
         <div className="flex flex-col items-end gap-1">{o.number > 0 && <Badge>{t("order_short", o.number)}</Badge>}
           {canPay(v.me!.role) && !o.payments.length && o.subtotal > 0 && <Button variant="ghost" className="min-h-12 text-teal-hi" onClick={() => setOff(true)}>{t("action_discount")}{o.discount > 0 && ` −${formatTzs(o.discount)}`}</Button>}</div>
       </div>
       {o.payments.map((p) => <p key={p.id} className="text-sm text-signal">✓ {t(`method_${p.method}`)}{p.reference && ` (${p.reference})`} · {formatTzs(p.amount)}</p>)}
       <div role="group" aria-label={t("pay_method")} className="flex flex-wrap gap-2">{methods.map((m) => <Chip key={m} on={m === method} onClick={() => { setMethod(m); if (m !== "cash" && amount > left) { setText(String(left)); setFresh(true); } }}>{t(`method_${m}`)}</Chip>)}</div>
-      {!cash && <label className="block space-y-1.5"><span className="text-sm font-medium">{t("pay_reference")}</span><input value={ref} onChange={(e) => setRef(e.target.value)} maxLength={60} autoCapitalize="characters" autoComplete="off" className={INPUT} /><span className="block text-xs text-signal">{t("pay_reference_required")}</span></label>}
+      {!cash && <label className="block space-y-1.5"><span className="text-sm font-medium">{t("pay_reference")}</span><input value={ref} onChange={(e) => setRef(e.target.value)} maxLength={60} autoCapitalize="characters" autoComplete="off" className={INPUT} /><span className="block text-xs text-signal">{t("pm_or_wait")}</span>{used && <span role="alert" className="block text-sm font-medium text-warn">{t("pm_used", used.number || used.id.slice(-4).toUpperCase())}</span>}</label>}
       <div><p className="text-sm text-signal">{t(cash ? "pay_cash_received" : "pay_amount")}</p><p className="tnum text-4xl font-semibold" aria-live="polite">{formatTzs(amount)}</p></div>
       {cash && <div className="grid grid-cols-3 gap-2">{[left, ...QUICK].map((n, i) => <Button key={i} className="tnum min-h-12" onClick={() => { setText(String(n)); setFresh(true); }}>{i ? n.toLocaleString("en-US") : t("pay_exact")}</Button>)}</div>}
       <div className="grid grid-cols-3 gap-2">{KEYS.map((k) => <button key={k} type="button" onClick={() => key(k)} aria-label={k === "⌫" ? t("pin_delete") : k} className="min-h-13 touch-manipulation rounded-xl border border-line bg-raised text-xl font-medium active:bg-teal/30">{k}</button>)}</div>
@@ -73,6 +84,7 @@ function PayForm({ o, onClose }: { o: Order; onClose: () => void }) {
         <p className={cx("min-h-7 font-semibold", over ? "text-crit" : amount < left ? "text-warn" : "text-teal-hi", cash && amount > left && "text-xl")}>
           {!amount ? t("pay_err_amount") : over ? t("pay_err_overpay") : amount > left ? t("pay_change", formatTzs(amount - left)) : amount < left ? t("pay_remaining_after", formatTzs(left - amount)) : t("pay_settles")}</p>
         <Button variant="primary" className={BIG} disabled={!ready} onClick={() => run(() => engine().pay(o.id, method, amount, ref))}>{t("pay_confirm")} {ready && formatTzs(amount)}</Button>
+        {!cash && <Button className={BIG} disabled={!fine} onClick={() => run(() => void engine().ask(o.id, method, amount))}>{t("pm_wait")} {fine && formatTzs(amount)}</Button>}
         <Button variant="ghost" className="min-h-11 w-full" onClick={onClose}>{t("action_close")}</Button>
       </div>
       {off && <DiscountBox o={o} onClose={() => setOff(false)} />}

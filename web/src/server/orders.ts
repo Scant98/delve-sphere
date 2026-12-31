@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { PAYMENT_METHODS, type Delivery, type DeliverySetup, type Order, type OrderAction, type OrderItem, type OrderStatus, type Payment, type PaymentMethod, type Receipt, type Role } from "../lib/types.ts";
+import { PAYMENT_METHODS, type PayRequest, type Delivery, type DeliverySetup, type Order, type OrderAction, type OrderItem, type OrderStatus, type Payment, type PaymentMethod, type Receipt, type Role } from "../lib/types.ts";
 import { vatOf } from "../lib/money.ts";
 import { all, bool, emit, get, run } from "./db.ts";
 import { conflict, forbidden, notFound, unprocessable, id, money, optText, text } from "./http.ts";
@@ -57,8 +57,12 @@ function build(o: R): Order {
     total: o.total as number, vat: vatOf(o.total as number, rate), vatRatePercent: rate, paid: o.paid as number,
     createdAt: o.createdAt as number, updatedAt: o.updatedAt as number, closedAt: opt(o.closedAt), receiptNo: opt(o.receiptNo), voidReason: opt(o.voidReason),
     delivery: typeof o.delivery === "string" ? JSON.parse(o.delivery) as Delivery : undefined,
+    requests: asked(o.id as string),
   };
 }
+const asked = (orderId: string): PayRequest[] | undefined => { const l = all<PayRequest & R>("SELECT id, method, amount, staffId, createdAt FROM pay_requests WHERE orderId = ? AND status = 'pending' ORDER BY createdAt, rowid", orderId); return l.length ? l.map((r) => ({ ...r })) : undefined; };
+/** A closed order waits for nothing. Money that comes later is shown as belonging to no bill. */
+const stopAsking = (orderId: string, now: number) => run("UPDATE pay_requests SET status = 'cancelled', closedAt = ? WHERE orderId = ? AND status = 'pending'", now, orderId);
 const SEL = "SELECT o.*, b.vatRatePercent AS bizRate, (SELECT name FROM staff WHERE id = o.staffId) AS staffName FROM orders o JOIN businesses b ON b.id = o.businessId";
 export const loadOrder = (businessId: string, orderId: string): Order | null => {
   const o = get(`${SEL} WHERE o.id = ? AND o.businessId = ?`, orderId, businessId);
@@ -263,6 +267,9 @@ export function addPayment(biz: BizRow, staff: StaffRow, orderId: string, b: z.i
     if (dup.businessId !== biz.id || dup.orderId !== orderId) throw conflict("id_conflict", "Payment id already in use");
     return { order: loadOrder(biz.id, orderId)!, created: false };           // replay, even if the order has since been paid
   }
+  // A request is confirmed by a payment with its id: by the provider's report, or by hand with the transaction id.
+  const ask = get<{ orderId: string }>("SELECT orderId FROM pay_requests WHERE id = ?", b.id);
+  if (ask && ask.orderId !== orderId) throw conflict("id_conflict", "Payment id already in use");
   mustBeOpen(o);
   if (!enabledMethods(get("SELECT paymentMethods FROM businesses WHERE id = ?", biz.id)?.paymentMethods).includes(b.method))
     throw conflict("method_disabled", `Payment method ${b.method} is not enabled for this business`);
@@ -274,11 +281,15 @@ export function addPayment(biz: BizRow, staff: StaffRow, orderId: string, b: z.i
   if (b.method !== "cash" && b.amount > total - paid) throw conflict("overpay", `Amount exceeds the balance of ${total - paid}`);
   run("INSERT INTO payments (id, orderId, businessId, method, amount, reference, staffId, createdAt) VALUES (?,?,?,?,?,?,?,?)",
     b.id, orderId, biz.id, b.method, b.amount, b.reference ?? null, staff.id, now);
+  if (ask) run("UPDATE pay_requests SET status = 'done', closedAt = ? WHERE id = ?", now, b.id);
+  // Money the provider already reported under this transaction id is now on its bill.
+  if (b.reference && b.method !== "cash") run("UPDATE money_in SET status = 'matched', orderId = ? WHERE businessId = ? AND method = ? AND reference = ? AND amount = ? AND status <> 'matched'", orderId, biz.id, b.method, b.reference.toUpperCase(), b.amount);
   if (paid + b.amount < total) {
     const order = save(biz, orderId, "payment", now);
     postSales(biz.id, eatDate(now), now);
     return { order, created: true };
   }
+  stopAsking(orderId, now);
   const receiptNo = get<{ n: number }>("UPDATE businesses SET receiptSeq = receiptSeq + 1 WHERE id = ? RETURNING receiptSeq AS n", biz.id)!.n;
   const rate = get<{ r: number }>("SELECT vatRatePercent r FROM businesses WHERE id = ?", biz.id)!.r;
   run("UPDATE orders SET status = 'paid', closedAt = ?, receiptNo = ?, vatRate = ? WHERE id = ?", now, receiptNo, rate, orderId);
@@ -306,6 +317,7 @@ export function voidOrder(biz: BizRow, orderId: string, reason: string | undefin
   if (o.status === "void") return { order: loadOrder(biz.id, orderId)!, created: false };
   mustBeOpen(o);
   if (get("SELECT 1 FROM payments WHERE orderId = ?", orderId)) throw conflict("has_payments", "Order has payments and cannot be voided");
+  stopAsking(orderId, now);
   run("UPDATE orders SET status = 'void', closedAt = ?, voidReason = ? WHERE id = ?", now, reason ?? null, orderId);
   return { order: save(biz, orderId, "voided", now), created: false };
 }

@@ -4,6 +4,7 @@ import type { Order, Table } from "@/lib/types";
 import { eatDayStart, fmtAge, fmtTime } from "@/lib/client";
 import { formatTzs, METHOD_LABEL } from "@/lib/money";
 import { itemCount, MethodBadges, plural, StatusBadge, TYPE_LABEL } from "./order-bits";
+import { MoneyCard } from "./money-card";
 import { orderTableName, staffName, useNow, useStore } from "./store";
 import { Badge, Card, cx, Empty, Loading, PageHeader } from "./ui";
 
@@ -101,6 +102,8 @@ export function LiveView() {
         <Kpi label={`VAT (${s.business.vatRatePercent}%)`} value={formatTzs(view.vat)} sub="included in gross" />
         <Kpi label="Average ticket" value={formatTzs(view.avg)} />
       </div>
+
+      <MoneyCard />
 
       {restaurant && (
         <section className="mt-8" aria-labelledby="floor">

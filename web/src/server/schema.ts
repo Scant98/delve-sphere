@@ -348,4 +348,20 @@ CREATE TABLE rider_places (riderId TEXT PRIMARY KEY, businessId TEXT NOT NULL RE
   `
 ALTER TABLE businesses ADD COLUMN relay TEXT;
 `,
+  // v13: Pay Match. A request is money asked for, never money; money_in is what a provider reported, one row per transaction id. payKey signs those reports; NULL = off.
+  `
+ALTER TABLE businesses ADD COLUMN payKey TEXT;
+CREATE TABLE pay_requests (
+  id TEXT PRIMARY KEY, orderId TEXT NOT NULL REFERENCES orders(id) ON DELETE CASCADE, businessId TEXT NOT NULL, method TEXT NOT NULL,
+  amount INTEGER NOT NULL CHECK (amount > 0), staffId TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','done','cancelled')), createdAt INTEGER NOT NULL, closedAt INTEGER
+);
+CREATE INDEX pay_requests_order ON pay_requests(orderId, status);
+CREATE TABLE money_in (
+  id TEXT PRIMARY KEY, businessId TEXT NOT NULL, method TEXT NOT NULL, reference TEXT NOT NULL, amount INTEGER NOT NULL CHECK (amount > 0),
+  account TEXT, payer TEXT, paidAt INTEGER, at INTEGER NOT NULL, repeats INTEGER NOT NULL DEFAULT 0,
+  status TEXT NOT NULL DEFAULT 'waiting' CHECK (status IN ('waiting','matched','dismissed')), orderId TEXT REFERENCES orders(id) ON DELETE SET NULL, note TEXT,
+  UNIQUE (businessId, method, reference)
+);
+CREATE INDEX money_in_status ON money_in(businessId, status, at);
+`,
 ];
