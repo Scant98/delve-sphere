@@ -22,7 +22,7 @@ const STEPS = ["verify", "account", "place"] as const;
  * The steps are the server's: a key that checks out, a key that is used up (so there is a session), and details that are saved.
  * Coming back later with that session carries on at the restaurant step.
  */
-export function SignUp({ fonts, signedIn, whatsapp, code, username }: AuthProps & { /** from the link */ code: string; username: string }) {
+export function SignUp({ signedIn, whatsapp, code, username }: AuthProps & { /** from the link */ code: string; username: string }) {
   const t = useT(), lang = useLang(), [step, setStep] = useState<Step | null>(signedIn ? null : "verify"), [me, setMe] = useState<Me | null>(null);
   const [key, setKey] = useState<Key>({ businessCode: code.toUpperCase().slice(0, 20), username: username.slice(0, 32), credential: "" }), [found, setFound] = useState<Found | null>(null), top = useRef<HTMLHeadingElement>(null), moved = useRef(false);
   const go = (s: Step) => { moved.current = true; setStep(s); };
@@ -37,9 +37,9 @@ export function SignUp({ fonts, signedIn, whatsapp, code, username }: AuthProps 
   useEffect(() => { if (moved.current) { top.current?.focus(); window.scrollTo({ top: 0 }); } }, [step]);
 
   const at = step === "ready" ? 3 : STEPS.indexOf((step ?? "verify") as (typeof STEPS)[number]), shop = (me?.business.vertical ?? found?.vertical) === "retail";
-  const title = (s: string, sub: ReactNode) => <><h1 ref={top} tabIndex={-1} className="text-[1.75rem] leading-tight font-bold outline-none">{s}</h1><p className="mt-1.5 text-signal">{sub}</p></>;
+  const title = (s: string, sub: ReactNode) => <><h1 ref={top} tabIndex={-1} className="text-[1.75rem] leading-tight font-semibold outline-none">{s}</h1><p className="mt-1.5 text-signal">{sub}</p></>;
   return (
-    <div lang={lang} className={cx(fonts, "auth white auth-wall grid min-h-dvh lg:grid-cols-[minmax(30rem,1fr)_1fr]")}>
+    <div lang={lang} className="auth white auth-wall grid min-h-dvh lg:grid-cols-[minmax(30rem,1fr)_1fr]">
       <main className="flex min-w-0 flex-col px-3 pt-3 pb-8 sm:px-8">
         <header className="mx-auto flex w-full max-w-xl items-center justify-between gap-3 px-2"><Wordmark /><Languages /></header>
         <div className="mx-auto my-auto w-full max-w-xl py-4">

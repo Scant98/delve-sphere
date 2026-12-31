@@ -56,7 +56,7 @@ export function ProvisionForm() {
             <Notice tone="teal">Business created.</Notice>
             <div>
               <p className="text-sm text-signal">Business code</p>
-              <p className="tnum select-all text-4xl font-bold tracking-widest text-teal-hi" data-testid="business-code">{created.code}</p>
+              <p className="tnum select-all text-4xl font-semibold tracking-widest text-teal-hi" data-testid="business-code">{created.code}</p>
             </div>
             <p className="text-sm text-signal">{created.name} · {created.vertical}. The owner signs in with this code, their username and PIN.</p>
             <div className="flex justify-center gap-2">

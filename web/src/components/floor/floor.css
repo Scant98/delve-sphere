@@ -41,6 +41,4 @@
 .fp-stale .fp-plate { background: #fff8e8; outline: 1.5px dashed #b98a2c; outline-offset: -1px; }
 .fp-hit { transition: box-shadow 0.15s; }
 
-.fp-page { font-family: var(--font-inter), var(--font-sans); }
-.fp-page :is(h1, h2, .hd) { font-family: var(--font-jakarta), var(--font-inter), sans-serif; }
-.fp-page .fig { font-family: var(--font-jetbrains), var(--font-mono); font-variant-ligatures: none; letter-spacing: -0.02em; }
+.fp-page .fig { font-variant-numeric: tabular-nums; }

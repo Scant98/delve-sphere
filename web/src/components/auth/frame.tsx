@@ -9,7 +9,7 @@ import { ApiRequestError } from "@/lib/client";
 import { setLang, useLang, useT } from "../pos/kit";
 import { cx, Field, Input } from "../ui";
 
-export interface AuthProps { fonts: string; signedIn: boolean; whatsapp: string }
+export interface AuthProps { signedIn: boolean; whatsapp: string }
 
 export const Wordmark = () => <Link href="/" className="inline-flex min-h-11 items-center rounded-lg"><Image src="/site/logo-ink.png" alt="DELVE" width={642} height={96} priority className="h-[22px] w-auto" /></Link>;
 
