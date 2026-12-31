@@ -38,6 +38,12 @@ Success statuses: creating calls (`POST /orders`, `/orders/:id/items`, `/orders/
 
 **Auth**: `Authorization: Bearer <token>` or the `delve_session` cookie (HttpOnly, SameSite=Lax, `Secure` in production unless `COOKIE_SECURE=0`). Cookie-authenticated writes with a foreign `Origin` are rejected. Tokens are 30 days, stored hashed.
 
+**Kitchen Pulse** (waiting times; `business.pulse {base, per, spread, delays?}` in minutes, absent = off, set by `PATCH /business {pulse}`):
+- The estimate is worked out on each device by `src/lib/pos/pulse.ts`, so it also works without internet. `order.items[].readyAt` is when the kitchen finished a dish.
+- `POST /orders/:id/promise {from, to}` [waiter, cashier, manager, owner]: a person told the guest this time. `order.promise {from, to, at, by, times}`.
+- `PUT /kitchen/delay {categoryId?, minutes}` [kitchen, manager, owner]: a menu category, or the whole kitchen, is behind; 0 ends it. It ends by itself after an hour.
+- `GET /kitchen/pulse` [owner, manager] → `PulseReport`: promises kept today, and the numbers measured from the last 14 days.
+
 **Pay Match** (mobile money that is confirmed later):
 - `POST /orders/:id/requests {id, method, amount}` [cashier, manager, owner] asks for money. It appears in `order.requests` and never counts as paid. `POST /orders/:id/requests/:requestId/cancel` stops waiting. A payment sent with the request's id confirms it by hand.
 - `PUT /payments/confirmations` [owner, signed in within 15 minutes] → `{business, secret}`: turns provider reports on, key shown once. `DELETE` turns them off.

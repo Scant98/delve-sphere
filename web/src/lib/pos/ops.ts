@@ -17,7 +17,8 @@ export type Op =
   | { t: "unask"; orderId: string; requestId: string }
   | { t: "discount"; orderId: string; amount: number; reason?: string }
   | { t: "void"; orderId: string; reason?: string; at: number }
-  | { t: "status"; orderId: string; itemId: string; status: ItemStatus };
+  | { t: "status"; orderId: string; itemId: string; status: ItemStatus; at?: number }
+  | { t: "promise"; orderId: string; from: number; to: number; at: number };   // the guest was told this time
 
 /** A command refused on this device, by the same rules the server has. `code` has a text in app-text.json (err_cmd_*). */
 export class Rejected extends Error {
@@ -89,7 +90,8 @@ export function applyOp(o: Order | null, op: Op, vatRate: number): Order | null 
       if (op.step === "done") d.doneAt ??= op.at;
       return { ...o, customerName: op.customerName || o.customerName, delivery: d, items: op.step === "out" ? o.items.map((i) => (i.voided ? i : { ...i, status: "served" as const })) : o.items };
     }
-    case "status": return { ...o, items: o.items.map((i) => (i.id === op.itemId && !i.voided && ahead(op.status, i.status) ? { ...i, status: op.status } : i)) };
+    case "promise": return o.status === "void" || (o.promise?.from === op.from && o.promise.to === op.to) ? o : { ...o, promise: { from: op.from, to: op.to, at: op.at, times: (o.promise?.times ?? 0) + 1 } };
+    case "status": return { ...o, items: o.items.map((i) => (i.id === op.itemId && !i.voided && ahead(op.status, i.status) ? { ...i, status: op.status, ...(op.at && op.status !== "preparing" && !i.readyAt ? { readyAt: op.at } : {}) } : i)) };
   }
 }
 
@@ -109,6 +111,7 @@ export function requestOf(op: Op): { method: "POST" | "PATCH"; path: string; bod
     case "unask": return post(`${at}/requests/${op.requestId}/cancel`, {}, true);
     case "discount": return post(`${at}/discount`, { amount: op.amount, reason: op.reason });
     case "void": return post(`${at}/void`, { reason: op.reason }, true);
+    case "promise": return post(`${at}/promise`, { from: op.from, to: op.to });
     case "status": return post(`${at}/items/${op.itemId}/status`, { status: op.status }, true);
   }
 }
@@ -146,6 +149,12 @@ export function check(op: Op, o: Order | null, role: Role, b: Business) {
     if (op.step === "out" && !(op.riderId ?? o.delivery!.riderId)) no("invalid");
     if (op.step === "out" && drafts(o).length) no("unsent_items");
     if (op.step === "done" && !o.delivery!.outAt) no("invalid");
+    return;
+  }
+  if (op.t === "promise") {
+    if (o.status === "void") no("order_closed");
+    if (!o.items.some((i) => !i.voided && i.sentAt)) no("nothing_to_send");
+    if (!(op.to > op.from)) no("invalid");
     return;
   }
   if (isClosed(o)) no("order_closed");

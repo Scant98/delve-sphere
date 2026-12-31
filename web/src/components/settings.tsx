@@ -7,6 +7,7 @@ import { useStore } from "./store";
 import { useApi } from "./use-api";
 import { DeliverySettings } from "./delivery-settings";
 import { ConfirmationSettings } from "./paymatch-settings";
+import { PulseSettings } from "./pulse-settings";
 import { RelaySettings } from "./relay-settings";
 import { ThemePicker } from "./theme";
 import { Badge, Button, Card, Confirm, Empty, ErrorState, Field, Input, Loading, Modal, Notice, PageHeader, Textarea, Toggle } from "./ui";
@@ -26,6 +27,7 @@ export function SettingsView() {
         <BusinessForm key={s.business.id} b={s.business} />
         <PaymentChannels enabled={s.business.paymentMethods ?? [...PAYMENT_METHODS]} />
         <ConfirmationSettings key={`c${s.business.id}`} on={!!s.business.confirms} code={s.business.code} />
+        {s.business.vertical === "restaurant" && <PulseSettings key={`k${s.business.id}`} now={s.business.pulse} />}
         {s.business.vertical === "restaurant" && <DeliverySettings key={`d${s.business.id}`} now={s.business.delivery} />}
         {s.business.vertical === "restaurant" && <RelaySettings key={`r${s.business.id}`} now={s.business.relay} />}
         <Webhooks />

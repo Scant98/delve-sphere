@@ -13,6 +13,7 @@ import { Badge, Button, cx, Modal } from "../ui";
 import { uuid } from "@/lib/client";
 import { Composer } from "./composer";
 import { Ask, BIG, engine, Icon, IconButton, INPUT, Note, useAge, useKept, usePos, useRun, useT, tag } from "./kit";
+import { PulseAlert, PulseLine, Quote } from "./pulse";
 import { TrailSteps } from "./trail";
 
 interface At { orderId?: string; tableId?: string; type: OrderType }
@@ -29,7 +30,7 @@ export function Waiter() {
   return (
     <>
       {at ? <OrderPage at={at} setAt={setAt} lines={lines} setLines={setLines} name={name} setName={setName} onBack={leave} onDone={() => go(null)} onAnother={() => go({ tableId: at.tableId, type: "dine_in" })} />
-        : <Floor onTable={(x, open) => (open.length === 0 ? go({ tableId: x.id, type: "dine_in" }) : open.length === 1 ? go({ orderId: open[0].id, tableId: x.id, type: "dine_in" }) : setPick(x))} onOrder={(o) => go({ orderId: o.id, type: o.type })} onTakeaway={() => go({ type: "takeaway" })} />}
+        : <Floor onTable={(x, open) => (open.length === 0 ? go({ tableId: x.id, type: "dine_in" }) : open.length === 1 ? go({ orderId: open[0].id, tableId: x.id, type: "dine_in" }) : setPick(x))} onOrder={(o) => go({ orderId: o.id, tableId: o.tableId, type: o.type })} onTakeaway={() => go({ type: "takeaway" })} />}
       {pick && (
         <Modal title={t("table_checks_title", pick.name)} onClose={() => setPick(null)}>
           <ul className="mb-3 space-y-2">{checks.map((o) => (
@@ -72,6 +73,7 @@ function Floor({ onTable, onOrder, onTakeaway }: { onTable: (t: Table, open: Ord
       <div className="mx-auto max-w-7xl space-y-3 px-3 pt-3 pb-8">
         <div className="flex items-center justify-between gap-3"><h1 className="text-2xl font-semibold">{t("floor_title")}</h1>{drawn && <Button className="mr-auto min-h-12" onClick={() => setView(plan ? "cards" : "plan")}>{t(plan ? "fp_list" : "fp_plan")}</Button>}<Button className="min-h-12" onClick={onTakeaway}><Icon d="plus" className="size-5" />{t("action_new_takeaway")}</Button></div>
         {ready.length > 0 && <p role="status" className="rounded-xl bg-teal px-4 py-3 font-semibold text-on-accent">{t("floor_ready_banner", ready.join(", "))}</p>}
+        <PulseAlert onOpen={onOrder} />
         {!tables.length && !loose.length && <Note>{t("floor_no_tables")}</Note>}
         {plan && (
           <section className="white overflow-hidden rounded-2xl border border-line" aria-label={t("fp_plan")}>
@@ -93,7 +95,7 @@ function OrderPage({ at, setAt, lines, setLines, name, setName, onBack, onDone, 
   at: At; setAt: (a: At) => void; lines: CartLine[]; setLines: (l: CartLine[]) => void; name: string; setName: (s: string) => void; onBack: () => void; onDone: () => void; onAnother: () => void;
 }) {
   const t = useT(), v = usePos(), run = useRun(), e = engine(), [billing, setBilling] = useState(false);
-  const o = at.orderId ? v.orders.find((x) => x.id === at.orderId) : undefined, table = v.tables.find((x) => x.id === at.tableId)?.name;
+  const o = at.orderId ? v.orders.find((x) => x.id === at.orderId) : undefined, table = v.tables.find((x) => x.id === (at.tableId ?? o?.tableId))?.name;
   if (at.orderId && !o) return <div className="grid flex-1 content-center justify-items-center gap-3"><Note>{t("order_not_found")}</Note><Button className="min-h-12" onClick={onBack}>{t("back_to_tables")}</Button></div>;
   const items = o ? o.items.filter((i) => !i.voided) : cart.lines(lines, v.products), total = items.reduce((n, i) => n + i.unitPrice * i.qty, 0);
   const totals = o ?? { total, subtotal: total, discount: 0, vat: vatOf(total, v.business!.vatRatePercent) };
@@ -119,6 +121,7 @@ function OrderPage({ at, setAt, lines, setLines, name, setName, onBack, onDone, 
         {at.type === "dine_in" && o && !closed && <Button variant="ghost" className="min-h-12 text-teal-hi" onClick={onAnother}>{t("action_another_check")}</Button>}
       </div>
       {o && (v.trails[o.id] || v.waits[o.id]) && <div className="mx-auto w-full max-w-7xl px-3 pb-2"><TrailSteps o={o} /></div>}
+      {o && v.business!.pulse && (o.promise || o.items.some((i) => i.sentAt && !i.voided)) && <div className="mx-auto w-full max-w-7xl px-3 pb-2 empty:hidden"><PulseLine key={o.promise?.at} o={o} /></div>}
       <Composer
         key={at.orderId ?? "new"} lines={items} totals={totals} canVoidSent={isManager(v.me!.role) && !closed} startOnCart={!!at.orderId} locked={closed}
         actions={{
@@ -131,6 +134,7 @@ function OrderPage({ at, setAt, lines, setLines, name, setName, onBack, onDone, 
         header={!o && at.type === "takeaway" ? <input value={name} onChange={(x) => setName(x.target.value)} maxLength={100} placeholder={t("customer_name_optional")} aria-label={t("customer_name_optional")} className={cx(INPUT, "mb-2")} />
           : o?.customerName && <p className="mb-1 font-medium">{o.customerName}</p>}
         footer={closed ? <p className="text-signal">{t(o!.status === "paid" ? "order_is_paid" : "order_is_void")}</p> : <>
+          <Quote o={o} items={o ? drafts(o) : items} />
           <Button variant="primary" className={BIG} disabled={!waiting} onClick={send}>{t("action_send_kitchen")}{waiting > 0 && ` (${waiting})`}</Button>
           {o && (o.status === "billing" ? <p className="text-sm font-medium text-warn">{t("bill_waiting")}</p> : <>
             <Button className={BIG} disabled={!sent || waiting > 0} onClick={() => setBilling(true)}>{t("action_request_bill")}</Button>

@@ -364,4 +364,12 @@ CREATE TABLE money_in (
 );
 CREATE INDEX money_in_status ON money_in(businessId, status, at);
 `,
+  // v14: Kitchen Pulse. readyAt = when a dish was finished (NULL for older ones); orders.promise = the time a person told the guest; pulse = the rule's numbers, NULL = off. The last three are JSON.
+  `
+ALTER TABLE order_items ADD COLUMN readyAt INTEGER;
+CREATE INDEX order_items_ready ON order_items(businessId, sentAt) WHERE readyAt IS NOT NULL;
+ALTER TABLE orders ADD COLUMN promise TEXT;
+ALTER TABLE businesses ADD COLUMN pulse TEXT;
+ALTER TABLE businesses ADD COLUMN kitchenDelays TEXT;
+`,
 ];

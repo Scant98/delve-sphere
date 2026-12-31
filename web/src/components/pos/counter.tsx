@@ -12,6 +12,7 @@ import { useNow } from "../store";
 import { Badge, Button, cx } from "../ui";
 import { Composer, ItemBadge, TotalRows } from "./composer";
 import { Ask, AskText, BIG, Chip, engine, Icon, IconButton, keep, kept, Note, Say, screensOf, useAge, useKept, usePos, useRun, useT, useTitle } from "./kit";
+import { PulseAlert, PulseBox } from "./pulse";
 import { TrailSteps } from "./trail";
 import { toCollect } from "@/lib/pos/delivery";
 import { Deliveries } from "./deliveries";
@@ -49,6 +50,7 @@ export function Counter() {
         <div className="mx-auto flex min-h-0 w-full max-w-7xl flex-1">
           <div className={cx("min-h-0 flex-1 overflow-y-auto overscroll-contain p-3", shown && "hidden min-[800px]:block")}>
             {tab === "tab_today" && <Button className="mb-3 min-h-12 w-full" onClick={() => share(dayText(v.business!, today, now, t), t("summary_share_subject", v.business!.name), () => say(t("copied")))}><Icon d="share" className="size-5" />{t("action_share_summary")}</Button>}
+            {tab === "tab_to_pay" && <div className="mb-3 empty:hidden"><PulseAlert onOpen={(o) => setOpen(o.id)} /></div>}
             {!list.length && <Note>{t(tab === "tab_to_pay" ? "counter_nothing_to_pay" : "counter_nothing_today")}</Note>}
             <ul className="space-y-2">{list.map((o) => <Row key={o.id} o={o} now={now} on={o.id === open} onClick={() => setOpen(o.id)} />)}</ul>
           </div>
@@ -96,6 +98,7 @@ function Detail({ o, onBack, onPay, paying }: { o: Order; onBack: () => void; on
         <OrderBadge o={o} />
       </div>
       <TrailSteps o={o} />
+      <PulseBox key={o.promise?.at} o={o} />
       <ul className="divide-y divide-line border-y border-line">
         {o.items.filter((i) => !i.voided).map((i) => (
           <li key={i.id} className="flex min-h-13 items-center gap-2 py-1.5">

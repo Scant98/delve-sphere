@@ -18,6 +18,7 @@ export interface Business {
   floor?: FloorMark[];               // landmarks of the floor plan; absent = none were ever drawn
   paymentMethods: PaymentMethod[];   // enabled channels, display order; never empty
   delivery?: DeliverySetup;          // absent = this business does not deliver
+  pulse?: { base: number; per: number; spread: number; delays?: KitchenDelay[] };   // Kitchen Pulse, in minutes; absent = off
   confirms?: true;                   // a provider connection reports mobile money (Pay Match)
   relay?: { url: string; v: number }; // the local relay; v changes with every new key
 }
@@ -51,6 +52,7 @@ export interface Table {
 export interface OrderItem {
   id: string; productId: string; name: string; unitPrice: number; qty: number; note?: string;
   status: ItemStatus; voided: boolean; sentAt?: number;
+  readyAt?: number;                  // when the kitchen finished it
 }
 export interface Payment { id: string; method: PaymentMethod; amount: number; reference?: string; staffId: string; createdAt: number }
 export interface Order {
@@ -59,7 +61,15 @@ export interface Order {
   subtotal: number; discount: number; discountReason?: string;
   total: number; vat: number; vatRatePercent?: number; paid: number; createdAt: number; updatedAt: number;
   closedAt?: number; receiptNo?: number; voidReason?: string; delivery?: Delivery;
+  promise?: Promised;                // when a person told the guest it would be ready
   requests?: PayRequest[];           // asked for and not confirmed; never part of `paid`
+}
+export interface Promised { from: number; to: number; at: number; by?: string; times: number }
+/** One station (a menu category) or, without one, the whole kitchen is behind. */
+export interface KitchenDelay { categoryId?: string; minutes: number; until: number; by: string }
+export interface PulseReport {
+  promised: number; kept: number; late: number; moved: number;   // today, for orders whose food is finished; moved = the time was changed at least once
+  finished: number; enough: number; typical?: number; measured?: { base: number; per: number; spread: number }; standard: { base: number; per: number; spread: number };
 }
 export interface PayRequest { id: string; method: PaymentMethod; amount: number; staffId: string; createdAt: number }
 /** Money a provider reported. `waiting` = on no bill yet. `repeats` = how often the same report came again. */
@@ -77,7 +87,7 @@ export interface Receipt {
 }
 export type Entity = "order" | "product" | "category" | "table" | "staff" | "business" | "money";
 export type OrderAction =
-  | "created" | "items_added" | "item_updated" | "sent" | "item_status" | "billing" | "discount" | "payment" | "paid" | "voided" | "delivery" | "payment_asked" | "payment_cancelled";
+  | "created" | "items_added" | "item_updated" | "sent" | "item_status" | "billing" | "discount" | "payment" | "paid" | "voided" | "delivery" | "promised" | "payment_asked" | "payment_cancelled";
 export interface ChangeEvent {
   seq: number; type: `${Entity}.upserted` | `${Entity}.deleted`; entity: Entity; id: string;
   action?: OrderAction; data: unknown | null; at: number;

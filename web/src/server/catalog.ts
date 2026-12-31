@@ -41,6 +41,8 @@ export const businessBody = z.object({
     areas: z.array(z.object({ name: text(40), fee: money })).min(1).max(100).refine((l) => unique(l, (a) => a.name), "two areas have the same name"),
     riders: z.array(z.object({ id, name: text(60), phone: optText(30) })).max(100).refine((l) => unique(l, (r) => r.id) && unique(l, (r) => r.name), "two riders have the same name"),
   }).nullish().transform((v) => (v === undefined ? undefined : v && JSON.stringify(v))),
+  /** Kitchen Pulse: minutes for every order, for every dish in the queue, and how wide the answer is. null = off. */
+  pulse: z.object({ base: z.number().min(0).max(90), per: z.number().min(0).max(15), spread: z.number().min(5).max(60) }).nullish().transform((v) => (v === undefined ? undefined : v && JSON.stringify(v))),
   name: text(100).optional(), tin: clearable(40), vrn: clearable(40), address: clearable(200), phone: clearable(40),
   receiptFooter: clearable(300), vatRatePercent: z.number().int().min(0).max(30).optional(),
   paymentMethods: z.array(z.enum(PAYMENT_METHODS)).min(1).max(PAYMENT_METHODS.length).refine((a) => new Set(a).size === a.length, "duplicate methods")
@@ -185,6 +187,7 @@ export function deleteStaff(biz: BizRow, actor: StaffRow, sid: string) {
 
 export function patchBusiness(biz: BizRow, b: z.infer<typeof businessBody>) {
   if (b.delivery && !VERTICALS[biz.vertical].orderTypes.includes("takeaway")) throw unprocessable("Deliveries are not available for this kind of business");
+  if (b.pulse && biz.vertical !== "restaurant") throw unprocessable("Kitchen times are not available for this kind of business");
   const cols = Object.entries(b).filter(([, v]) => v !== undefined);
   if (cols.length) run(`UPDATE businesses SET ${cols.map(([k]) => `${k} = ?`).join(", ")} WHERE id = ?`, ...cols.map(([, v]) => v as string | number | null), biz.id);
   const v = toBusiness(get("SELECT * FROM businesses WHERE id = ?", biz.id)!);

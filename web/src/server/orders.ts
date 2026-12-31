@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { PAYMENT_METHODS, type PayRequest, type Delivery, type DeliverySetup, type Order, type OrderAction, type OrderItem, type OrderStatus, type Payment, type PaymentMethod, type Receipt, type Role } from "../lib/types.ts";
+import { PAYMENT_METHODS, type PayRequest, type Promised, type Delivery, type DeliverySetup, type Order, type OrderAction, type OrderItem, type OrderStatus, type Payment, type PaymentMethod, type Receipt, type Role } from "../lib/types.ts";
 import { vatOf } from "../lib/money.ts";
 import { all, bool, emit, get, run } from "./db.ts";
 import { conflict, forbidden, notFound, unprocessable, id, money, optText, text } from "./http.ts";
@@ -39,7 +39,7 @@ export const discountBody = z.object({ amount: money, reason: optText(100) });
 // ---------- loading ----------
 const itemOf = (r: R): OrderItem => ({
   id: r.id as string, productId: r.productId as string, name: r.name as string, unitPrice: r.unitPrice as number, qty: r.qty as number,
-  note: opt(r.note), status: r.status as OrderItem["status"], voided: bool(r.voided), sentAt: opt(r.sentAt),
+  note: opt(r.note), status: r.status as OrderItem["status"], voided: bool(r.voided), sentAt: opt(r.sentAt), readyAt: opt(r.readyAt),
 });
 const payOf = (r: R): Payment => ({
   id: r.id as string, method: r.method as Payment["method"], amount: r.amount as number, reference: opt(r.reference),
@@ -57,6 +57,7 @@ function build(o: R): Order {
     total: o.total as number, vat: vatOf(o.total as number, rate), vatRatePercent: rate, paid: o.paid as number,
     createdAt: o.createdAt as number, updatedAt: o.updatedAt as number, closedAt: opt(o.closedAt), receiptNo: opt(o.receiptNo), voidReason: opt(o.voidReason),
     delivery: typeof o.delivery === "string" ? JSON.parse(o.delivery) as Delivery : undefined,
+    promise: typeof o.promise === "string" ? JSON.parse(o.promise) as Promised : undefined,
     requests: asked(o.id as string),
   };
 }
@@ -189,7 +190,7 @@ export function setDelivery(biz: BizRow, orderId: string, b: z.infer<typeof deli
   const name = b.customerName ?? (o.customerName as string), text = JSON.stringify(d);
   if (text === JSON.stringify(was) && name === o.customerName) return { order: loadOrder(biz.id, orderId)!, created: false };
   // Food that left is no longer the kitchen's.
-  if (b.step === "out") run("UPDATE order_items SET status = 'served' WHERE orderId = ? AND voided = 0", orderId);
+  if (b.step === "out") run("UPDATE order_items SET status = 'served', readyAt = CASE WHEN needsPrep = 1 THEN COALESCE(readyAt, ?) END WHERE orderId = ? AND voided = 0", now, orderId);
   run("UPDATE orders SET delivery = ?, customerName = ? WHERE id = ?", text, name, orderId);
   return { order: save(biz, orderId, "delivery", now), created: false };
 }
@@ -247,7 +248,7 @@ export function setItemStatus(biz: BizRow, staff: StaffRow, orderId: string, ite
   const cur = RANK[it.status as keyof typeof RANK];
   if (RANK[status] < cur) throw conflict("invalid_transition", `Item is already ${it.status}`);
   if (RANK[status] === cur) return { order: loadOrder(biz.id, orderId)!, created: false };
-  run("UPDATE order_items SET status = ? WHERE id = ?", status, itemId);
+  run("UPDATE order_items SET status = ?, readyAt = CASE WHEN ? THEN COALESCE(readyAt, ?) END WHERE id = ?", status, status !== "preparing" && bool(it.needsPrep) ? 1 : 0, now, itemId);
   return { order: save(biz, orderId, "item_status", now), created: false };
 }
 
