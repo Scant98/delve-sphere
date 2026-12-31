@@ -1,5 +1,5 @@
 "use client";
-import { useContext, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 import { eatDayStart } from "@/lib/client";
 import { formatTzs, vatOf } from "@/lib/money";
 import { balanceOf, canPay, cart, isManager, type CartLine } from "@/lib/pos/ops";
@@ -11,7 +11,7 @@ import { MethodBadges } from "../order-bits";
 import { useNow } from "../store";
 import { Badge, Button, cx } from "../ui";
 import { Composer, ItemBadge, TotalRows } from "./composer";
-import { Ask, AskText, BIG, Chip, engine, Icon, IconButton, Note, Say, useAge, useKept, usePos, useRun, useT, useTitle } from "./kit";
+import { Ask, AskText, BIG, Chip, engine, Icon, IconButton, keep, kept, Note, Say, screensOf, useAge, useKept, usePos, useRun, useT, useTitle } from "./kit";
 import { DiscountBox, PayBox, ReceiptBox, share } from "./pay";
 
 type Tab = "tab_to_pay" | "tab_new_sale" | "tab_today";
@@ -21,7 +21,8 @@ const TONE = { open: "teal", billing: "warn", paid: "neutral", void: "crit" } as
 export function Counter() {
   const t = useT(), v = usePos(), say = useContext(Say), retail = v.business!.vertical === "retail", now = useNow() + v.skew;
   const tabs: Tab[] = retail ? ["tab_new_sale", "tab_to_pay", "tab_today"] : ["tab_to_pay", "tab_new_sale", "tab_today"];
-  const [tab, setTab] = useState<Tab>(tabs[0]), [open, setOpen] = useState<string | null>(null), [paying, setPaying] = useKept<string | null>("paying", null);
+  const [tab, setTab] = useState<Tab>(() => (kept(screensOf() + "sale_first", false) ? "tab_new_sale" : tabs[0])), [open, setOpen] = useState<string | null>(null), [paying, setPaying] = useKept<string | null>("paying", null);
+  useEffect(() => keep(screensOf() + "sale_first", null), []);   // followed once
   const oldest = (a: Order, b: Order) => a.createdAt - b.createdAt;
   const toPay = [...v.orders.filter((o) => o.status === "billing").sort(oldest), ...v.orders.filter((o) => o.status === "open" && o.total > 0).sort(oldest)];
   const day = eatDayStart(now), today = v.orders.filter((o) => (o.status === "paid" || o.status === "void") && (o.closedAt ?? 0) >= day).sort((a, b) => (b.closedAt ?? 0) - (a.closedAt ?? 0));

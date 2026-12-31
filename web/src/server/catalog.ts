@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
-import { PAYMENT_METHODS, type Role } from "../lib/types.ts";
+import { MARK_KINDS, PAYMENT_METHODS, type Role } from "../lib/types.ts";
 import { all, bool, emit, get, run } from "./db.ts";
 import { conflict, forbidden, notFound, unprocessable, id, text, optText } from "./http.ts";
 import { revokeSessions, pinSchema, type BizRow, type StaffRow } from "./auth.ts";
@@ -25,6 +25,9 @@ export const tableBody = z.object({ name: text(30), seats: z.number().int().min(
 export const layoutBody = z.object({
   tables: z.array(z.object({ id, name: text(30), seats: z.number().int().min(1).max(200), zone: optText(40), ...layoutFields })).max(300),
   remove: z.array(id).max(300).default([]),
+  /** The whole list of landmarks; left out = unchanged. */
+  marks: z.array(z.object({ id, kind: z.enum(MARK_KINDS), zone: optText(40), x: z.number().int().min(0).max(6000), y: z.number().int().min(0).max(6000), w: z.number().int().min(20).max(2000), h: z.number().int().min(20).max(2000) })).max(40)
+    .refine((m) => new Set(m.map((x) => x.id)).size === m.length, "duplicate landmarks").optional(),
 }).refine((b) => new Set([...b.tables.map((t) => t.id), ...b.remove]).size === b.tables.length + b.remove.length, "duplicate tables");
 export const staffBody = z.object({
   name: text(60), username: z.string().trim().toLowerCase().regex(/^[a-z0-9._-]{3,32}$/, "username: 3-32 chars a-z 0-9 . _ -"),
@@ -119,6 +122,10 @@ export function putLayout(biz: BizRow, b: z.infer<typeof layoutBody>) {
     const t = mine("dining_tables", tid, biz);
     if (busy(tid)) throw stop(t.name as string);
     if (!t.archived) deleteTable(biz, tid);
+  }
+  if (b.marks) {
+    run("UPDATE businesses SET floorMarks = ? WHERE id = ?", JSON.stringify(b.marks), biz.id);
+    emit(biz.id, "business", biz.id, toBusiness(get("SELECT * FROM businesses WHERE id = ?", biz.id)!));
   }
   return b.tables.map(({ id: tid, ...t }) => {
     const ex = owned("dining_tables", tid, biz);

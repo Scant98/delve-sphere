@@ -15,11 +15,16 @@ export interface Business {
   timezone: "Africa/Dar_es_Salaam"; vatRatePercent: number;
   tin?: string; vrn?: string; address?: string; phone?: string; receiptFooter?: string;
   modules: Module[];
+  floor?: FloorMark[];               // landmarks of the floor plan; absent = none were ever drawn
   paymentMethods: PaymentMethod[];   // enabled channels, display order; never empty
 }
 export interface Staff { id: string; name: string; username: string; role: Role; active: boolean }
 export interface Category { id: string; name: string; sort: number }
 export interface Product { id: string; categoryId: string; name: string; price: number; available: boolean; needsPrep: boolean; picture?: string }
+export const MARK_KINDS = ["counter", "bar", "kitchen", "entrance", "restroom"] as const;
+export type MarkKind = (typeof MARK_KINDS)[number];
+/** Something fixed in the room that helps people find their way. x and y are its middle, all in cm. It has nothing to do with orders. */
+export interface FloorMark { id: string; kind: MarkKind; zone?: string; x: number; y: number; w: number; h: number }
 export type TableShape = "round" | "square" | "rect";
 export interface Table {
   id: string; name: string; seats: number; zone?: string; active: boolean;

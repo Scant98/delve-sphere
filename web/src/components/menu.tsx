@@ -1,7 +1,7 @@
 "use client";
 import "./white.css";
 import Image from "next/image";
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { Category, Product } from "@/lib/types";
 import { api, ApiRequestError, errMsg, uuid } from "@/lib/client";
 import { dishPhoto, ownPhoto } from "@/lib/dish-photos";
@@ -9,6 +9,7 @@ import { formatTzs } from "@/lib/money";
 import { isManager } from "@/lib/pos/ops";
 import { shrinkPhoto } from "@/lib/shrink-photo";
 import { Icon, setLang, useLang, useT } from "./pos/kit";
+import { Sheet } from "./sheet";
 import { useStore } from "./store";
 import { Button, Confirm, cx, Empty, Field, Input, Modal, Notice, PageHeader, Select, Toggle } from "./ui";
 
@@ -178,19 +179,6 @@ function PickPhoto({ label, busy, onPick }: { label: string; busy: boolean; onPi
     </>
   );
 }
-function Sheet({ label, onClose, children }: { label: string; onClose: () => void; children: ReactNode }) {
-  const t = useT();
-  return (
-    <dialog ref={(d) => { if (d && !d.open) d.showModal(); }} aria-label={label} onCancel={(e) => { e.preventDefault(); onClose(); }} onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
-      className="white fixed inset-x-0 top-auto bottom-0 m-0 max-h-[88dvh] w-full max-w-none overflow-y-auto rounded-t-3xl p-0 text-mist sm:inset-y-4 sm:right-4 sm:left-auto sm:max-h-none sm:w-[24rem] sm:rounded-3xl shadow-2xl">
-      <div className="relative p-5">
-        {children}
-        <Button onClick={onClose} aria-label={t("mn_close")} className="absolute top-3 right-3 w-11 rounded-full bg-surface px-0">✕</Button>
-      </div>
-    </dialog>
-  );
-}
-
 function ProductForm({ initial, cats, onClose }: { initial: Partial<Product>; cats: Category[]; onClose: () => void }) {
   const t = useT(), [name, setName] = useState(initial.name ?? ""), [categoryId, setCategoryId] = useState(initial.categoryId ?? cats[0]?.id ?? ""), [price, setPrice] = useState(initial.price != null ? String(initial.price) : "");
   const [available, setAvailable] = useState(initial.available ?? true), [needsPrep, setNeedsPrep] = useState(initial.needsPrep ?? true);

@@ -2,9 +2,9 @@
 const KEEP = "delve-pos-1", PAGE = "/pos", LIST = "/pos?files";
 const EXTRA = ["/delve-mark.png", "/delve-wordmark.png", "/pos.webmanifest", "/pos/icon-192.png"];
 
-// Dish photographs (public/menu/small) have their own place: a photograph that fails to load must never stop the page from being saved. New picture, same name: raise the number.
-const PICS = "delve-dish-1", DISHES = ["cappuccino", "chai-ya-maziwa", "chips-kuku", "juisi-ya-embe", "maji", "mishkaki", "pilau-nyama", "samaki-choma", "samaki-wa-kupaka", "soda", "ugali-nyama-choma", "wali-maharage"].map((n) => `/menu/small/${n}.webp`);
-const savePics = async () => { const c = await caches.open(PICS); await Promise.all(DISHES.map(async (u) => { if (!(await c.match(u))) await c.add(u).catch(() => {}); })); };
+// Dish photographs (public/menu/small) and the furniture (public/floor) have their own place: a photograph that fails to load must never stop the page from being saved. New picture, same name: raise the number.
+const PICS = "delve-dish-1", DISHES = ["cappuccino", "chai-ya-maziwa", "chips-kuku", "juisi-ya-embe", "maji", "mishkaki", "pilau-nyama", "samaki-choma", "samaki-wa-kupaka", "soda", "ugali-nyama-choma", "wali-maharage"].map((n) => `/menu/small/${n}.webp`), FLOOR = ["/floor/floor-oak.webp", "/floor/delve-table-round-2.webp", "/floor/delve-table-square-4.webp", "/floor/delve-table-rectangle-6.webp"], KEPT = [...DISHES, ...FLOOR];
+const savePics = async () => { const c = await caches.open(PICS); await Promise.all(KEPT.map(async (u) => { if (!(await c.match(u))) await c.add(u).catch(() => {}); })); };
 
 // A business's own photographs. The address changes with every new one, so a kept copy is never out of date; the oldest make room.
 const OWN = "delve-own-dish-1", MOST = 400, isOwn = (u) => /^\/api\/v1\/products\/[^/]+\/picture$/.test(u.pathname) && u.searchParams.has("v") && u.searchParams.get("size") === "small";
@@ -61,7 +61,7 @@ self.addEventListener("fetch", (e) => {
       if (!kept) return net;
       return Promise.race([net.then((r) => (r.status >= 500 ? kept : r)).catch(() => kept), new Promise((ok) => setTimeout(() => ok(kept), 4000))]);
     })());
-  } else if (DISHES.includes(url.pathname)) {
+  } else if (KEPT.includes(url.pathname)) {
     e.respondWith((async () => {
       const c = await caches.open(PICS), kept = await c.match(url.pathname);
       if (kept) return kept;

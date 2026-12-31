@@ -54,6 +54,8 @@ function reduce(s: Data, a: Action): Data {
 interface Ctx extends Data {
   me: Staff | null;
   conn: Conn;
+  /** When the live stream was lost; what is shown is as old as this. */
+  lostAt: number | null;
   error: string | null;
   forbidden: boolean;
   paused: boolean;
@@ -72,6 +74,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [data, dispatch] = useReducer(reduce, EMPTY);
   const [me, setMe] = useState<Staff | null>(null);
   const [conn, setConn] = useState<Conn>("connecting");
+  const [lostAt, setLostAt] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [forbidden, setForbidden] = useState(false);
   const [paused, setPaused] = useState(false);
@@ -88,12 +91,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       es?.close();
       const src = new EventSource(`/api/v1/events?since=${since}`);
       es = src;
-      src.onopen = () => setConn("live");
+      src.onopen = () => { setConn("live"); setLostAt(null); };
       src.addEventListener("change", (m) => {
         try { dispatch({ t: "event", e: JSON.parse((m as MessageEvent<string>).data) as ChangeEvent }); } catch { /* ignore malformed */ }
       });
       src.onerror = () => {
-        setConn("reconnecting");
+        setConn("reconnecting"); setLostAt((x) => x ?? Date.now());
         // CLOSED = fatal (e.g. 410 gone or 401): browser will not retry -> re-snapshot.
         if (src.readyState === EventSource.CLOSED && !dead) {
           src.close();
@@ -126,8 +129,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     // Any request can be the one that learns the business was switched off. Keep asking, and carry on when it is back.
     const onPaused = () => { es?.close(); setPaused(true); again(); };
     window.addEventListener(PAUSED, onPaused);
+    // A stream over a lost network can look open for minutes. The device knows sooner; when it is back, start again from a fresh snapshot.
+    const onOffline = () => { setConn("reconnecting"); setLostAt((x) => x ?? Date.now()); };
+    window.addEventListener("offline", onOffline); window.addEventListener("online", load);
     load();
-    return () => { dead = true; window.removeEventListener(PAUSED, onPaused); es?.close(); clearTimeout(timer); };
+    return () => { dead = true; window.removeEventListener(PAUSED, onPaused); window.removeEventListener("offline", onOffline); window.removeEventListener("online", load); es?.close(); clearTimeout(timer); };
   }, [router, attempt]);
 
   const logout = useCallback(async () => {
@@ -136,7 +142,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, [router]);
   const retry = useCallback(() => { setError(null); setAttempt((n) => n + 1); }, []);
 
-  const value = useMemo<Ctx>(() => ({ ...data, me, conn, error, forbidden, paused, logout, retry }), [data, me, conn, error, forbidden, paused, logout, retry]);
+  const value = useMemo<Ctx>(() => ({ ...data, me, conn, lostAt, error, forbidden, paused, logout, retry }), [data, me, conn, lostAt, error, forbidden, paused, logout, retry]);
   return <StoreCtx.Provider value={value}><Dishes.Provider value={data.products}>{children}</Dishes.Provider></StoreCtx.Provider>;
 }
 
