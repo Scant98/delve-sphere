@@ -124,7 +124,7 @@ export function deleteStaff(biz: BizRow, actor: StaffRow, sid: string) {
   emit(biz.id, "staff", sid, toStaff(get("SELECT * FROM staff WHERE id = ?", sid)!));
 }
 
-export function patchBusiness(biz: BizRow, b: z.infer<typeof businessBody>) {
+export function patchBusiness(biz: BizRow, b: Partial<z.infer<typeof businessBody>>) {
   const cols = Object.entries(b).filter(([, v]) => v !== undefined);
   if (cols.length) run(`UPDATE businesses SET ${cols.map(([k]) => `${k} = ?`).join(", ")} WHERE id = ?`, ...cols.map(([, v]) => v as string | number | null), biz.id);
   const v = toBusiness(get("SELECT * FROM businesses WHERE id = ?", biz.id)!);

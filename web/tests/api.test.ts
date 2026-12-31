@@ -733,6 +733,7 @@ describe("kitchen bell (business.kitchenScreen, owner only)", () => {
       const o = await newOrder(api, A, A.waiter, [item(A, "Pilau")]);
       ok(await api.post(`/orders/${o.id}/send`, A.waiter, {}));
       const iid = o.items[0].id;
+      err(await api.post(`/orders/${o.id}/items/${iid}/status`, A.kitchen, { status: "preparing" }), 409, "kitchen_screen_off");
       ok(await api.post(`/orders/${o.id}/items/${iid}/status`, A.waiter, { status: "served" }));
       assert.equal((await api.get(`/orders/${o.id}`, A.owner)).body.items.find((i: any) => i.id === iid).status, "served");
     } finally {

@@ -172,6 +172,7 @@ export function setItemStatus(biz: BizRow, staff: StaffRow, orderId: string, ite
   const kitchenSide = status !== "served";
   const allowed: Role[] = kitchenSide ? ["kitchen", "manager", "owner"] : ["waiter", "cashier", "manager", "owner"];
   if (!allowed.includes(staff.role)) throw forbidden();
+  if (kitchenSide && biz.kitchenScreen === 0) throw conflict("kitchen_screen_off", "The kitchen screen is off; the waiter marks food served");
   if (mustOrder(biz, orderId).status === "void") throw conflict("order_closed", "Order was voided");   // paid first, cooked after: takeaway and counter
   const it = get("SELECT * FROM order_items WHERE id = ? AND orderId = ?", itemId, orderId);
   if (!it) throw notFound("Item");

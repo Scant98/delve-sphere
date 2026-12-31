@@ -74,7 +74,7 @@ export const ItemBadge = ({ s }: { s: OrderItem["status"] }) => { const t = useT
 const RANK = { ready: 0, preparing: 1, new: 2, served: 3, draft: 4 };
 
 function Lines({ lines, canVoidSent, actions }: { lines: OrderItem[]; canVoidSent?: boolean; actions: Actions }) {
-  const bell = !usePos().business?.kitchenScreen;
+  const bell = usePos().business?.kitchenScreen === false;   // a cache from before the setting existed means the screen is on
   const t = useT(), [noteOf, setNoteOf] = useState<OrderItem | null>(null), [voidOf, setVoidOf] = useState<OrderItem | null>(null);
   const drafts = lines.filter((l) => l.status === "draft"), sent = lines.filter((l) => l.status !== "draft").sort((a, b) => RANK[a.status] - RANK[b.status]), ready = sent.filter((l) => l.status === "ready");
   return (

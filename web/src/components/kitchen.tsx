@@ -48,6 +48,12 @@ export function KitchenView() {
       .filter((t) => t.items.length > 0)
       .sort((a, b) => a.since - b.since);
 
+  if (s.business && s.business.kitchenScreen === false) return (
+    <>
+      <PageHeader title="Kitchen" sub="" />
+      <p className="text-signal">The kitchen screen is off. The kitchen rings the bell and the waiter marks food served. The owner can change this in Settings.</p>
+    </>
+  );
   return (
     <>
       <PageHeader title="Kitchen" sub="Items sent to the kitchen, oldest first" actions={

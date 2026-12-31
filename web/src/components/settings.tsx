@@ -21,7 +21,7 @@ export function SettingsView() {
           <ThemePicker />
         </Card>
         <BusinessForm key={s.business.id} b={s.business} />
-        <KitchenScreen on={s.business.kitchenScreen} owner={s.me?.role === "owner"} />
+        {s.business.vertical === "restaurant" && <KitchenScreen on={s.business.kitchenScreen !== false} owner={s.me?.role === "owner"} />}
         <PaymentChannels enabled={s.business.paymentMethods ?? [...PAYMENT_METHODS]} />
         <Webhooks />
       </div>
