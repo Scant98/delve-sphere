@@ -332,4 +332,8 @@ CREATE TABLE product_pictures (
   data BLOB NOT NULL, small BLOB NOT NULL, createdAt INTEGER NOT NULL
 );
 `,
+  // v10: landmarks of the floor plan (counter, bar, kitchen, entrance, toilets) as a JSON list; NULL = none drawn yet.
+  `
+ALTER TABLE businesses ADD COLUMN floorMarks TEXT;
+`,
 ];

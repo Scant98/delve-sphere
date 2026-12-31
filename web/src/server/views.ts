@@ -1,4 +1,4 @@
-import { PAYMENT_METHODS, type Business, type Category, type PaymentMethod, type Product, type Staff, type Table } from "../lib/types.ts";
+import { PAYMENT_METHODS, type Business, type Category, type FloorMark, type PaymentMethod, type Product, type Staff, type Table } from "../lib/types.ts";
 import { VERTICALS } from "./verticals.ts";
 import { bool } from "./db.ts";
 
@@ -19,6 +19,7 @@ export const toBusiness = (r: R): Business => ({
   tin: opt(r.tin), vrn: opt(r.vrn), address: opt(r.address), phone: opt(r.phone), receiptFooter: opt(r.receiptFooter),
   modules: VERTICALS[r.vertical as Business["vertical"]].modules,
   paymentMethods: enabledMethods(r.paymentMethods),
+  floor: typeof r.floorMarks === "string" ? JSON.parse(r.floorMarks) as FloorMark[] : undefined,
 });
 export const toStaff = (row: object): Staff => {
   const r = row as R;

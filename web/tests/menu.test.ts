@@ -20,6 +20,7 @@ it("has a small copy of every photograph, and the till keeps them all for offlin
   const dir = (p: string) => readdirSync(new URL(p, import.meta.url)).filter((f) => f.endsWith(".webp")).sort(), full = dir("../public/menu/"), sw = readFileSync(new URL("../public/pos-sw.js", import.meta.url), "utf8");
   assert.deepEqual(dir("../public/menu/small/"), full);
   assert.deepEqual((JSON.parse(/DISHES = (\[.*?\])/.exec(sw)![1]) as string[]).map((n) => `${n}.webp`).sort(), full);
+  for (const f of JSON.parse(/FLOOR = (\[.*?\])/.exec(sw)![1]) as string[]) assert.ok(existsSync(new URL(`../public${f}`, import.meta.url)), f);
   assert.equal(dishPhotoSmall("Pilau"), "/menu/small/pilau-nyama.webp"); assert.equal(dishPhotoSmall("Serengeti"), undefined);
 });
 it("a business's own photograph has an address that changes with every new one", () => {

@@ -38,13 +38,18 @@ export function useKept<V>(key: string, empty: V) {
 }
 /**
  * Opens the till at what a back-office page asked for: /pos?table=<id> (its order, or a new one), &new=1 (another check), ?order=<id>, ?pay=<id>.
+ * /pos?sale=1 opens a new counter sale, without a table.
  * It only sets which screen the till shows, so a wrong or old link can never change an order. False when an unsent order is in the way.
  */
 export function followLink(role: Role, modules: Module[]): boolean {
   if (typeof window === "undefined") return true;
   const q = new URLSearchParams(location.search), table = q.get("table"), order = q.get("order"), pay = q.get("pay");
-  if (!table && !order && !pay) return true;
   const boss = role === "owner" || role === "manager", v = engine().view(), at = mine() + "at";
+  if (q.has("sale")) {
+    if (modules.includes("counter") && (boss || role === "cashier")) { keep(mine() + "module", "counter"); keep(mine() + "sale_first", true); }
+    return true;
+  }
+  if (!table && !order && !pay) return true;
   if (pay) {
     if (modules.includes("counter") && (boss || role === "cashier")) { keep(mine() + "module", "counter"); keep(mine() + "paying", pay); }
     return true;

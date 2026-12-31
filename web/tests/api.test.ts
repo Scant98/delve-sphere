@@ -577,6 +577,15 @@ describe("catalog, business settings, reports", () => {
     now = await tables();
     assert.ok(!now.some((x) => x.name === "Changed")); assert.equal(now.find((x) => x.id === c.id).x, 500);
     // bad input and other businesses
+    // landmarks: the whole list, left alone when it is not sent, live for everybody, and nobody else's
+    const mark = { id: uuid(), kind: "counter", zone: "Roof", x: 500, y: 100, w: 260, h: 70 }, floor = async (who = t.waiter) => (await api.get("/snapshot", who)).body.business.floor, seq = (await api.get("/snapshot", t.waiter)).body.seq;
+    assert.equal(await floor(), undefined);
+    ok(await api.put("/tables/layout", t.manager, { tables: [], marks: [mark] })); assert.deepEqual(await floor(), [mark]);
+    assert.ok((await api.get(`/events?since=${seq}&format=json`, t.waiter)).body.events.some((e: any) => e.type === "business.upserted" && e.data.floor?.[0].id === mark.id));
+    ok(await api.put("/tables/layout", t.manager, { tables: [] })); ok(await api.patch("/business", t.owner, { phone: "0700" })); assert.deepEqual(await floor(), [mark]); assert.equal(await floor(other.manager), undefined);
+    for (const bad of [{ ...mark, kind: "pool" }, { ...mark, w: 5 }, { ...mark, x: -1 }]) err(await api.put("/tables/layout", t.manager, { tables: [], marks: [bad] }), 400, "invalid");
+    err(await api.put("/tables/layout", t.manager, { tables: [], marks: [mark, mark] }), 400, "invalid"); err(await api.put("/tables/layout", t.waiter, { tables: [], marks: [] }), 403, "forbidden");
+    ok(await api.put("/tables/layout", t.manager, { tables: [], marks: [] })); assert.deepEqual(await floor(), []);
     err(await api.put("/tables/layout", t.manager, { tables: [row(a, { rotation: 45 })] }), 400, "invalid");
     err(await api.put("/tables/layout", t.manager, { tables: [row(a, { x: -5, y: 1 })] }), 400, "invalid");
     err(await api.put("/tables/layout", t.manager, { tables: [row(a)], remove: [a.id] }), 400, "invalid");

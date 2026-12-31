@@ -3,6 +3,11 @@ import { useState } from "react";
 import { formatTzs, vatOf } from "@/lib/money";
 import { cart, drafts, isClosed, isManager, type CartLine } from "@/lib/pos/ops";
 import type { Order, OrderType, Table } from "@/lib/types";
+import "../white.css";
+import "../floor/floor.css";
+import { arrange, markToPlaced } from "@/lib/floor";
+import { FloorCanvas } from "../floor/canvas";
+import { tablesNow } from "../floor/state";
 import { useNow } from "../store";
 import { Badge, Button, cx, Modal } from "../ui";
 import { uuid } from "@/lib/client";
@@ -39,7 +44,7 @@ export function Waiter() {
 }
 
 function Floor({ onTable, onOrder, onTakeaway }: { onTable: (t: Table, open: Order[]) => void; onOrder: (o: Order) => void; onTakeaway: () => void }) {
-  const t = useT(), v = usePos(), age = useAge(), now = useNow() + v.skew, open = v.orders.filter(live);
+  const t = useT(), v = usePos(), age = useAge(), now = useNow() + v.skew, open = v.orders.filter(live), [view, setView] = useKept<"plan" | "cards">("floor_view", "plan"), [area, setArea] = useState<string | null>(null);
   const tables = v.tables.filter((x) => x.active || open.some((o) => o.tableId === x.id)), zones = [...new Set(tables.map((x) => x.zone || ""))].sort((a, b) => (a ? 0 : 1) - (b ? 0 : 1) || a.localeCompare(b));
   const loose = open.filter((o) => !o.tableId && o.type === "takeaway").sort((a, b) => a.createdAt - b.createdAt);
   const ready = [...tables.filter((x) => open.some((o) => o.tableId === x.id && readyIn(o))).map((x) => x.name), ...loose.filter(readyIn).map((o) => t("order_short", o.number || "–"))];
@@ -57,14 +62,23 @@ function Floor({ onTable, onOrder, onTakeaway }: { onTable: (t: Table, open: Ord
       </li>
     );
   };
+  // The plan needs a room somebody has laid out; without one the cards are clearer.
+  const drawn = tables.some((x) => x.x != null), plan = drawn && view === "plan", at = area !== null && zones.includes(area) ? area : zones[0] ?? "", marks = (v.business?.floor ?? []).map(markToPlaced);
+  const room = plan ? [...arrange(tables.filter((x) => (x.zone || "") === at), marks.filter((m) => (m.zone || "") === at)), ...marks.filter((m) => (m.zone || "") === at)] : [];
   const grid = "grid grid-cols-[repeat(auto-fill,minmax(9.25rem,1fr))] gap-2.5";
   return (
     <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
       <div className="mx-auto max-w-7xl space-y-3 px-3 pt-3 pb-8">
-        <div className="flex items-center justify-between gap-3"><h1 className="text-2xl font-semibold">{t("floor_title")}</h1><Button className="min-h-12" onClick={onTakeaway}><Icon d="plus" className="size-5" />{t("action_new_takeaway")}</Button></div>
+        <div className="flex items-center justify-between gap-3"><h1 className="text-2xl font-semibold">{t("floor_title")}</h1>{drawn && <Button className="mr-auto min-h-12" onClick={() => setView(plan ? "cards" : "plan")}>{t(plan ? "fp_list" : "fp_plan")}</Button>}<Button className="min-h-12" onClick={onTakeaway}><Icon d="plus" className="size-5" />{t("action_new_takeaway")}</Button></div>
         {ready.length > 0 && <p role="status" className="rounded-xl bg-teal px-4 py-3 font-semibold text-on-accent">{t("floor_ready_banner", ready.join(", "))}</p>}
         {!tables.length && !loose.length && <Note>{t("floor_no_tables")}</Note>}
-        {zones.map((z) => (
+        {plan && (
+          <section className="white overflow-hidden rounded-2xl border border-line" aria-label={t("fp_plan")}>
+            {zones.length > 1 && <div role="tablist" aria-label={t("fp_areas")} className="flex overflow-x-auto border-b border-line p-1.5">{zones.map((z) => { const n = tables.filter((x) => (x.zone || "") === z); return <button key={z} type="button" role="tab" aria-selected={z === at} onClick={() => setArea(z)} className={cx("inline-flex min-h-12 items-center gap-2 rounded-xl px-4 font-medium whitespace-nowrap", z === at ? "fp-metal" : "text-signal")}>{z || t("zone_other")}<span className="tnum font-normal">{n.filter((x) => open.some((o) => o.tableId === x.id)).length}/{n.length}</span></button>; })}</div>}
+            <div className="h-[max(22rem,calc(100dvh-17rem))]"><FloorCanvas key={at} tables={room} now={tablesNow(room, open)} clock={now} label={t("fp_plan_label", at || t("zone_other"))} stale={v.conn === "offline"} selected={null} onSelect={(id) => { const x = tables.find((y) => y.id === id); if (x) onTable(x, open.filter((o) => o.tableId === x.id)); }} /></div>
+          </section>
+        )}
+        {!plan && zones.map((z) => (
           <section key={z}><h2 className="mb-2 font-medium text-signal">{z || t("zone_other")}</h2>
             <ul className={grid}>{tables.filter((x) => (x.zone || "") === z).map((x) => { const l = open.filter((o) => o.tableId === x.id); return card(x.id, x.name, x.seats ? t("seats", x.seats) : null, l, () => onTable(x, l)); })}</ul></section>
         ))}

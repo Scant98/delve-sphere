@@ -1,8 +1,12 @@
 // Floor-plan geometry, in centimetres. No React here, so the rules can be tested on their own.
-import type { Table, TableShape } from "./types.ts";
+import type { FloorMark, MarkKind, Table, TableShape } from "./types.ts";
 
-export type Placed = Table & { x: number; y: number };
 export interface Size { w: number; h: number }
+/** Something with a place on the floor: a table, or a landmark dressed as one (`mark`, with its own size), so both move, turn and make room by the same rules. */
+export type Placed = Table & { x: number; y: number; mark?: MarkKind; box?: Size };
+export const MARK_SIZE: Record<MarkKind, Size> = { counter: { w: 260, h: 70 }, bar: { w: 300, h: 70 }, kitchen: { w: 260, h: 150 }, entrance: { w: 130, h: 50 }, restroom: { w: 150, h: 130 } };
+export const markToPlaced = (m: FloorMark): Placed => ({ id: m.id, name: m.kind, seats: 0, active: true, zone: m.zone || undefined, x: m.x, y: m.y, mark: m.kind, box: { w: m.w, h: m.h } });
+export const placedToMark = (p: Placed): FloorMark => ({ id: p.id, kind: p.mark!, zone: p.zone || undefined, x: p.x, y: p.y, w: p.box!.w, h: p.box!.h });
 export interface Piece extends Size { shape: TableShape; top: Size; art?: string }   // w/h include the chairs, before turning
 
 /** The three photographed sets. One chair is 55 cm wide in all of them, so they stay in proportion to each other. */
@@ -24,7 +28,8 @@ export function pieceOf(t: Pick<Table, "seats" | "shape">): Piece {
   return { shape, top, w: top.w + 70, h: top.h + 70 };   // room to sit all round
 }
 /** Space on the floor once turned. */
-export function footOf(t: Pick<Table, "seats" | "shape" | "rotation">): Size {
+export function footOf(t: Pick<Placed, "seats" | "shape" | "rotation" | "box">): Size {
+  if (t.box) return t.box;
   const p = pieceOf(t);
   return (t.rotation ?? 0) % 180 ? { w: p.h, h: p.w } : { w: p.w, h: p.h };
 }
@@ -51,10 +56,23 @@ export function findPlace(t: Table, others: Placed[], width = 1000): Placed {
       if (y > LIMIT || !others.some((o) => hits(p, o, 45))) return p;
     }
 }
+/** The closest free spot to where it is now, for something that was turned or made larger. Falls back to the first free place. */
+export function nearest(t: Placed, others: Placed[]): Placed {
+  if (!clashes(t, others)) return t;
+  for (let r = 10; r <= 700; r += 10) {
+    let best: Placed | undefined, far = Infinity;
+    for (let i = 0; i < 24; i++) {
+      const p = hold({ ...t, x: t.x + r * Math.cos((i * Math.PI) / 12), y: t.y + r * Math.sin((i * Math.PI) / 12) }), d = Math.hypot(p.x - t.x, p.y - t.y);
+      if (d < far && !clashes(p, others)) { best = p; far = d; }
+    }
+    if (best) return best;
+  }
+  return findPlace(t, others);
+}
 /** Every table of one zone with a position. Tables nobody has placed yet are set out in rows; saved ones never move. */
-export function arrange(tables: Table[]): Placed[] {
+export function arrange(tables: Table[], around: Placed[] = []): Placed[] {
   const done = tables.filter(isPlaced);
-  for (const t of tables.filter((x) => !isPlaced(x)).sort(byName)) done.push(findPlace(t, done));
+  for (const t of tables.filter((x) => !isPlaced(x)).sort(byName)) done.push(findPlace(t, [...done, ...around]));
   return done.sort(byName);
 }
 /** The room is as large as its tables need, and never tiny. The editor asks for a larger one, so there is floor to move into. */

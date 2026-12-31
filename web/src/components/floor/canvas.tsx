@@ -4,11 +4,15 @@
 import Image from "next/image";
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { clashes, footOf, hold, pieceOf, roomOf, snap, type Guides, type Placed } from "@/lib/floor";
+import { formatTzs } from "@/lib/money";
 import { cx } from "../ui";
 import { useAge, useT } from "../pos/kit";
 import { FREE, StateIcon, type TableNow, type TableStatus } from "./state";
 
-const TAP = 46, PAD = 14, MAX = 2.6, EASY = 0.56;   // EASY: below this, tables are too small to tap in a hurry
+/** What the second line on a table says. The name and the state icon are always there. */
+export type Show = "status" | "time" | "bill";
+const figure = (n: number) => formatTzs(n).replace(/^TZS\s*/, "");
+const TAP = 46, PAD = 14, FOOT = 62, MAX = 2.6, EASY = 0.56;   // EASY: below this, tables are too small to tap in a hurry
 interface View { k: number; x: number; y: number }
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
@@ -27,13 +31,15 @@ function useSize() {
 export interface CanvasProps {
   tables: Placed[]; now: Map<string, TableNow>; clock: number; label: string;
   selected: string | null; onSelect: (id: string | null) => void;
-  only?: TableStatus | "ready" | null;
+  only?: TableStatus | "ready" | null; show?: Show; onShow?: (s: Show) => void;
+  /** Not connected: what is drawn may be out of date. */
+  stale?: boolean;
   /** Editing: which tables may move, and what happens when one does. */
   edit?: { locked: (id: string) => boolean; bad: (id: string) => boolean; onMove: (t: Placed) => void; onTurn: (id: string) => void; onRefuse: () => void };
   panel?: ReactNode;
 }
 
-export function FloorCanvas({ tables, now, clock, label, selected, onSelect, only, edit, panel }: CanvasProps) {
+export function FloorCanvas({ tables, now, clock, label, selected, onSelect, only, show = "status", onShow, stale, edit, panel }: CanvasProps) {
   const t = useT(), age = useAge(), [box, size] = useSize(), [panelBox, panelSize] = useSize();
   const el = useRef<HTMLDivElement | null>(null);
   const [own, setOwn] = useState<View | "all" | null>(null);   // null = a comfortable start, "all" = the whole room, otherwise where the person went
@@ -41,8 +47,8 @@ export function FloorCanvas({ tables, now, clock, label, selected, onSelect, onl
   const grab = useRef<{ id: string; px: number; py: number; from: Placed; moved: boolean; last?: { at: Placed; bad: boolean } } | null>(null);
   const pan = useRef<{ px: number; py: number; from: View; moved: boolean } | null>(null);
   const room = roomOf(tables, edit && { w: 1000, h: 560 });
-  const fitK = size.w ? Math.min((size.w - PAD * 2) / room.w, (size.h - PAD * 2) / room.h, 1.5) : 0;
-  const fit: View = { k: fitK, x: (size.w - room.w * fitK) / 2, y: (size.h - room.h * fitK) / 2 };
+  const fitK = size.w ? Math.min((size.w - PAD * 2) / room.w, (size.h - PAD - FOOT) / room.h, 1.5) : 0;   // FOOT: the floating controls never cover the room
+  const fit: View = { k: fitK, x: (size.w - room.w * fitK) / 2, y: PAD + (size.h - PAD - FOOT - room.h * fitK) / 2 };
   // A small screen starts at the top left at a size that is easy to tap, and slides; everywhere else the whole room fits.
   const start: View = fitK && fitK < EASY * 0.8 ? { k: EASY, x: room.w * EASY < size.w ? (size.w - room.w * EASY) / 2 : PAD / 2, y: PAD / 2 } : fit;
   const base = own === "all" ? fit : own ?? start, ready = size.w > 0, loose = base.k > fitK * 1.001;
@@ -114,7 +120,7 @@ export function FloorCanvas({ tables, now, clock, label, selected, onSelect, onl
   return (
     <div
       ref={(n) => { el.current = n; return box(n); }} role="group" aria-label={label}
-      className={cx("fp-box relative h-full min-h-0 overflow-hidden", loose && "fp-free")}
+      className={cx("fp-box relative h-full min-h-0 overflow-hidden", loose && "fp-free", stale && "fp-stale")}
       onPointerDown={(e) => { if (e.button || (e.target as HTMLElement).closest("button,[data-panel]")) return; if (loose) e.currentTarget.setPointerCapture(e.pointerId); pan.current = { px: e.clientX, py: e.clientY, from: base, moved: false }; }}
       onPointerMove={(e) => {
         const p = pan.current; if (!p) return;
@@ -128,6 +134,7 @@ export function FloorCanvas({ tables, now, clock, label, selected, onSelect, onl
         <div className={cx("fp-world", glide && !(own && own !== "all") && "fp-glide")} style={{ width: room.w, height: room.h, transform: `translate(${v.x}px, ${v.y}px) scale(${v.k})` }} aria-hidden="true">
           <div className="fp-floor" />
           {shown.map((x) => {
+            if (x.mark) return <div key={x.id} data-mark={x.mark} className={cx("fp-mark", `fp-${x.mark}`, drag?.at.id === x.id && "fp-up")} style={{ left: x.x, top: x.y, width: x.box!.w, height: x.box!.h }}><i /></div>;
             const p = pieceOf(x);
             return (
               <div key={x.id} data-set={x.id} className={cx("fp-set", drag?.at.id === x.id && "fp-up", only && !matches(now.get(x.id) ?? FREE, only) && "fp-dim")} style={{ left: x.x, top: x.y, width: p.w, height: p.h }}>
@@ -141,34 +148,41 @@ export function FloorCanvas({ tables, now, clock, label, selected, onSelect, onl
           {drag?.guides.y != null && <div className="fp-guide" style={{ top: drag.guides.y, left: 0, height: 1.5 / v.k, width: room.w }} />}
         </div>
         {shown.map((x) => {
-          const f = footOf(x), p = pieceOf(x), is = now.get(x.id) ?? FREE, w = Math.max(TAP, f.w * v.k), h = Math.max(TAP, f.h * v.k), locked = !!edit?.locked(x.id), roomy = Math.min(p.top.w, p.top.h) * v.k >= 74, tight = f.w * v.k < 74;
+          if (x.mark && !edit) return <span key={x.id} className={cx("fp-sign", glide && !(own && own !== "all") && "fp-glide")} style={{ left: v.x + x.x * v.k, top: v.y + x.y * v.k }}>{t(`fp_m_${x.mark}`)}</span>;
+          const f = footOf(x), p = x.mark ? { top: x.box!, art: undefined } : pieceOf(x), is = now.get(x.id) ?? FREE, w = Math.max(TAP, f.w * v.k), h = Math.max(TAP, f.h * v.k), locked = !!edit?.locked(x.id), roomy = Math.min(p.top.w, p.top.h) * v.k >= 74, tight = f.w * v.k < 74 && (!!edit || v.k < 0.4 || shown.some((o) => o.id !== x.id && Math.abs(o.y - x.y) * v.k < 46 && Math.abs(o.x - x.x) * v.k < 100));   // no room beside its neighbour for a word
           const word = t(`fp_${is.status}`), time = is.since && clock ? age(clock - is.since) : "";
           return (
             <button
-              key={x.id} type="button" data-table={x.name} aria-pressed={x.id === selected}
-              aria-label={[t("fp_details", x.name), t("seats", x.seats), edit ? (locked ? t("fp_locked") : "") : word, !edit && is.ready ? t("badge_ready", is.ready) : "", !edit && time].filter(Boolean).join(", ")}
+              key={x.id} type="button" data-table={x.mark ? undefined : x.name} data-landmark={x.mark} aria-pressed={x.id === selected}
+              aria-label={x.mark ? t(`fp_m_${x.mark}`) : [t("fp_details", x.name), t("seats", x.seats), edit ? (locked ? t("fp_locked") : "") : word, !edit && is.ready ? t("badge_ready", is.ready) : "", !edit && time, !edit && is.total ? formatTzs(is.total) : ""].filter(Boolean).join(", ")}
               className={cx("fp-hit", glide && !(own && own !== "all") && "fp-glide", edit && !locked && "fp-move", (edit?.bad(x.id) || (drag?.at.id === x.id && drag.bad)) && "fp-bad", only && !matches(is, only) && "fp-dim")}
               style={{ left: v.x + x.x * v.k, top: v.y + x.y * v.k, width: w, height: h, zIndex: drag?.at.id === x.id ? 3 : x.id === selected ? 2 : 1 }}
               onClick={() => { if (!skip.current) onSelect(x.id === selected && !edit ? null : x.id); }}
               onPointerDown={(e) => startMove(e, x)} onPointerMove={move} onPointerUp={() => drop(false)} onPointerCancel={() => drop(true)} onKeyDown={(e) => keys(e, x)}
             >
-              <span className="fp-plate">
-                <span className="flex items-center gap-1 text-[15px] font-bold text-mist">{tight && (!edit || locked) && <StateIcon is={edit ? "lock" : is.status} className="size-3.5" />}{x.name}{!edit && is.ready > 0 && <span className="-my-0.5 grid size-5 place-items-center rounded-full bg-teal"><StateIcon is="ready" className="size-3.5 text-white" /></span>}</span>
-                {tight ? null : edit ? <span className="flex items-center gap-1 text-xs text-signal">{locked ? <><StateIcon is="lock" className="size-3.5" />{t("fp_locked")}</> : t("seats", x.seats)}</span>
+              {x.mark ? <span className="fp-sign relative translate-0">{t(`fp_m_${x.mark}`)}</span> : <span className="fp-plate">
+                <span className="flex items-center gap-1 text-[15px] font-bold text-mist">{tight && (!edit || locked) && <StateIcon is={edit ? "lock" : is.status} className="size-3.5" />}<span className="hd">{x.name}</span>{!edit && is.ready > 0 && <span className="-my-0.5 grid size-5 place-items-center rounded-full bg-teal"><StateIcon is="ready" className="size-3.5 text-white" /></span>}</span>
+                {!edit && show !== "status" ? (is.status !== "free" ? <span className={cx("fig flex items-center gap-1 text-xs font-semibold", is.status === "billing" ? "text-warn" : "text-teal-hi")}>{!tight && <StateIcon is={is.status} className="size-3.5" />}{show === "time" ? time || "…" : figure(is.total)}</span> : tight ? null : <span className="flex items-center gap-1 text-xs font-medium text-signal"><StateIcon is="free" className="size-3.5" />{word}</span>)
+                  : tight ? null : edit ? <span className="flex items-center gap-1 text-xs text-signal">{locked ? <><StateIcon is="lock" className="size-3.5" />{t("fp_locked")}</> : t("seats", x.seats)}</span>
                   : <span className={cx("flex items-center gap-1 text-xs font-medium", is.status === "billing" ? "text-warn" : is.status === "occupied" ? "text-teal-hi" : "text-signal")}><StateIcon is={is.status} className="size-3.5" />{word}</span>}
-                {!edit && time && roomy && <span className="tnum text-xs text-signal">{time}</span>}
+                {!edit && show === "status" && time && roomy && <span className="fig text-xs text-signal">{time}</span>}
                 {!edit && !tight && !p.art && is.status === "free" && <span className="text-xs text-signal">{t("seats", x.seats)}</span>}
-              </span>
+              </span>}
             </button>
           );
         })}
       </>}
-      <div data-panel className="fp-glass absolute bottom-3 left-3 z-10 flex overflow-hidden rounded-xl">
+      <div data-panel className="absolute right-3 bottom-3 left-3 z-10 flex flex-wrap-reverse items-end gap-2" style={{ pointerEvents: "none" }}>
+      <div className="fp-glass pointer-events-auto flex overflow-hidden rounded-xl">
         {([["fp_zoom_out", "M5 12h14", () => zoom(1 / 1.35), !loose], ["fp_zoom_in", "M5 12h14M12 5v14", () => zoom(1.35), base.k >= MAX], ["fp_fit", "M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5", () => setOwn("all"), !loose]] as const).map(([k, d, go, off]) => (
           <button key={k} type="button" aria-label={t(k)} title={t(k)} disabled={off} onClick={go} className="grid size-11 place-items-center text-mist hover:bg-black/5 disabled:opacity-35">
             <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>
           </button>
         ))}
+      </div>
+      {onShow && (
+        <div role="group" aria-label={t("fp_show")} className="fp-glass pointer-events-auto flex rounded-xl p-0.5">{(["status", "time", "bill"] as const).map((k) => <button key={k} type="button" aria-pressed={show === k} onClick={() => onShow(k)} className={cx("min-h-10 rounded-[10px] px-3 text-sm font-medium", show === k ? "fp-metal" : "text-mist hover:bg-black/5")}>{t(`fp_show_${k}`)}</button>)}</div>
+      )}
       </div>
       {panel && <div ref={panelBox} data-panel className={cx("fp-glass absolute z-20 overflow-y-auto rounded-2xl p-4", side ? "top-3 right-3 max-h-[calc(100%-1.5rem)] w-72" : "inset-x-2 bottom-2 max-h-[62%]")}>{panel}</div>}
     </div>

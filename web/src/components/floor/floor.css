@@ -24,3 +24,23 @@
 .fp-guide { position: absolute; background: #00989b; pointer-events: none; }
 .fp-glide { transition: transform 0.24s cubic-bezier(0.2, 0.8, 0.3, 1); }
 .fp-glide .fp-hit, .fp-hit.fp-glide { transition: left 0.24s cubic-bezier(0.2, 0.8, 0.3, 1), top 0.24s cubic-bezier(0.2, 0.8, 0.3, 1), opacity 0.15s; }
+
+/* Landmarks: part of the room, quieter than the tables */
+.fp-mark { position: absolute; translate: -50% -50%; border-radius: 8px; }
+.fp-mark i { position: absolute; }
+.fp-counter { background: linear-gradient(180deg, #ead2ae, #dcbd92); box-shadow: inset 0 0 0 2px #c8a577, inset 0 -9px 0 #0f4a4d, 3px 7px 12px rgb(50 36 18 / 0.3); }
+.fp-bar { background: linear-gradient(180deg, #8c6242, #734c31); box-shadow: inset 0 0 0 2px #5e3c25, inset 0 8px 0 rgb(255 255 255 / 0.12), 3px 7px 12px rgb(50 36 18 / 0.34); }
+.fp-kitchen, .fp-restroom { border-radius: 4px; background: #f6f3ec; box-shadow: inset 0 0 0 7px #fbfaf7, inset 0 0 0 8px rgb(0 24 26 / 0.16), 0 2px 8px rgb(50 36 18 / 0.16); }
+.fp-kitchen i { inset: 16px 16px auto; height: 22%; border-radius: 4px; background: linear-gradient(180deg, #dfe4e3, #c3cbca); }
+.fp-entrance { background: repeating-linear-gradient(90deg, #45686a 0 6px, #3d5f61 6px 12px); box-shadow: inset 0 0 0 3px #355456, 0 1px 3px rgb(50 36 18 / 0.3); }
+.fp-mark.fp-up { box-shadow: 0 0 0 3px #0b4043, 10px 20px 22px rgb(50 36 18 / 0.3); }
+.fp-sign { position: absolute; translate: -50% -50%; padding: 2px 8px; border-radius: 6px; background: rgb(255 255 255 / 0.86); color: #26393a; font-size: 0.75rem; font-weight: 600; white-space: nowrap; pointer-events: none; }
+.fp-hit .fp-sign { position: static; translate: none; }
+/* Out of date: the plates lose their fill, so nobody takes them for live */
+.fp-stale .fp-set { filter: grayscale(0.7) drop-shadow(1px 2px 2px rgb(50 36 18 / 0.3)); }
+.fp-stale .fp-plate { background: #fff8e8; outline: 1.5px dashed #b98a2c; outline-offset: -1px; }
+.fp-hit { transition: box-shadow 0.15s; }
+
+.fp-page { font-family: var(--font-inter), var(--font-sans); }
+.fp-page :is(h1, h2, .hd) { font-family: var(--font-jakarta), var(--font-inter), sans-serif; }
+.fp-page .fig { font-family: var(--font-jetbrains), var(--font-mono); font-variant-ligatures: none; letter-spacing: -0.02em; }
