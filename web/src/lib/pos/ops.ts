@@ -1,11 +1,13 @@
 // The till's commands. Same rules as the Android app (domain/Ops.kt): each one is an HTTP request the server can safely receive twice,
 // plus its effect on the order, applied on this device at once and re-applied over every server update until the server has it.
 import { vatOf } from "../money.ts";
-import type { Business, ItemStatus, Order, OrderItem, OrderType, PaymentMethod, Product, Role } from "../types.ts";
+import type { Business, Delivery, ItemStatus, Order, OrderItem, OrderType, PaymentMethod, Place, Product, Role } from "../types.ts";
 
 export interface OpItem { id: string; productId: string; name: string; unitPrice: number; qty: number; note?: string }
+export type DeliveryStep = "waiting" | "out" | "done";
 export type Op =
-  | { t: "create"; orderId: string; type: OrderType; tableId?: string; customerName?: string; staffId: string; at: number; items: OpItem[] }
+  | { t: "create"; orderId: string; type: OrderType; tableId?: string; customerName?: string; note?: string; staffId: string; at: number; items: OpItem[]; delivery?: Pick<Delivery, "phone" | "area" | "address" | "dueAt" | "lat" | "lng"> & { fee: number; feeId: string; feeProduct: string } }
+  | { t: "deliver"; orderId: string; at: number; step?: DeliveryStep; riderId?: string; riderName?: string; customerName?: string; phone?: string; address?: string; place?: Place | null }
   | { t: "add"; orderId: string; items: OpItem[] }
   | { t: "update"; orderId: string; itemId: string; qty?: number; note?: string; voided?: boolean }
   | { t: "send"; orderId: string; at: number; skip: string[] }          // skip = products that do not go to the kitchen
@@ -42,8 +44,13 @@ const sendDrafts = (o: Order, at: number, skip: string[]): Order => ({
 
 /** What the command does to the order. Applying it twice changes nothing more. Null only when the order is unknown. */
 export function applyOp(o: Order | null, op: Op, vatRate: number): Order | null {
+  if (op.t === "create" && op.delivery) {
+    // The fee is a line of the order, like on the server. Its product carries the business's id and never goes to the kitchen.
+    const { fee, feeId, feeProduct, ...to } = op.delivery, line: OpItem = { id: feeId, productId: feeProduct, name: `Delivery: ${to.area}`, unitPrice: fee, qty: 1 };
+    return o ?? { ...applyOp(null, { ...op, delivery: undefined, items: fee ? [...op.items, line] : op.items }, vatRate)!, delivery: to };
+  }
   if (op.t === "create") return o ?? withTotals({
-    id: op.orderId, number: 0, type: op.type, tableId: op.tableId, staffId: op.staffId, customerName: op.customerName, status: "open",
+    id: op.orderId, number: 0, type: op.type, tableId: op.tableId, staffId: op.staffId, customerName: op.customerName, note: op.note, status: "open",
     items: op.items.map(toDraft), payments: [], subtotal: 0, discount: 0, total: 0, vat: 0, paid: 0, createdAt: op.at, updatedAt: op.at,
   }, vatRate);
   if (!o) return null;
@@ -64,6 +71,14 @@ export function applyOp(o: Order | null, op: Op, vatRate: number): Order | null 
     }
     case "discount": return isClosed(o) || o.payments.length ? o : withTotals({ ...o, discount: op.amount, discountReason: op.amount > 0 ? op.reason : undefined }, vatRate);
     case "void": return isClosed(o) || o.payments.length ? o : { ...o, status: "void", voidReason: op.reason, closedAt: op.at };
+    case "deliver": {
+      if (o.status === "void" || !o.delivery) return o;
+      const d = { ...o.delivery, ...(op.phone ? { phone: op.phone } : {}), ...(op.address !== undefined ? { address: op.address || undefined } : {}), ...(op.riderId ? { riderId: op.riderId, riderName: op.riderName } : {}), ...(op.place !== undefined ? { lat: op.place?.lat, lng: op.place?.lng } : {}) };
+      if (op.step === "waiting") { delete d.outAt; delete d.doneAt; }
+      if (op.step === "out") { d.outAt ??= op.at; delete d.doneAt; }
+      if (op.step === "done") d.doneAt ??= op.at;
+      return { ...o, customerName: op.customerName || o.customerName, delivery: d, items: op.step === "out" ? o.items.map((i) => (i.voided ? i : { ...i, status: "served" as const })) : o.items };
+    }
     case "status": return { ...o, items: o.items.map((i) => (i.id === op.itemId && !i.voided && ahead(op.status, i.status) ? { ...i, status: op.status } : i)) };
   }
 }
@@ -73,7 +88,8 @@ export function requestOf(op: Op): { method: "POST" | "PATCH"; path: string; bod
   const at = `/orders/${op.orderId}`, items = (l: OpItem[]) => l.map(({ id, productId, qty, note, unitPrice }) => ({ id, productId, qty, note, unitPrice }));
   const post = (path: string, body: unknown, settled = false) => ({ method: "POST" as const, path, body, settled });
   switch (op.t) {
-    case "create": return post("/orders", { id: op.orderId, type: op.type, tableId: op.tableId, customerName: op.customerName, items: items(op.items) });
+    case "create": return post("/orders", { id: op.orderId, type: op.type, tableId: op.tableId, customerName: op.customerName, note: op.note, items: items(op.items), ...(op.delivery ? { delivery: { phone: op.delivery.phone, area: op.delivery.area, address: op.delivery.address, dueAt: op.delivery.dueAt, fee: op.delivery.fee, feeId: op.delivery.feeId, ...(op.delivery.lat !== undefined ? { place: { lat: op.delivery.lat, lng: op.delivery.lng } } : {}) } } : {}) });
+    case "deliver": return { method: "PATCH", path: `${at}/delivery`, body: { step: op.step, riderId: op.riderId, customerName: op.customerName, phone: op.phone, address: op.address, place: op.place }, settled: true };
     case "add": return post(`${at}/items`, { items: items(op.items) });
     case "update": return { method: "PATCH", path: `${at}/items/${op.itemId}`, body: { qty: op.qty, note: op.note, voided: op.voided }, settled: false };
     case "send": return post(`${at}/send`, {}, true);
@@ -93,6 +109,11 @@ export function check(op: Op, o: Order | null, role: Role, b: Business) {
   if (op.t === "create") {
     if (role === "kitchen") no("forbidden");
     if (op.type === "dine_in" && !op.tableId) no("invalid");
+    if (op.delivery) {
+      if (!canPay(role)) no("forbidden");
+      if (!op.customerName || !op.delivery.phone || op.type !== "takeaway") no("invalid");
+      if (b.delivery?.areas.find((a) => a.name === op.delivery!.area)?.fee !== op.delivery.fee) no("price_changed");
+    }
     return;
   }
   if (!o) return no("not_found");
@@ -105,6 +126,16 @@ export function check(op: Op, o: Order | null, role: Role, b: Business) {
     return;
   }
   if (role === "kitchen") no("forbidden");
+  if (op.t === "deliver") {
+    if (!canPay(role)) no("forbidden");
+    if (o.status === "void") no("order_closed");
+    if (!o.delivery) no("not_delivery");
+    if (op.riderId && op.riderId !== o.delivery!.riderId && !b.delivery?.riders.some((r) => r.id === op.riderId)) no("invalid");
+    if (op.step === "out" && !(op.riderId ?? o.delivery!.riderId)) no("invalid");
+    if (op.step === "out" && drafts(o).length) no("unsent_items");
+    if (op.step === "done" && !o.delivery!.outAt) no("invalid");
+    return;
+  }
   if (isClosed(o)) no("order_closed");
   if (op.t === "update") {
     if (op.qty !== undefined && op.qty < 1) no("invalid");

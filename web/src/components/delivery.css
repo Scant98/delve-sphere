@@ -1,0 +1,15 @@
+/* Deliveries on the till, and the rider's phone. Colours come from the theme, so all four keep their contrast. */
+.dl-dishes { display: flex; align-items: center; justify-content: center; height: 11.5rem; overflow: hidden; container-type: inline-size; background: radial-gradient(circle at 50% 60%, #efe5d3, #f8f4ec 75%); }
+.dl-dishes img { flex: none; filter: drop-shadow(0 12px 10px rgb(60 40 15 / 0.28)); aspect-ratio: 1; height: auto; }
+.dl-dishes img:nth-child(1) { width: min(11.75rem, 46cqw); z-index: 2; }
+.dl-dishes img:nth-child(2) { width: min(8.75rem, 33cqw); margin: 2.75rem 0 0 -1.5rem; z-index: 3; }
+.dl-dishes img:nth-child(3) { width: min(7.75rem, 29cqw); margin: -3rem 0 0 -1.75rem; z-index: 1; }
+.dl-step { height: 0.375rem; border-radius: 1rem; background: var(--color-line); overflow: hidden; }
+.dl-step.ok { background: var(--color-teal); }
+.dl-step.on::before { content: ""; display: block; width: 55%; height: 100%; border-radius: 1rem; background: var(--color-teal); }
+@media (prefers-reduced-motion: no-preference) {
+  .dl-step.on::before { animation: dl-fill 2.4s ease-in-out infinite; }
+  .dl-card { animation: dl-in 0.35s ease-out; }
+}
+@keyframes dl-fill { from { width: 0; } 70%, to { width: 100%; } }
+@keyframes dl-in { from { opacity: 0; transform: translateY(-0.75rem); } }

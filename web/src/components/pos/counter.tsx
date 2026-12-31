@@ -12,34 +12,36 @@ import { useNow } from "../store";
 import { Badge, Button, cx } from "../ui";
 import { Composer, ItemBadge, TotalRows } from "./composer";
 import { Ask, AskText, BIG, Chip, engine, Icon, IconButton, keep, kept, Note, Say, screensOf, useAge, useKept, usePos, useRun, useT, useTitle } from "./kit";
+import { toCollect } from "@/lib/pos/delivery";
+import { Deliveries } from "./deliveries";
 import { DiscountBox, PayBox, ReceiptBox, share } from "./pay";
 
-type Tab = "tab_to_pay" | "tab_new_sale" | "tab_today";
+type Tab = "tab_to_pay" | "tab_new_sale" | "dl_tab" | "tab_today";
 const TONE = { open: "teal", billing: "warn", paid: "neutral", void: "crit" } as const;
 
 /** Orders waiting for payment, a new sale, and today's sales with their receipts. */
 export function Counter() {
   const t = useT(), v = usePos(), say = useContext(Say), retail = v.business!.vertical === "retail", now = useNow() + v.skew;
-  const tabs: Tab[] = retail ? ["tab_new_sale", "tab_to_pay", "tab_today"] : ["tab_to_pay", "tab_new_sale", "tab_today"];
-  const [tab, setTab] = useState<Tab>(() => (kept(screensOf() + "sale_first", false) ? "tab_new_sale" : tabs[0])), [open, setOpen] = useState<string | null>(null), [paying, setPaying] = useKept<string | null>("paying", null);
-  useEffect(() => keep(screensOf() + "sale_first", null), []);   // followed once
+  const tabs: Tab[] = retail ? ["tab_new_sale", "tab_to_pay", "tab_today"] : ["tab_to_pay", "tab_new_sale", "dl_tab", "tab_today"];
+  const [tab, setTab] = useState<Tab>(() => (kept(screensOf() + "sale_first", false) ? "tab_new_sale" : (kept(screensOf() + "deliveries_first", false) || kept(screensOf() + "delivery", null)) && !retail ? "dl_tab" : tabs[0])), [open, setOpen] = useState<string | null>(null), [paying, setPaying] = useKept<string | null>("paying", null);
+  useEffect(() => { keep(screensOf() + "sale_first", null); keep(screensOf() + "deliveries_first", null); }, []);   // followed once
   const oldest = (a: Order, b: Order) => a.createdAt - b.createdAt;
-  const toPay = [...v.orders.filter((o) => o.status === "billing").sort(oldest), ...v.orders.filter((o) => o.status === "open" && o.total > 0).sort(oldest)];
+  const toPay = [...v.orders.filter((o) => o.status === "billing" && !o.delivery).sort(oldest), ...v.orders.filter((o) => o.status === "open" && o.total > 0 && !o.delivery).sort(oldest)];
   const day = eatDayStart(now), today = v.orders.filter((o) => (o.status === "paid" || o.status === "void") && (o.closedAt ?? 0) >= day).sort((a, b) => (b.closedAt ?? 0) - (a.closedAt ?? 0));
   const paid = today.filter((o) => o.status === "paid"), list = tab === "tab_to_pay" ? toPay : today;
   const shown = v.orders.find((o) => o.id === open), pay = v.orders.find((o) => o.id === paying);
-  const count = { tab_to_pay: toPay.length, tab_new_sale: 0, tab_today: today.length };
+  const count = { tab_to_pay: toPay.length, tab_new_sale: 0, dl_tab: v.orders.filter((o) => o.delivery && o.status !== "void" && (!o.delivery.doneAt || toCollect(o) > 0)).length, tab_today: today.length };
   return (
     <>
       <div className="border-b border-line bg-surface">
         <div className="mx-auto max-w-7xl">
           <p className="flex items-baseline justify-between gap-3 px-4 pt-2 text-signal"><span>{t("summary_today", paid.length)}</span><span className="tnum text-xl font-semibold text-teal-hi">{formatTzs(paid.reduce((n, o) => n + o.total, 0))}</span></p>
-          <div role="tablist" className="grid grid-cols-3">
+          <div role="tablist" className={cx("grid", tabs.length === 4 ? "grid-cols-4" : "grid-cols-3")}>
             {tabs.map((x) => <button key={x} type="button" role="tab" aria-selected={x === tab} onClick={() => { setTab(x); setOpen(null); }} className={cx("min-h-13 border-b-2 text-sm font-semibold", x === tab ? "border-teal-hi text-teal-hi" : "border-transparent text-signal")}>{t(x)}{count[x] > 0 && ` (${count[x]})`}</button>)}
           </div>
         </div>
       </div>
-      {tab === "tab_new_sale" ? <Sale retail={retail} onCharge={setPaying} /> : (
+      {tab === "tab_new_sale" ? <Sale retail={retail} onCharge={setPaying} /> : tab === "dl_tab" ? <Deliveries onPay={setPaying} /> : (
         <div className="mx-auto flex min-h-0 w-full max-w-7xl flex-1">
           <div className={cx("min-h-0 flex-1 overflow-y-auto overscroll-contain p-3", shown && "hidden min-[800px]:block")}>
             {tab === "tab_today" && <Button className="mb-3 min-h-12 w-full" onClick={() => share(dayText(v.business!, today, now, t), t("summary_share_subject", v.business!.name), () => say(t("copied")))}><Icon d="share" className="size-5" />{t("action_share_summary")}</Button>}

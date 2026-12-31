@@ -32,7 +32,8 @@ Layout: `web/` (Next.js: API + back-office) · `android/` (Kotlin app).
 Business   { id, code, name, vertical: "restaurant"|"retail", currency:"TZS", timezone:"Africa/Dar_es_Salaam",
              vatRatePercent: int(0..30, default 18), tin?, vrn?, address?, phone?, receiptFooter?,
              modules: ("waiter"|"counter"|"kitchen")[],  // derived from vertical, read-only
-             paymentMethods: PaymentMethod[]             // enabled channels (§3) }
+             paymentMethods: PaymentMethod[],            // enabled channels (§3)
+             delivery?: { areas: {name, fee}[], riders: {id, name, phone?}[] } }   // absent = does not deliver
 Staff      { id, name, username, role: "owner"|"manager"|"accountant"|"cashier"|"waiter"|"kitchen", active }   // pin never returned
 Category   { id, name, sort }
 Product    { id, categoryId, name, price, available, needsPrep, picture? }   // picture = version of the business's own photograph; needsPrep=false (drinks, packaged) skips kitchen
@@ -41,7 +42,8 @@ Table      { id, name, seats, zone? , active,                       // only for 
              rotation?: 90|180|270, shape?: "round"|"square"|"rect" }   // absent = not turned / follows the seats
 Order      { id, number, type: "dine_in"|"takeaway"|"counter", tableId?, staffId, customerName?, note?,
              status: "open"|"billing"|"paid"|"void", items: OrderItem[], payments: Payment[],
-             subtotal, discount, discountReason?, total, vat, vatRatePercent (the rate used; frozen when paid), paid, createdAt, updatedAt, closedAt?, receiptNo?, voidReason? }
+             subtotal, discount, discountReason?, total, vat, vatRatePercent (the rate used; frozen when paid), paid, createdAt, updatedAt, closedAt?, receiptNo?, voidReason?,
+             delivery?: { phone, area, address?, dueAt?, lat?, lng?, riderId?, riderName?, outAt?, doneAt? } }   // a takeaway order that is brought to the customer
 OrderItem  { id, productId, name, unitPrice, qty, note?, status: "draft"|"new"|"preparing"|"ready"|"served", voided, sentAt? }
 Payment    { id, method, amount, reference?, staffId, createdAt }
 ```
@@ -59,16 +61,16 @@ Payment    { id, method, amount, reference?, staffId, createdAt }
 - `POST /auth/logout` · `GET /me` → `{staff, business}`
 - `POST /businesses` (header `x-provision-key` must equal env `PROVISION_KEY`; constant-time compare) `{name, vertical, owner:{name, username, pin}, sampleData?: bool}` → `{business, token}`; generates a 6-char uppercase business `code` (no 0/O/1/I). `sampleData` seeds a sample menu (+ tables for restaurant).
 **Sync** [any staff]
-- `GET /snapshot` → `{seq, serverTime, business, staff, categories, products, tables, orders}` — `orders` = all `open`/`billing` orders + `paid`/`void` orders closed since 00:00 EAT today. `seq` is read in the **same DB transaction** as the data. Staff list only for owner/manager; others get just themselves.
+- `GET /snapshot` → `{seq, serverTime, business, staff, categories, products, tables, orders}` — `orders` = all `open`/`billing` orders + `paid`/`void` orders closed since 00:00 EAT today + paid deliveries of the last 48 h that have not arrived. `seq` is read in the **same DB transaction** as the data. Staff list only for owner/manager; others get just themselves.
 - `GET /events?since=N` → **SSE** (`text/event-stream`): each message `id: <seq>`, `event: change`, `data: <ChangeEvent JSON>`; `retry: 3000`; comment heartbeat `: ping` every 15 s; honors `Last-Event-ID`. If `Accept: application/json` or `?format=json` → `{events:[…], seq}` (max 500 per call). If `since` is older than retention (7 days) → `410 {error:"gone"}` ⇒ client re-snapshots. Only the caller's business events.
   `ChangeEvent { seq, type: "<entity>.upserted"|"<entity>.deleted", entity: "order"|"product"|"category"|"table"|"staff"|"business", id, action?, data|null, at }`
-  `action` (orders only): `created|items_added|item_updated|sent|item_status|billing|discount|payment|paid|voided`.
+  `action` (orders only): `created|items_added|item_updated|sent|item_status|billing|discount|payment|paid|voided|delivery`.
   Clients apply `upserted` by replacing the entity with `data`, `deleted` by removing it. Events are emitted **in the same transaction** as the mutation; the in-process hub is notified after commit.
 **Catalog** [manager+] (upsert by client id; `DELETE` = archive → `*.deleted` event, never hard-deletes things referenced by orders)
 - `PUT /categories/:id` · `DELETE /categories/:id` · `PUT /products/:id` · `DELETE /products/:id` · `PUT /tables/:id` (`x`, `y`, `rotation`, `shape` optional: left out = unchanged, `null` = cleared) · `DELETE /tables/:id` · `PUT /staff/:id` (`pin` optional on update, required on create) · `DELETE /staff/:id` (deactivate, revoke sessions; cannot delete self or last owner)
 - `PUT /products/:id/picture` (body = the image file, JPG/PNG/WebP, at least 240×240, up to 4 MB; the bundled proxy lets 256 KB through, so clients shrink it first) · `DELETE /products/:id/picture` [owner/manager] → `Product` with a new `picture` version, or none; one `product.upserted` event. `GET /products/:id/picture?v=<picture>[&size=small]` [any staff of the business] → WebP, 800 px or 192 px square, cacheable for good when `v` is current. The bytes are never in snapshots or events.
 - `PUT /tables/layout {tables:[{id, name, seats, zone?, x?, y?, rotation?, shape?}], remove?:[id], marks?:[{id, kind: counter|bar|kitchen|entrance|restroom, zone?, x, y, w, h}]}` [owner/manager] → `{tables, seq}`: the floor-plan editor's save, all or nothing, one `table.*` event per table. A table with an `open`/`billing` order may be moved or turned; renaming, resizing, changing zone or removing it → 409 `table_busy`. `marks` is the whole list of landmarks (left out = unchanged); they appear as `floor` on `Business` with one `business.upserted` event, and have nothing to do with orders.
-- `PATCH /business` [owner/manager] `{name?, tin?, vrn?, address?, phone?, receiptFooter?, vatRatePercent?, paymentMethods?: PaymentMethod[] (1..6, unique)}`
+- `PATCH /business` [owner/manager] `{name?, tin?, vrn?, address?, phone?, receiptFooter?, vatRatePercent?, paymentMethods?: PaymentMethod[] (1..6, unique), delivery?: {areas (1..100), riders (0..100)} | null}` (names unique; restaurants only)
 **Orders** (all return the full `Order`; every mutation is atomic and emits an `order.upserted` event with the `action`)
 - `POST /orders {id, type, tableId?, customerName?, note?, items:[{id, productId, qty, note?, unitPrice?}]}` → 201 (200 if id exists) [waiter, cashier, manager, owner]. Validates type/table against the vertical; `dine_in` requires `tableId`.
 - An item may carry `unitPrice`, the price the customer was told: 409 `price_changed` when it is no longer the menu price (the web till sends it).
@@ -82,6 +84,14 @@ Payment    { id, method, amount, reference?, staffId, createdAt }
 - `POST /orders/:id/void {reason?}` [manager, owner]; 409 `has_payments` if any payment exists.
 - `GET /orders/:id` · `GET /orders?status=&from=&to=&method=&limit=` (`method` = orders having a payment by that method; history, newest first, limit ≤ 200) [any staff; waiters see only their own].
 - `GET /orders/:id/receipt` → `{business:{name,tin?,vrn?,address?,phone?,receiptFooter?}, receiptNo, number, issuedAt, tableName?, staffName, lines:[{name,qty,unitPrice,lineTotal}], subtotal, discount, discountReason?, total, vat, net, vatRatePercent, payments, change}` (only `paid` orders; else 409 `not_paid`).
+**Deliveries** (restaurants)
+- A delivery is a `takeaway` order with `delivery`, not a new `type`, so apps that do not know it still show, cook and charge it. `POST /orders` takes `delivery: {phone, area, address?, fee, feeId, dueAt?, place?: {lat, lng}}` [cashier, manager, owner]; `customerName` and at least one item are required. `fee` must be the area's fee now, else 409 `price_changed`.
+- The fee is a line of the order (`feeId`, name `Delivery: <area>`, `productId` = the business id, never on the menu, never sent to the kitchen). Totals, VAT, receipts and books need no rule of their own; `topProducts` leaves it out.
+- `PATCH /orders/:id/delivery {step?: waiting|out|done, riderId?, customerName?, phone?, address?, place?: {lat, lng}|null}` [cashier, manager, owner] → `Order`, action `delivery`. Repeating it changes nothing. `out` needs a rider and no drafts (409 `unsent_items`), and marks the items `served`; `done` needs `out` (409 `invalid_transition`); `waiting` = it came back. Allowed on `paid` orders, 409 `order_closed` on `void`, 409 `not_delivery` otherwise. Stages, and what each rider still has to hand in, are worked out from the orders (`web/src/lib/pos/delivery.ts`): an unpaid order stays open after it arrived until the money is taken like any payment.
+- `POST /delivery/riders/:id/link` [cashier, manager, owner] → `{path: "/rider#<code>.<secret>"}`. A rider has no login; the link is their key. Only its SHA-256 is kept, a new one ends the old one, and removing the rider ends it too.
+- `GET /delivery/places` [cashier, manager, owner] → `{mapsKey?, now, riders: [{id, lat, lng, accuracy?, at}]}`: the last place each phone reported. Asked every 10 s by an open Deliveries screen; it is not in the change stream or webhooks. One place per rider is stored, no trail, erased after 2 h, when sharing stops, or when a new link is made.
+- With the header `x-delve-rider: <code>.<secret>`: `GET /rider` → that rider's orders on the road (customer, address, items, what to collect; no staff, no other orders) · `PUT /rider/place {lat, lng, accuracy?}` · `DELETE /rider/place` · `POST /rider/orders/:id/done`. Any wrong link → the same 401.
+- Env `GOOGLE_MAPS_KEY` (optional): a Google Maps JavaScript API browser key, limited in Google's console to this site's address and to that one API. Without it, places open in Google Maps by link and everything else works. Only `/pos` may load Google's code and tell Google its origin; only `/rider` may ask for a location, which browsers allow over HTTPS alone.
 **Reports** [owner, manager, accountant]: `GET /reports/summary?from=&to=` (EAT-day bounds, max 93 days) → `{orders, gross, vat, net, discounts, byMethod:{method:amount}, byDay:[{date:"YYYY-MM-DD", orders, gross}], topProducts:[{productId,name,qty,amount}] (top 10), byStaff:[{staffId,name,orders,gross}]}` — counts `paid` orders only; `gross` = Σ `total` (after discount), `discounts` = Σ `discount`. The web Reports page renders every section (tiles, by day, by method, top products, by staff).
 **Webhooks (outbound)** [owner/manager]
 - `GET /webhooks` · `POST /webhooks {url, events?: string[] (default ["*"])}` → `{id, url, events, active, secret}` (**secret shown once**, 32 random bytes hex) · `DELETE /webhooks/:id` · `GET /webhooks/:id/deliveries` (last 50).

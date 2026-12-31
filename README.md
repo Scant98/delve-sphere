@@ -49,6 +49,11 @@ cd ../android && export JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64
 New customer: `npm run provision -- --name "Mgahawa X" --vertical restaurant --owner-name Asha --username asha --pin 123456 --sample` (or the `/provision` page).
 A customer created in the DELVE admin gets a one-time key instead: the owner opens `/signup`, enters the key, chooses a PIN and fills in the business details.
 
+## Deliveries
+- Set up areas, fees and riders in Settings, Deliveries. The till then has a Deliveries tab for orders by phone or WhatsApp.
+- A rider needs no login: on the till, "Rider's phone" makes a private link for them. It lists their orders and, after they allow it, shares their phone's GPS while the page is open. Phones stop sharing when the page is closed or the screen is locked; sharing in the background would need an Android app for riders.
+- Google's map on the till needs `GOOGLE_MAPS_KEY` (see `web/.env.example`; on the VPS put it in `/etc/delve/platform.env` and restart `delve`). Google asks for a billing account. Without a key, places open in Google Maps by link.
+
 ## Hardware store
 - Shop: `/hardware` (catalogue, cart, customer accounts, invoices, tracking). Staff: `/admin/store`, signed in with `ADMIN_KEY`.
 - Everything lives in `store.db` in `DATA_DIR`, pictures included. It is filled from `web/src/lib/delve-hardware.json` on the first visit; after that, edit products in the admin.
