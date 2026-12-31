@@ -35,6 +35,7 @@ import com.delve.pos.domain.ItemStatus
 import com.delve.pos.domain.Money
 import com.delve.pos.domain.Order
 import com.delve.pos.domain.OrderStatus
+import com.delve.pos.domain.Vertical
 import com.delve.pos.domain.balance
 import com.delve.pos.ui.common.BusyButton
 import com.delve.pos.ui.common.ConfirmDialog
@@ -44,6 +45,7 @@ import com.delve.pos.ui.common.TotalsBlock
 import com.delve.pos.ui.common.TouchTarget
 import com.delve.pos.ui.common.toLines
 import com.delve.pos.ui.common.totals
+import com.delve.pos.ui.print.PrintOrderButton
 
 /**
  * One order for the cashier: lines, VAT, payments, and the actions. Open/billing: Pay (+ Discount before the first payment;
@@ -116,6 +118,7 @@ fun OrderDetail(
                 if (onAddItem != null && !order.status.isClosed) OutlinedButton(
                     onClick = onAddItem, enabled = !busy, modifier = Modifier.fillMaxWidth().heightIn(min = TouchTarget), shape = MaterialTheme.shapes.medium,
                 ) { Text(stringResource(R.string.action_add_item)) }
+                if (business.vertical == Vertical.Restaurant) PrintOrderButton(order)
                 // Discount and Void both need an order without payments (SPEC section 5).
                 val showDiscount = canDiscount && order.payments.isEmpty() && order.subtotal > 0
                 val showVoid = canVoid && order.payments.isEmpty()

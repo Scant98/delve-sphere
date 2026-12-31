@@ -17,6 +17,8 @@ import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -27,6 +29,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -42,6 +45,9 @@ import com.delve.pos.data.sync.Connection
 import com.delve.pos.domain.Role
 import com.delve.pos.ui.common.errorRes
 import com.delve.pos.ui.common.failureCode
+import com.delve.pos.ui.print.LocalOpenPrinters
+import com.delve.pos.ui.print.PrintProblemBanner
+import com.delve.pos.ui.print.PrintersScreen
 import com.delve.pos.ui.theme.ThemePickerDialog
 import kotlinx.coroutines.launch
 
@@ -59,6 +65,8 @@ fun PosChrome(repo: PosRepository, title: String, onBack: (() -> Unit)? = null, 
     var confirmLogout by remember { mutableStateOf(false) }
     var pickTheme by remember { mutableStateOf(false) }
     var clock by remember { mutableStateOf(false) }
+    var menu by remember { mutableStateOf(false) }
+    var printers by remember { mutableStateOf(false) }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -77,7 +85,13 @@ fun PosChrome(repo: PosRepository, title: String, onBack: (() -> Unit)? = null, 
                     if (session?.accessPaused != true) {
                         ConnectionIndicator(connection, outbox.pending)
                         IconButton(onClick = { clock = true }) { Icon(Icons.Filled.DateRange, stringResource(R.string.clock_title)) }
-                        IconButton(onClick = { pickTheme = true }) { Icon(Icons.Filled.Settings, stringResource(R.string.theme_title)) }
+                        Box {
+                            IconButton(onClick = { menu = true }) { Icon(Icons.Filled.Settings, stringResource(R.string.settings_title)) }
+                            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                                DropdownMenuItem(text = { Text(stringResource(R.string.print_title)) }, onClick = { menu = false; printers = true })
+                                DropdownMenuItem(text = { Text(stringResource(R.string.theme_title)) }, onClick = { menu = false; pickTheme = true })
+                            }
+                        }
                     }
                     IconButton(onClick = { if (outbox.pending > 0) confirmLogout = true else scope.launch { repo.logout() } }) {
                         Icon(Icons.AutoMirrored.Filled.ExitToApp, stringResource(R.string.action_logout))
@@ -89,11 +103,13 @@ fun PosChrome(repo: PosRepository, title: String, onBack: (() -> Unit)? = null, 
     ) { inner ->
         Column(Modifier.padding(inner)) {
             if (session?.accessPaused != true && outbox.failed > 0) FailedBanner(outbox, onDiscard = { scope.launch { repo.discardFailed() } })
-            Box(Modifier.weight(1f)) { content() }
+            if (session?.accessPaused != true) PrintProblemBanner(onOpen = { printers = true })
+            Box(Modifier.weight(1f)) { CompositionLocalProvider(LocalOpenPrinters provides { printers = true }) { content() } }
         }
     }
 
     if (pickTheme) ThemePickerDialog(onDismiss = { pickTheme = false })
+    if (printers) PrintersScreen(repo, onDismiss = { printers = false })
     if (clock) ClockDialog(repo, onDismiss = { clock = false })
     if (confirmLogout) {
         AlertDialog(

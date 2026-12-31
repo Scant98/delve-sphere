@@ -5,7 +5,7 @@ import { methodName } from "../pay-methods.ts";
 import { active, balanceOf, changeOf } from "./ops.ts";
 import type { T } from "./text.ts";
 
-const WIDTH = 32, RULE = "-".repeat(WIDTH);
+const WIDTH = 32, SLIP = 24, RULE = "-".repeat(WIDTH);
 const cols = (a: string, b: string) => (a.length + b.length < WIDTH ? a + b.padStart(WIDTH - a.length) : `${a}\n${b.padStart(WIDTH)}`);
 const minus = (n: number) => `TZS -${n.toLocaleString("en-US")}`;
 const eat = (ms: number) => new Date(ms + 3 * 3600_000).toISOString().slice(0, 16).replace("T", " ");
@@ -39,6 +39,32 @@ export function receiptText(b: Business, o: Order, table: string | undefined, st
   if (b.receiptFooter) l.push(b.receiptFooter);
   l.push(`** ${t("receipt_not_fiscal")} **`);
   return l.join("\n");
+}
+
+/** What an earlier slip said: line id -> quantity and note, or GONE once its cancellation was printed. */
+export type Printed = Readonly<Record<string, string>>;
+const GONE = "cancelled", sign = (i: Order["items"][number]) => `${i.qty}|${i.note ?? ""}`;
+/**
+ * The order on paper for the kitchen: the waiter prints it after sending. Null while there is nothing to tell. New lines come first, then what was
+ * changed or cancelled since an earlier slip, then the lines of that slip; those are not left out, because the browser does not tell whether it
+ * was printed or cancelled. With nothing new it is a copy. The total only stands when every line of the order is on it.
+ */
+export function slipText(o: Order, table: string | undefined, staff: string | undefined, now: number, t: T, printed: Printed = {}) {
+  const all = active(o), sent = all.filter((i) => i.status !== "draft"), rule = "-".repeat(SLIP);
+  const gone = o.items.filter((i) => (i.voided || o.status === "void") && printed[i.id] && printed[i.id] !== GONE), fresh = sent.filter((i) => !printed[i.id]);
+  const changed = sent.filter((i) => printed[i.id] && printed[i.id] !== sign(i)), before = sent.filter((i) => printed[i.id] === sign(i)), news = fresh.length + changed.length + gone.length > 0;
+  if (!sent.length && !gone.length) return null;
+  const lines = (l: Order["items"]) => l.flatMap((i) => [`${i.qty} x ${i.name}`, ...(i.note ? [`  ${t("note_label")}: ${i.note}`] : [])]);
+  const part = (title: string, l: Order["items"]) => (l.length ? [rule, title, ...lines(l)] : []);
+  const text = [
+    ...(news ? [] : [`*** ${t("slip_copy")} ***`]),
+    o.type === "dine_in" ? t("table_title", table ?? "-") : t(o.type === "takeaway" ? "takeaway" : "counter_sale"),
+    [o.number && `${t("receipt_order")} #${o.number}`, eat(now).slice(11)].filter(Boolean).join("  "),
+    ...(staff ? [`${t("slip_waiter")}: ${staff}`] : []), ...(o.customerName ? [`${t("receipt_customer")}: ${o.customerName}`] : []),
+    ...(news ? [...(fresh.length ? [rule, ...lines(fresh)] : []), ...part(`** ${t("slip_changed")} **`, changed), ...part(`** ${t("slip_cancelled")} **`, gone), ...part(`(${t("slip_before")}:)`, before)] : [rule, ...lines(sent)]), rule,
+    ...(o.note ? [`${t("note_label")}: ${o.note}`] : []), ...(sent.length === all.length && sent.length ? [`${t("total")}: ${formatTzs(o.total)}`] : []),
+  ].join("\n");
+  return { text, marks: Object.fromEntries([...sent.map((i) => [i.id, sign(i)]), ...gone.map((i) => [i.id, GONE])]) as Printed };
 }
 
 /** Takings per method with the change taken off cash, as in the reports, so they add up to the gross. */

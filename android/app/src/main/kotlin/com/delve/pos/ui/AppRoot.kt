@@ -1,5 +1,6 @@
 package com.delve.pos.ui
 
+import com.delve.pos.ui.print.KeepAwakeWhilePrinting
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -37,6 +38,7 @@ fun AppRoot(repo: PosRepository) {
             }
         }
     } else {
+        KeepAwakeWhilePrinting()
         ModuleHome(repo)
     }
 }

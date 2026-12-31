@@ -3,8 +3,10 @@ package com.delve.pos.ui
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import com.delve.pos.domain.Category
 import com.delve.pos.domain.Order
 import com.delve.pos.domain.OrderStatus
@@ -59,5 +61,26 @@ class ModuleScreensUiTest {
         rule.onNodeWithText("M-Pesa").performClick()
         rule.onNodeWithText("Confirm TZS 20,000").assertDoesNotExist()
         rule.onNodeWithText("Confirm").assertIsNotEnabled()                    // non-cash overpay / reference missing
+    }
+
+    @Test fun splitPaymentTakesAnAmountPerMethodAndRecordsCashLast() {
+        val order = Order(id = "o", number = 5, type = OrderType.Counter, staffId = "s", status = OrderStatus.Open, total = 12_500)
+        val paid = mutableListOf<List<Triple<String, Long, String?>>>()
+        rule.setContent {
+            DelvePosTheme {
+                PaySheet(business, order, "Counter sale", null, null, busy = false, onPay = { _, _, _ -> error("not split") }, onDismiss = {},
+                    onPaySplit = { l -> paid += l.map { Triple(it.method.id, it.amount, it.reference) } })
+            }
+        }
+        rule.onNodeWithText("Split payment").performClick()
+        rule.onNodeWithText("Confirm").assertIsNotEnabled()
+        rule.onNodeWithText("M-Pesa").performTextInput("7500")
+        rule.onNodeWithText("Remaining after this payment: TZS 5,000").assertExists()
+        rule.onNodeWithText("Confirm").assertIsNotEnabled()                    // the transaction ID is missing
+        rule.onNodeWithText("M-Pesa: Transaction reference (required)").performTextInput("TX1")
+        rule.onAllNodesWithText("Rest")[0].performClick()                      // cash takes what is left
+        rule.onNodeWithText("This payment settles the bill.").assertExists()
+        rule.onNodeWithText("Confirm TZS 12,500").performClick()
+        assertEquals(listOf(listOf(Triple("mpesa", 7_500L, "TX1"), Triple("cash", 5_000L, null))), paid)
     }
 }

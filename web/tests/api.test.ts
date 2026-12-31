@@ -572,7 +572,11 @@ describe("catalog, business settings, reports", () => {
     void o3;
     const s = (await api.get("/reports/summary", t.manager)).body;
     assert.equal(s.orders, 2); assert.equal(s.gross, 22000); assert.equal(s.vat, vatOf(17000, 18) + vatOf(5000, 18)); assert.equal(s.net, 22000 - s.vat);
-    assert.deepEqual(s.byMethod, { cash: 15000, mpesa: 7000 });
+    assert.deepEqual(s.byMethod, { cash: 15000, mpesa: 7000 }); assert.deepEqual(s.payments, { cash: 2, mpesa: 1 });
+    assert.deepEqual(s.byDay[0].byMethod, s.byMethod); assert.deepEqual(s.unfinished, {});
+    ok(await pay(t.cashier, o3.id, { method: "card", amount: 1000, reference: "C" }), 201);                              // part-paid: received, not yet a sale
+    const part = (await api.get("/reports/summary", t.manager)).body;
+    assert.deepEqual(part.unfinished, { card: 1000 }); assert.deepEqual(part.byMethod, s.byMethod); assert.equal(part.gross, s.gross);
     assert.equal(Object.values(s.byMethod as Record<string, number>).reduce((a, b) => a + b, 0), s.gross);
     assert.equal(s.byDay.length, 1); assert.match(s.byDay[0].date, /^\d{4}-\d{2}-\d{2}$/); assert.equal(s.byDay[0].gross, 22000); assert.equal(s.byDay[0].orders, 2);
     assert.equal(s.topProducts[0].name, "Chips Kuku");

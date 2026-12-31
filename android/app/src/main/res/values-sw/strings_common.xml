@@ -91,6 +91,7 @@
     <string name="method_airtelmoney">Airtel Money</string>
     <string name="method_halopesa">HaloPesa</string>
     <string name="method_card">Kadi</string>
+    <string name="err_cmd_earlier">Haijatumwa, kwa sababu badiliko la awali la oda hii lilikataliwa.</string>
     <string name="err_cmd_method_disabled">Njia hii ya malipo imezimwa kwa biashara hii. Chagua nyingine.</string>
     <string name="paid_by">Imelipwa kwa</string>
 </resources>

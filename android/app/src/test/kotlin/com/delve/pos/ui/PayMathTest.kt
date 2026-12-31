@@ -4,6 +4,7 @@ import com.delve.pos.domain.PaymentMethod
 import com.delve.pos.ui.counter.PayCheck
 import com.delve.pos.ui.counter.PayError
 import com.delve.pos.ui.counter.PayMath
+import com.delve.pos.ui.counter.SplitRow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -25,6 +26,35 @@ class PayMathTest {
         assertEquals(PayCheck.Invalid(PayError.Overpay), PayMath.check(PaymentMethod.Card, 12_501, "X1", 12_500))
         val ok = PayMath.check(PaymentMethod.TigoPesa, 12_500, "TXN9", 12_500) as PayCheck.Valid
         assertEquals(0, ok.remaining); assertEquals(0, ok.change)
+    }
+
+    private fun row(m: PaymentMethod, amount: Long, ref: String = "") = SplitRow(m, amount, ref, needsRef = !m.isCash)
+
+    @Test fun splitAddsUpAndTakesCashLast() {
+        val r = PayMath.split(listOf(row(PaymentMethod.Cash, 5_000), row(PaymentMethod.MPesa, 7_500, "TX1"), row(PaymentMethod.Card, 0)), 12_500)
+        assertTrue(r.ready); assertEquals(listOf("mpesa", "cash"), r.parts.map { it.method.id }); assertEquals(12_500, r.given)
+        assertEquals(0, r.change); assertEquals(0, r.remaining)
+    }
+
+    @Test fun splitGivesChangeOnlyFromCash() {
+        assertEquals(2_500, PayMath.split(listOf(row(PaymentMethod.MPesa, 5_000, "T"), row(PaymentMethod.Cash, 10_000)), 12_500).change)
+        assertTrue(PayMath.split(listOf(row(PaymentMethod.MPesa, 10_000, "T"), row(PaymentMethod.Card, 5_000, "C")), 12_500).over)
+        val covered = PayMath.split(listOf(row(PaymentMethod.MPesa, 12_500, "T"), row(PaymentMethod.Cash, 1_000)), 12_500)
+        assertTrue(covered.over); assertFalse(covered.ready); assertEquals(0, covered.change)
+    }
+
+    @Test fun splitNeedsAnAmountAndTheReferences() {
+        assertFalse(PayMath.split(listOf(row(PaymentMethod.Cash, 0), row(PaymentMethod.MPesa, 0)), 12_500).ready)
+        val noRef = PayMath.split(listOf(row(PaymentMethod.Cash, 5_000), row(PaymentMethod.MPesa, 7_500)), 12_500)
+        assertTrue(noRef.refMissing); assertFalse(noRef.ready)
+        val part = PayMath.split(listOf(row(PaymentMethod.Cash, 5_000)), 12_500)
+        assertTrue(part.ready); assertEquals(7_500, part.remaining)
+    }
+
+    @Test fun splitWaitsWhileAMethodInItIsSwitchedOff() {
+        val rows = listOf(row(PaymentMethod.Cash, 5_000), row(PaymentMethod.MPesa, 7_500, "TX1").copy(on = false))
+        val r = PayMath.split(rows, 12_500); assertFalse(r.ready); assertEquals(12_500, r.given)
+        assertTrue(PayMath.split(listOf(rows[0], rows[1].copy(amount = 0)), 12_500).ready)
     }
 
     @Test fun zeroAmountIsInvalid() {

@@ -32,6 +32,8 @@ interface OutboxStore {
     /** Called before each send: counts the attempt even if the process dies before the response arrives. */
     suspend fun beginAttempt(id: Long)
     suspend fun recordError(id: Long, error: String)
+    /** Pending (not failed) entries in order, optionally only for one order. */
+    suspend fun pendingEntries(orderId: String? = null): List<OutboxEntry>
 }
 
 data class StoredOrder(val order: Order, val serverUpdatedAt: Long)
@@ -62,8 +64,6 @@ interface LocalStore : OutboxStore {
     suspend fun clearData()
 
     suspend fun enqueue(entry: OutboxEntry): Long
-    /** Pending (not failed) entries in order, optionally only for one order. */
-    suspend fun pendingEntries(orderId: String? = null): List<OutboxEntry>
 }
 
 const val NO_SEQ = -1L

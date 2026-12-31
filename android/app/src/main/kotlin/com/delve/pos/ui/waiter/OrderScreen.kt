@@ -48,6 +48,7 @@ import com.delve.pos.ui.common.Pill
 import com.delve.pos.ui.common.SaleComposer
 import com.delve.pos.ui.common.toLines
 import com.delve.pos.ui.common.totals
+import com.delve.pos.ui.print.PrintOrderButton
 
 /** One order (existing, or new = local cart). Menu + lines via [SaleComposer]; actions Send to kitchen / Request bill. */
 @Composable
@@ -122,6 +123,7 @@ fun OrderScreen(repo: PosRepository, vm: WaiterViewModel, dest: WaiterDest.Order
                             ) { Text(stringResource(R.string.action_request_bill), style = MaterialTheme.typography.titleMedium) }
                             if (drafts > 0 && hasSent) Text(stringResource(R.string.send_before_bill), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
+                        PrintOrderButton(o)
                     }
                 }
             },

@@ -17,6 +17,9 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
+import com.delve.pos.domain.Op
+import com.delve.pos.domain.PaymentMethod
+import com.delve.pos.domain.PosJson
 import org.junit.Before
 import org.junit.Test
 
@@ -119,6 +122,21 @@ class OutboxFlusherTest {
         val err = failed.lastError.orEmpty()
         assertTrue(err.contains("product_unavailable")); assertTrue(err.contains("Chips sold out"))
         assertEquals(null, runBlocking { store.nextPending() })
+    }
+
+    @Test fun `a refused part of a split holds back the rest of that bill, not the other orders`() {
+        fun pay(order: String, n: Int) = runBlocking {
+            val op = Op.Pay(order, "p$n", PaymentMethod.Cash, 1_000, null, "s1", 1, emptySet())
+            store.enqueue(OutboxEntry(method = "POST", path = "/$order/$n", body = "{}", createdAt = 1, orderId = order, op = PosJson.encodeToString(Op.serializer(), op), conflictMeansDone = false))
+        }
+        pay("o1", 1); pay("o1", 2); pay("o2", 3); pay("o1", 4)
+        server.enqueue(ok()); server.enqueue(MockResponse().setResponseCode(409).setBody("""{"error":"method_disabled","message":"off"}""")); server.enqueue(ok())
+        val r = flush()
+        assertEquals(Status.Drained, r.status); assertEquals(2, r.newlyFailed)
+        assertEquals(listOf("/o1/1", "/o1/2", "/o2/3"), List(3) { server.takeRequest().path!!.takeLast(5) }); assertEquals(3, server.requestCount)
+        assertEquals(listOf("/o1/2", "/o1/4"), store.outbox.values.map { it.path })
+        assertTrue(store.outbox.values.all { it.state == OutboxState.Failed })
+        assertTrue(store.outbox.values.first().lastError!!.startsWith("409 method_disabled")); assertTrue(store.outbox.values.last().lastError!!.startsWith("409 earlier:"))
     }
 
     @Test fun `401 stops without losing or failing anything`() {

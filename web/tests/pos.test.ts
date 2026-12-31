@@ -6,7 +6,8 @@ import { cleanup, client, openSse, startServer, type Api, type Server, type Sse 
 import { tenant, uuid, type Tenant } from "./fixtures.ts";
 import { PosEngine, type View } from "../src/lib/pos/engine.ts";
 import { Rejected, onBoard } from "../src/lib/pos/ops.ts";
-import { dayText, receiptText, takings } from "../src/lib/pos/receipt.ts";
+import { dayText, receiptText, slipText, takings, type Printed } from "../src/lib/pos/receipt.ts";
+import { splitPay } from "../src/lib/pos/split.ts";
 import { translator } from "../src/lib/pos/text.ts";
 import { offeredMethods } from "../src/lib/pay-methods.ts";
 import appText from "../src/lib/pos/app-text.json" with { type: "json" };
@@ -100,6 +101,45 @@ describe("web till: with a connection", () => {
     // a till whose cache is from before the update still knows the standard methods
     assert.deepEqual(offeredMethods({ paymentMethods: ["cash", "card"] }).map((m) => m.id), ["cash", "card"]);
     assert.deepEqual(c.engine.view().failed, []); c.engine.stop();
+  });
+  it("one bill can be split over several methods in one step, all or nothing", async () => {
+    const c = await signedIn(A, "cashier"), id = c.engine.create({ type: "counter", items: [line(A, "Soda", 2)] });
+    const row = (method: string, amount: number, ref = "") => ({ method, amount, needsRef: method !== "cash", ref });
+    // cash is recorded last, and only cash gives change
+    const s = splitPay([row("cash", 2500), row("mpesa", 1000, "QX9"), row("card", 0)], 3000);
+    assert.deepEqual([s.parts.map((p) => p.method), s.given, s.change, s.remaining, s.ready], [["mpesa", "cash"], 3500, 500, 0, true]);
+    assert.equal(splitPay([row("mpesa", 1000), row("cash", 2000)], 3000).refMissing, true);
+    assert.equal(splitPay([row("mpesa", 2000, "a"), row("card", 1001, "b")], 3000).over, true);
+    assert.equal(splitPay([row("mpesa", 3000, "a"), row("cash", 500)], 3000).ready, false);   // already covered
+    assert.deepEqual([splitPay([row("cash", 1000)], 3000).remaining, splitPay([row("cash", 0)], 3000).ready], [2000, false]);
+    assert.equal(splitPay([{ ...row("mpesa", 1000, "a"), off: true }, row("cash", 2000)], 3000).ready, false);   // switched off meanwhile
+    // the second part is refused, so the first is not recorded either
+    refused(() => c.engine.paySplit(id, [{ method: "mpesa", amount: 1000, reference: "QX9" }, { method: "card", amount: 2001, reference: "C" }]), "overpay");
+    refused(() => c.engine.paySplit(id, []), "invalid");
+    assert.equal(c.engine.order(id)!.payments.length, 0);
+    c.engine.paySplit(id, s.parts.map((p) => ({ method: p.method, amount: p.amount, reference: p.ref })));
+    await until(c.engine, (v) => v.pending === 0 && v.orders.find((x) => x.id === id)?.receiptNo, "receipt");
+    const o = await server(A, id);
+    assert.deepEqual([o.status, o.paid, o.payments.map((p: { method: string; amount: number }) => [p.method, p.amount])], ["paid", 3500, [["mpesa", 1000], ["cash", 2500]]]);
+    assert.deepEqual(takings([o]), [["cash", 2000], ["mpesa", 1000]]);
+    assert.deepEqual(c.engine.view().failed, []); c.engine.stop();
+  });
+  it("the order slip has what was sent; after a print only what is new, then a copy", async () => {
+    const w = await signedIn(A, "waiter"), t = translator("en"), at = Date.UTC(2026, 0, 1, 9, 5);
+    const id = w.engine.create({ type: "takeaway", customerName: "Asha", items: [{ ...line(A, "Chips Kuku", 2), note: "no pili pili" }] }), slip = (p?: Printed) => slipText(w.engine.order(id)!, undefined, "Neema", at, t, p);
+    assert.equal(slip(), null);
+    w.engine.sendToKitchen(id);
+    const first = slip()!; assert.match(first.text, /^Takeaway\n(Order #\d+ {2})?12:05\nWaiter: Neema\nCustomer: Asha\n-+\n2 x Chips Kuku\n {2}Note: no pili pili\n-+\nTotal: TZS [\d,]+$/);
+    w.engine.add(id, A.product["Soda"].id); assert.doesNotMatch(slip()!.text, /Soda|Total/);   // not sent yet
+    w.engine.sendToKitchen(id);
+    const more = slip(first.marks)!; assert.match(more.text, /-\n1 x Soda\n-+\n\(Printed before:\)\n2 x Chips Kuku\n[\s\S]+Total/); assert.doesNotMatch(more.text, /COPY/);
+    const copy = slip(more.marks)!.text; assert.doesNotMatch(copy, /before/); assert.match(copy, /^\*\*\* COPY \*\*\*/); assert.match(copy, /Chips[\s\S]+Soda[\s\S]+Total/);
+    // the cook hears of a dish that was changed or cancelled after the slip, once
+    const o = w.engine.order(id)!, [chips, soda] = o.items, of = (items: typeof o.items, p: Printed) => slipText({ ...o, items }, undefined, undefined, at, t, p);
+    const fix = of([{ ...chips, qty: 3 }, { ...soda, voided: true }], more.marks)!; assert.match(fix.text, /\*\* Changed \*\*\n3 x Chips Kuku[\s\S]+\*\* Cancelled \*\*\n1 x Soda/); assert.doesNotMatch(fix.text, /COPY/);
+    assert.match(of([{ ...chips, voided: true }], more.marks)!.text, /Cancelled \*\*\n2 x Chips Kuku/);
+    assert.match(of([{ ...chips, qty: 3 }, { ...soda, voided: true }], { ...more.marks, ...fix.marks })!.text, /COPY/);
+    w.engine.stop();
   });
   it("food paid for first is still cooked, and a voided order is not", async () => {
     const [c, k, m] = await Promise.all(["cashier", "kitchen", "manager"].map((r) => signedIn(A, r)));

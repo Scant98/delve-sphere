@@ -157,6 +157,7 @@ class PosRepository(
     suspend fun sendToKitchen(orderId: String) = commands.sendToKitchen(orderId)
     suspend fun requestBill(orderId: String) = commands.requestBill(orderId)
     suspend fun pay(orderId: String, method: PaymentMethod, amount: Long, reference: String? = null) = commands.pay(orderId, method, amount, reference)
+    suspend fun paySplit(orderId: String, parts: List<PayPart>) = commands.paySplit(orderId, parts)
     suspend fun setDiscount(orderId: String, amount: Long, reason: String? = null) = commands.setDiscount(orderId, amount, reason)
     suspend fun voidOrder(orderId: String, reason: String? = null) = commands.voidOrder(orderId, reason)
     suspend fun setItemStatus(orderId: String, itemId: String, status: ItemStatus) = commands.setItemStatus(orderId, itemId, status)

@@ -7,6 +7,7 @@ import { useNow } from "../store";
 import { Badge, Button, cx, Modal } from "../ui";
 import { uuid } from "@/lib/client";
 import { Composer } from "./composer";
+import { PrintOrder } from "./pay";
 import { Ask, BIG, engine, Icon, IconButton, INPUT, Note, useAge, useKept, usePos, useRun, useT } from "./kit";
 
 interface At { orderId?: string; tableId?: string; type: OrderType }
@@ -123,6 +124,7 @@ function OrderPage({ at, setAt, lines, setLines, name, setName, onBack, onDone, 
           {o && (o.status === "billing" ? <p className="text-sm font-medium text-warn">{t("bill_waiting")}</p> : <>
             <Button className={BIG} disabled={!sent || waiting > 0} onClick={() => setBilling(true)}>{t("action_request_bill")}</Button>
             {waiting > 0 && sent && <p className="text-xs text-signal">{t("send_before_bill")}</p>}</>)}
+          {o && <PrintOrder o={o} table={table} staff={waiterOf(o, v.me, v.staff) ?? undefined} />}
         </>}
       />
       {billing && (

@@ -35,6 +35,12 @@
     <string name="pay_err_reference">Enter the transaction reference.</string>
     <string name="pay_err_method">Choose how the customer pays.</string>
     <string name="pay_err_amount">Enter an amount.</string>
+    <string name="pay_one">One method</string>
+    <string name="pay_split">Split payment</string>
+    <string name="pay_split_hint">Write how much is paid with each method.</string>
+    <string name="pay_rest">Rest</string>
+    <string name="pay_err_split_over">This is more than the balance. Only cash may be more, for change.</string>
+    <string name="pay_err_split_off">This method was switched off. Take its amount away.</string>
     <string name="pay_confirm">Confirm</string>
     <string name="pay_success_title">Paid in full</string>
 

@@ -32,12 +32,13 @@ fun errorRes(code: String): Int = when (code) {
     "empty_order" -> R.string.err_cmd_empty_order
     "unauthorized" -> R.string.err_cmd_unauthorized
     "method_disabled" -> R.string.err_cmd_method_disabled
+    "earlier" -> R.string.err_cmd_earlier
     else -> R.string.err_cmd_generic
 }
 
 val KNOWN_ERROR_CODES = listOf(
     "invalid", "not_found", "order_closed", "overpay", "forbidden", "nothing_to_send",
-    "product_unavailable", "has_payments", "empty_order", "unauthorized", "method_disabled",
+    "product_unavailable", "has_payments", "empty_order", "unauthorized", "method_disabled", "earlier",
 )
 
 /** Error code of a failed outbox entry ("409 method_disabled: ..." as stored by OutboxFlusher), or null. */

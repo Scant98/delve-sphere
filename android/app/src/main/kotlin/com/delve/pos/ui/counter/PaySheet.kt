@@ -27,9 +27,15 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.snapshots.SnapshotStateMap
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -40,6 +46,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.delve.pos.R
+import com.delve.pos.data.PayPart
 import com.delve.pos.domain.Business
 import com.delve.pos.domain.Money
 import com.delve.pos.domain.Order
@@ -61,11 +68,12 @@ fun PaySheet(
     business: Business, order: Order, title: String, tableName: String?, staffName: String?, busy: Boolean,
     onPay: (PaymentMethod, Long, String?) -> Unit, onDismiss: () -> Unit,
     canDiscount: Boolean = false, onDiscount: (Long, String?) -> Unit = { _, _ -> }, onAddItem: (() -> Unit)? = null,
+    onPaySplit: (List<PayPart>) -> Unit = {},
 ) {
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), sheetMaxWidth = 640.dp) {
         Column(Modifier.fillMaxWidth().imePadding().padding(horizontal = 16.dp).padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (order.status == OrderStatus.Paid) PaidBody(business, order, tableName, staffName, onDone = onDismiss)
-            else PayBody(business, order, title, busy, onPay, onDismiss, canDiscount, onDiscount, onAddItem)
+            else PayBody(business, order, title, busy, onPay, onPaySplit, onDismiss, canDiscount, onDiscount, onAddItem)
         }
     }
 }
@@ -91,23 +99,19 @@ private fun DiscountRows(order: Order) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ColumnScope.PayBody(
-    business: Business, order: Order, title: String, busy: Boolean, onPay: (PaymentMethod, Long, String?) -> Unit, onDismiss: () -> Unit,
+    business: Business, order: Order, title: String, busy: Boolean, onPay: (PaymentMethod, Long, String?) -> Unit, onPaySplit: (List<PayPart>) -> Unit, onDismiss: () -> Unit,
     canDiscount: Boolean, onDiscount: (Long, String?) -> Unit, onAddItem: (() -> Unit)?,
 ) {
     val c = MaterialTheme.colorScheme
     val balance = order.balance
     val methods = business.enabledMethods
     var methodId by rememberSaveable { mutableStateOf(methods.first().id) }
-    var amountText by rememberSaveable(order.id) { mutableStateOf(PayMath.defaultAmount(balance)) }
-    var reference by rememberSaveable { mutableStateOf("") }
+    // After a part payment the form starts empty: a second tap on the button must never take the rest.
+    var amountText by rememberSaveable(order.id, order.payments.size) { mutableStateOf(if (order.payments.isEmpty()) PayMath.defaultAmount(balance) else "") }
+    var reference by rememberSaveable(order.id, order.payments.size) { mutableStateOf("") }
     var discountDialog by rememberSaveable { mutableStateOf(false) }
     // Only the business's enabled methods, in its order. One switched off while the sheet is open must be chosen again: never take another in its place.
     val method = methods.firstOrNull { it.id == methodId }
-    // A payment was recorded: the balance changed, so the form restarts at the new balance.
-    var seenPayments by rememberSaveable(order.id) { mutableIntStateOf(order.payments.size) }
-    LaunchedEffect(order.payments.size) {
-        if (order.payments.size != seenPayments) { seenPayments = order.payments.size; amountText = PayMath.defaultAmount(order.balance); reference = "" }
-    }
     // A discount changed the balance before any payment: follow it unless the cashier already typed a different amount.
     var seenBalance by rememberSaveable(order.id) { mutableLongStateOf(balance) }
     LaunchedEffect(balance) {
@@ -116,6 +120,15 @@ private fun ColumnScope.PayBody(
             seenBalance = balance
         }
     }
+
+    // Split: an amount for each method, all taken in one step. It starts again after every payment.
+    var splitting by rememberSaveable(order.id, order.payments.size) { mutableStateOf(false) }
+    val splitAmounts = rememberSaveable(order.id, order.payments.size, saver = TextsSaver) { mutableStateMapOf<String, String>() }
+    val splitRefs = rememberSaveable(order.id, order.payments.size, saver = TextsSaver) { mutableStateMapOf<String, String>() }
+    // One switched off after an amount was typed stays in sight: that part must never just drop out.
+    val rows = (methods + splitAmounts.keys.map(::PaymentMethod).filter { it !in methods && PayMath.parse(splitAmounts[it.id].orEmpty()) > 0 })
+        .map { SplitRow(it, PayMath.parse(splitAmounts[it.id].orEmpty()), splitRefs[it.id].orEmpty(), business.asksReference(it), on = it in methods) }
+    val split = PayMath.split(rows, balance)
 
     val amount = PayMath.parse(amountText)
     val needsRef = method != null && business.asksReference(method)
@@ -151,6 +164,13 @@ private fun ColumnScope.PayBody(
         )
     }
 
+    if (methods.size > 1) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        listOf(false to R.string.pay_one, true to R.string.pay_split).forEach { (on, text) ->
+            FilterChip(selected = splitting == on, onClick = { splitting = on }, label = { Text(stringResource(text), style = MaterialTheme.typography.titleSmall) }, modifier = Modifier.heightIn(min = 52.dp))
+        }
+    }
+    if (splitting) SplitRows(business, rows, balance, onAmount = { m, v -> splitAmounts[m.id] = v }, onReference = { m, v -> splitRefs[m.id] = v })
+    else {
     Text(stringResource(R.string.pay_method), style = MaterialTheme.typography.titleSmall)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         methods.forEach { m ->
@@ -182,10 +202,21 @@ private fun ColumnScope.PayBody(
         isError = reference.isBlank() && amount > 0,
         supportingText = { if (reference.isBlank()) Text(stringResource(R.string.pay_reference_required)) },
     )
+    }
 
     }
     // Pinned footer: live result of this payment (change for cash, what remains otherwise) and Confirm stay visible while the keypad scrolls.
-    when (check) {
+    if (splitting) Text(
+        when {
+            split.over -> stringResource(R.string.pay_err_split_over)
+            split.parts.isEmpty() -> stringResource(R.string.pay_split_hint)
+            split.change > 0 -> stringResource(R.string.pay_change, Money.format(split.change))
+            split.remaining > 0 -> stringResource(R.string.pay_remaining_after, Money.format(split.remaining))
+            else -> stringResource(R.string.pay_settles)
+        },
+        style = MaterialTheme.typography.titleMedium,
+        color = if (split.over) c.error else if (split.parts.isEmpty()) c.onSurfaceVariant else if (split.remaining > 0) c.tertiary else c.primary,
+    ) else when (check) {
         is PayCheck.Valid -> when {
             check.change > 0 -> Text(stringResource(R.string.pay_change, Money.format(check.change)), style = MaterialTheme.typography.headlineSmall, color = c.primary)
             check.remaining > 0 -> Text(stringResource(R.string.pay_remaining_after, Money.format(check.remaining)), style = MaterialTheme.typography.titleMedium, color = c.tertiary)
@@ -197,7 +228,11 @@ private fun ColumnScope.PayBody(
         )
     }
 
-    BusyButton(
+    if (splitting) BusyButton(
+        text = stringResource(R.string.pay_confirm) + if (split.ready) " " + Money.format(split.given) else "",
+        onClick = { if (split.ready) onPaySplit(split.parts.map { PayPart(it.method, it.amount, if (it.needsRef) it.reference.trim() else null) }) },
+        enabled = split.ready, busy = busy, modifier = Modifier.fillMaxWidth(),
+    ) else BusyButton(
         text = stringResource(R.string.pay_confirm) + if (check is PayCheck.Valid) " " + Money.format(check.amount) else "",
         onClick = { if (check is PayCheck.Valid && method != null) onPay(method, check.amount, if (needsRef) reference.ifBlank { null } else null) },
         enabled = check is PayCheck.Valid, busy = busy, modifier = Modifier.fillMaxWidth(),
@@ -208,6 +243,35 @@ private fun ColumnScope.PayBody(
         subtotal = order.subtotal, currentDiscount = order.discount, currentReason = order.discountReason,
         onApply = { amount, reason -> discountDialog = false; onDiscount(amount, reason) }, onDismiss = { discountDialog = false },
     )
+}
+
+private val TextsSaver = listSaver<SnapshotStateMap<String, String>, String>(
+    save = { m -> m.flatMap { listOf(it.key, it.value) } }, restore = { l -> mutableStateMapOf<String, String>().apply { l.chunked(2).forEach { put(it[0], it[1]) } } },
+)
+
+/** An amount for each way of paying. "Rest" fills in what the others leave open. */
+@Composable
+private fun SplitRows(business: Business, rows: List<SplitRow>, balance: Long, onAmount: (PaymentMethod, String) -> Unit, onReference: (PaymentMethod, String) -> Unit) {
+    rows.forEach { r ->
+        val name = business.methodLabel(r.method) { stringResource(it) }
+        val rest = balance - rows.filter { it !== r }.sumOf { it.amount }
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = if (r.amount > 0) r.amount.toString() else "", onValueChange = { onAmount(r.method, PayMath.digits(it)) }, singleLine = true,
+                    label = { Text(name) }, placeholder = { Text("0") }, modifier = Modifier.weight(1f), isError = !r.on,
+                    supportingText = if (r.on) null else { { Text(stringResource(R.string.pay_err_split_off)) } },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
+                )
+                FilledTonalButton(onClick = { onAmount(r.method, rest.toString()) }, enabled = r.on && rest > 0 && rest != r.amount, modifier = Modifier.heightIn(min = TouchTarget)) { Text(stringResource(R.string.pay_rest)) }
+            }
+            if (r.needsRef && r.amount > 0) OutlinedTextField(
+                value = r.reference, onValueChange = { onReference(r.method, it.take(60)) }, singleLine = true, isError = r.reference.isBlank(),
+                label = { Text("$name: " + stringResource(R.string.pay_reference)) }, modifier = Modifier.fillMaxWidth(),
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, imeAction = ImeAction.Next),
+            )
+        }
+    }
 }
 
 @Composable

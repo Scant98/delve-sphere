@@ -80,6 +80,10 @@ interface PosDao {
     @Query("SELECT json FROM orders WHERE status != 'void' ORDER BY createdAt")
     fun observeNonVoidOrders(): Flow<List<String>>
 
+    /** For printing: what is still open, and what was closed after [since]. */
+    @Query("SELECT json FROM orders WHERE status IN ('open', 'billing') OR closedAt >= :since ORDER BY createdAt")
+    suspend fun ordersToPrint(since: Long): List<String>
+
     @Query("SELECT json FROM orders WHERE id = :id")
     fun observeOrder(id: String): Flow<String?>
 
@@ -126,7 +130,8 @@ interface PosDao {
     @Query("SELECT COALESCE(SUM(state = 'pending'), 0) AS pending, COALESCE(SUM(state = 'failed'), 0) AS failed FROM outbox")
     fun observeOutboxCounts(): Flow<OutboxCounts>
 
-    @Query("SELECT lastError FROM outbox WHERE state = 'failed' ORDER BY id DESC LIMIT 1")
+    /** The reason itself before what was only held back because of it. */
+    @Query("SELECT lastError FROM outbox WHERE state = 'failed' ORDER BY lastError LIKE '409 earlier:%', id DESC LIMIT 1")
     fun observeLastFailure(): Flow<String?>
 
     @Query("SELECT COUNT(*) FROM outbox WHERE state = 'pending'")

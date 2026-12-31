@@ -263,15 +263,20 @@ export class PosEngine {
   discard(orderId: string) { this.q = { ...this.q, entries: this.q.entries.filter((e) => !e.failed || e.op.orderId !== orderId) }; this.keepQueue(); this.emit(); }
 
   // ---------- commands ----------
-  private run(op: Op) {
+  /** Checks and records the steps together: all of them, or none. */
+  private run(...ops: Op[]) {
     const { me, business, orders } = this.v;
     if (!this.on || !me || !business || this.v.phase !== "ready") throw new Rejected("unauthorized");
     if (this.v.paused) throw new Rejected("suspended");
     if (this.d.holds?.() === false) { this.stop("elsewhere"); throw new Rejected("unauthorized"); }
-    if (op.t !== "status" && this.q.entries.some((e) => e.failed && MONEY.has(e.op.t) && e.op.orderId === op.orderId)) throw new Rejected("unresolved");
-    check(op, orders.find((o) => o.id === op.orderId) ?? null, me.role, business);
+    let order = orders.find((o) => o.id === ops[0].orderId) ?? null;
+    for (const op of ops) {
+      if (op.t !== "status" && this.q.entries.some((e) => e.failed && MONEY.has(e.op.t) && e.op.orderId === op.orderId)) throw new Rejected("unresolved");
+      check(op, order, me.role, business);
+      if (ops.length > 1) order = applyOp(order, op, business.vatRatePercent);
+    }
     const before = this.q;
-    this.q = { owner: { staffId: me.id, businessId: business.id, name: me.name }, entries: [...before.entries, { op, attempts: 0 }] };
+    this.q = { owner: { staffId: me.id, businessId: business.id, name: me.name }, entries: [...before.entries, ...ops.map((op) => ({ op, attempts: 0 }))] };
     try { this.saveQueue(); } catch { this.q = before; throw new Rejected("storage"); }
     this.emit(); void this.send();
   }
@@ -311,8 +316,11 @@ export class PosEngine {
   update(orderId: string, itemId: string, p: { qty?: number; note?: string; voided?: boolean }) { this.run({ t: "update", orderId, itemId, ...p }); }
   sendToKitchen(orderId: string) { this.run({ t: "send", orderId, at: this.time(), skip: this.skip() }); }
   bill(orderId: string) { this.run({ t: "bill", orderId }); }
-  pay(orderId: string, method: PaymentMethod, amount: number, reference?: string) {
-    this.run({ t: "pay", orderId, paymentId: this.d.newId(), method, amount, reference: reference?.trim() || undefined, staffId: this.s.me?.id ?? "", at: this.time(), skip: this.skip() });
+  pay(orderId: string, method: PaymentMethod, amount: number, reference?: string) { this.paySplit(orderId, [{ method, amount, reference }]); }
+  /** One bill paid in several ways, in this order (cash last). */
+  paySplit(orderId: string, parts: { method: PaymentMethod; amount: number; reference?: string }[]) {
+    if (!parts.length) throw new Rejected("invalid");
+    this.run(...parts.map(({ method, amount, reference }): Op => ({ t: "pay", orderId, paymentId: this.d.newId(), method, amount, reference: reference?.trim() || undefined, staffId: this.s.me?.id ?? "", at: this.time(), skip: this.skip() })));
   }
   discount(orderId: string, amount: number, reason?: string) { this.run({ t: "discount", orderId, amount, reason: (amount > 0 && reason?.trim().slice(0, 100)) || undefined }); }
   void(orderId: string, reason: string) { this.run({ t: "void", orderId, reason: reason.trim() || undefined, at: this.time() }); }

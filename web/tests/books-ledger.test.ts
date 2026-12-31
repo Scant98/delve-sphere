@@ -98,6 +98,15 @@ describe("sales post themselves", () => {
     assert.equal(bal(k, shown), 70_000); assert.equal(get<{ m: string }>("SELECT method m FROM accounts WHERE businessId = ? AND code = ?", k.biz.id, shown)!.m, kept);
     assertBalanced(k);
   });
+  it("the report splits each day's money by method, and every day adds up to its sales", async () => {
+    const k = await kit(), lipa = uuid(), p = k.products[0].price; tx(() => putMethod(k.biz, lipa, { name: "CRDB Lipa" }));
+    sell(k, "2026-11-10", 1, [{ method: lipa, amount: p }]); sell(k, "2026-11-10", 2, [{ method: "card", amount: p }, { method: "cash", amount: p + 500 }]);   // 500 change
+    sell(k, "2026-11-12", 1, [{ method: "cash", amount: p }]);
+    const s = summary(k.biz, new URLSearchParams({ from: "2026-11-09", to: "2026-11-12" }));
+    assert.deepEqual(s.byDay.map((d) => [d.date, d.byMethod]), [["2026-11-10", { cash: p, [lipa]: p, card: p }], ["2026-11-12", { cash: p }]]);
+    for (const d of s.byDay) assert.equal(Object.values(d.byMethod).reduce((x, y) => x + y, 0), d.gross);
+    assert.deepEqual(s.byMethod, { cash: 2 * p, [lipa]: p, card: p }); assert.deepEqual(s.payments, { cash: 2, [lipa]: 1, card: 1 }); assert.equal(s.gross, 4 * p);
+  });
   it("part-payment across midnight sits in 2050 until the order closes", async () => {
     const k = await kit(); setup(k, "2026-11-01", [], at("2026-11-01"));
     const id = uuid(), p = k.products[0];

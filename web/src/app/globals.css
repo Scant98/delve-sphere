@@ -124,6 +124,8 @@ html[data-theme="mist"] dialog::backdrop {
 
 /* The web till prints its receipt as plain text and nothing else. */
 .pos-print { display: none; }
+/* The order slip is read from a distance in the kitchen: 24 bigger characters on a line. */
+.slip-paper { font-size: 16px; font-weight: 700; }
 @media print { .pos-app { display: none !important; } .pos-print { display: block; white-space: pre-wrap; } }
 
 /* Paper: A4 by default, the roll for receipts. The page name sits on body: it must be a plain block for browsers to honour it. */

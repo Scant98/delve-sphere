@@ -2,6 +2,7 @@ package com.delve.pos.ui.counter
 
 import android.content.Context
 import android.content.Intent
+import android.content.res.Resources
 import android.util.Log
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
@@ -43,6 +44,7 @@ import com.delve.pos.domain.Order
 import com.delve.pos.domain.PaymentMethod
 import com.delve.pos.domain.methodsUsed
 import com.delve.pos.ui.common.Pill
+import com.delve.pos.ui.print.PrintReceiptButton
 import com.delve.pos.ui.theme.accentButtonColors
 
 /** What the business calls [m]. A standard method it has not renamed follows the device language ([text] reads the resource). */
@@ -72,30 +74,34 @@ fun MethodChips(business: Business, order: Order, modifier: Modifier = Modifier,
     }
 }
 
+fun receiptStrings(business: Business, res: Resources): ReceiptStrings {
+    val g = { id: Int -> res.getString(id) }
+    return ReceiptStrings(
+        receipt = g(R.string.receipt_receipt), pending = g(R.string.receipt_pending), order = g(R.string.receipt_order),
+        table = g(R.string.receipt_table), takeaway = g(R.string.takeaway), counterSale = g(R.string.counter_sale),
+        customer = g(R.string.receipt_customer), servedBy = g(R.string.receipt_served_by), tin = g(R.string.receipt_tin),
+        vrn = g(R.string.receipt_vrn), tel = g(R.string.receipt_tel), total = g(R.string.total).uppercase(),
+        vat = { rate -> res.getString(R.string.vat_incl, rate) }, paid = g(R.string.receipt_paid), change = g(R.string.receipt_change),
+        balance = g(R.string.receipt_balance), noteLabel = g(R.string.note_label), notFiscal = g(R.string.receipt_not_fiscal),
+        method = { m -> business.methodLabel(m, g) },
+        subtotal = g(R.string.subtotal), discount = g(R.string.discount),
+    )
+}
+
 /** Receipt text of [order] in the device language. Built from local data, so it works offline; the number shows "pending" until the server assigns it. */
 @Composable
 fun rememberReceiptText(business: Business, order: Order, tableName: String?, staffName: String?): String {
     val res = LocalResources.current
     val config = LocalConfiguration.current // new instance on a language change; the Resources object is updated in place
     return remember(business, order, tableName, staffName, config) {
-        val g = { id: Int -> res.getString(id) }
         ReceiptText.build(
             business, order, tableName, staffName,
-            ReceiptStrings(
-                receipt = g(R.string.receipt_receipt), pending = g(R.string.receipt_pending), order = g(R.string.receipt_order),
-                table = g(R.string.receipt_table), takeaway = g(R.string.takeaway), counterSale = g(R.string.counter_sale),
-                customer = g(R.string.receipt_customer), servedBy = g(R.string.receipt_served_by), tin = g(R.string.receipt_tin),
-                vrn = g(R.string.receipt_vrn), tel = g(R.string.receipt_tel), total = g(R.string.total).uppercase(),
-                vat = { rate -> res.getString(R.string.vat_incl, rate) }, paid = g(R.string.receipt_paid), change = g(R.string.receipt_change),
-                balance = g(R.string.receipt_balance), noteLabel = g(R.string.note_label), notFiscal = g(R.string.receipt_not_fiscal),
-                method = { m -> business.methodLabel(m, g) },
-                subtotal = g(R.string.subtotal), discount = g(R.string.discount),
-            ),
+            receiptStrings(business, res),
         )
     }
 }
 
-/** Receipt number, the text preview exactly as it will be shared, and the Share button (Android share sheet; text only, v1 has no printer). */
+/** Receipt number, the text preview exactly as it will be shared, and the Share button (Android share sheet); Print when this device has a receipt printer. */
 @Composable
 fun ReceiptCard(business: Business, order: Order, tableName: String?, staffName: String?, modifier: Modifier = Modifier) {
     val ctx = LocalContext.current
@@ -117,6 +123,7 @@ fun ReceiptCard(business: Business, order: Order, tableName: String?, staffName:
                 fontFamily = FontFamily.Monospace, fontSize = 12.sp, lineHeight = 16.sp, softWrap = false,
             )
         }
+        PrintReceiptButton(business, order, tableName, staffName)
         Button(
             onClick = { shareText(ctx, text, res.getString(R.string.receipt_share_subject, business.name)) },
             modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp), colors = accentButtonColors(), shape = MaterialTheme.shapes.medium,

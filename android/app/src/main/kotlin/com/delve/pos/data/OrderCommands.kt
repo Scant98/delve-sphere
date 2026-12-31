@@ -22,6 +22,9 @@ import com.delve.pos.domain.balance
 import com.delve.pos.domain.draftItems
 import com.delve.pos.domain.request
 
+/** One way of paying part of a bill. */
+data class PayPart(val method: PaymentMethod, val amount: Long, val reference: String? = null)
+
 /** A command that cannot be applied (validated locally, same rules the server enforces). [code] mirrors SPEC error codes. */
 class CommandRejected(val code: String, message: String = code) : Exception(message)
 
@@ -35,6 +38,8 @@ class OrderCommands(
     private val now: () -> Long,
     private val newId: () -> String,
     private val onEnqueued: () -> Unit,
+    /** Business and ids of the lines that a command on this device is about to send to the kitchen: called before the order is saved. Must not throw. */
+    private val onSending: suspend (String, Set<String>) -> Unit = { _, _ -> },
 ) {
     suspend fun createOrder(
         type: OrderType, tableId: String?, customerName: String?, note: String?, items: List<NewItem>,
@@ -89,7 +94,16 @@ class OrderCommands(
         Op.Bill(orderId)
     }
 
-    suspend fun pay(orderId: String, method: PaymentMethod, amount: Long, reference: String? = null) = mutate(orderId) { order ->
+    suspend fun pay(orderId: String, method: PaymentMethod, amount: Long, reference: String? = null) = mutate(orderId, payment(PayPart(method, amount, reference)))
+
+    /** One bill paid in several ways: all of the payments are recorded, or none. Cash belongs last, only cash may be more than what is left. */
+    suspend fun paySplit(orderId: String, parts: List<PayPart>) {
+        if (parts.isEmpty()) throw CommandRejected("invalid", "no payments")
+        mutateAll(orderId, parts.map { payment(it) })
+    }
+
+    private fun payment(p: PayPart): suspend (Order) -> Op = { order ->
+        val (method, amount, reference) = p
         val s = requireSession()
         if (!s.staff.role.canPay) throw CommandRejected("forbidden")
         if (order.status.isClosed) throw CommandRejected("order_closed")
@@ -97,7 +111,7 @@ class OrderCommands(
         if (amount <= 0) throw CommandRejected("invalid", "amount must be > 0")
         if (!method.isCash && amount > order.balance) throw CommandRejected("overpay")
         if (method !in store.enabledMethods()) throw CommandRejected("method_disabled")
-        Op.Pay(orderId, newId(), method, amount, reference?.ifBlank { null }, s.staff.id, now(), store.skipKitchenProductIds())
+        Op.Pay(order.id, newId(), method, amount, reference?.ifBlank { null }, s.staff.id, now(), store.skipKitchenProductIds())
     }
 
     /** Order-level discount (SPEC section 3): cashier/manager/owner, open/billing orders, before any payment, 0..subtotal. `0` clears it. */
@@ -131,13 +145,18 @@ class OrderCommands(
         Op.SetItemStatus(orderId, itemId, status)
     }
 
-    /** Loads the order, builds the op (validating), applies it optimistically and enqueues it - atomically. */
-    private suspend fun mutate(orderId: String, build: suspend (Order) -> Op) {
+    /** Loads the order, builds each op on the result of the one before (validating), applies them optimistically and enqueues them - atomically. */
+    private suspend fun mutate(orderId: String, build: suspend (Order) -> Op) = mutateAll(orderId, listOf(build))
+    private suspend fun mutateAll(orderId: String, build: List<suspend (Order) -> Op>) {
         store.tx {
-            val order = store.getOrder(orderId)?.order ?: throw CommandRejected("not_found", "order")
-            val op = build(order)
-            store.putOrder(Optimistic.apply(order, op, store.vatRate()) ?: order, store.getOrder(orderId)!!.serverUpdatedAt)
-            enqueue(op)
+            val row = store.getOrder(orderId) ?: throw CommandRejected("not_found", "order")
+            val ops = mutableListOf<Op>()
+            val after = build.fold(row.order) { o, b -> val op = b(o); ops += op; Optimistic.apply(o, op, store.vatRate()) ?: o }
+            val before = row.order.items.filter { it.status != ItemStatus.Draft }.map { it.id }.toSet()
+            val sending = after.items.filter { !it.voided && it.status != ItemStatus.Draft && it.id !in before }.map { it.id }.toSet()
+            if (sending.isNotEmpty()) onSending(requireSession().businessId, sending)
+            store.putOrder(after, row.serverUpdatedAt)
+            ops.forEach { enqueue(it) }
         }
         onEnqueued()
     }

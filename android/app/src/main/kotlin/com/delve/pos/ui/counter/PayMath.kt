@@ -2,6 +2,14 @@ package com.delve.pos.ui.counter
 
 import com.delve.pos.domain.PaymentMethod
 
+/** One method of a split payment as the cashier filled it in. */
+data class SplitRow(val method: PaymentMethod, val amount: Long, val reference: String, val needsRef: Boolean, /** False: switched off since, so the cashier must take the amount away. */ val on: Boolean = true)
+
+/** [parts] in the order they are recorded: cash last, because only cash can be more than what is left, and that comes back as [change]. */
+data class SplitCheck(val parts: List<SplitRow>, val given: Long, val over: Boolean, val refMissing: Boolean, val change: Long, val remaining: Long) {
+    val ready get() = parts.isNotEmpty() && !over && !refMissing && parts.all { it.on }
+}
+
 enum class PayError { MethodRequired, AmountRequired, Overpay, ReferenceRequired }
 
 sealed interface PayCheck {
@@ -32,6 +40,19 @@ object PayMath {
         !method.isCash && amount > balance -> PayCheck.Invalid(PayError.Overpay)
         needsRef && reference.isBlank() -> PayCheck.Invalid(PayError.ReferenceRequired)
         else -> PayCheck.Valid(amount, change = maxOf(0L, amount - balance), remaining = maxOf(0L, balance - amount))
+    }
+
+    /** One bill paid in several ways at once. Rows without an amount do not count. */
+    fun split(rows: List<SplitRow>, balance: Long): SplitCheck {
+        val (cash, other) = rows.filter { it.amount > 0 }.partition { it.method.isCash }
+        val digital = other.sumOf { it.amount }
+        val given = digital + cash.sumOf { it.amount }
+        // Cash on top of a bill that is already covered is a mistake, not change.
+        val over = digital > balance || (digital == balance && cash.isNotEmpty())
+        return SplitCheck(
+            other + cash, given, over, refMissing = other.any { it.needsRef && it.reference.isBlank() },
+            change = if (over) 0 else maxOf(0L, given - balance), remaining = maxOf(0L, balance - given),
+        )
     }
 
     /** The amount field starts at the balance ("exact"); the cashier overwrites it for partial / tendered amounts. */

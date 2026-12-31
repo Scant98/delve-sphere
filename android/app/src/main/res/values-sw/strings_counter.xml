@@ -35,6 +35,12 @@
     <string name="pay_err_reference">Weka namba ya muamala.</string>
     <string name="pay_err_method">Chagua njia ya malipo.</string>
     <string name="pay_err_amount">Weka kiasi.</string>
+    <string name="pay_one">Njia moja</string>
+    <string name="pay_split">Gawanya malipo</string>
+    <string name="pay_split_hint">Andika kiasi kinacholipwa kwa kila njia.</string>
+    <string name="pay_rest">Kilichobaki</string>
+    <string name="pay_err_split_over">Hii inazidi salio. Pesa taslimu pekee ndiyo inaweza kuzidi, kwa ajili ya chenji.</string>
+    <string name="pay_err_split_off">Njia hii imezimwa. Ondoa kiasi chake.</string>
     <string name="pay_confirm">Thibitisha</string>
     <string name="pay_success_title">Imelipwa yote</string>
 

@@ -32,10 +32,10 @@ object ReceiptText {
         return "${t.year}-${p(t.monthValue)}-${p(t.dayOfMonth)} ${p(t.hour)}:${p(t.minute)} EAT"
     }
 
-    fun build(business: Business, order: Order, tableName: String?, staffName: String?, s: ReceiptStrings): String {
+    fun build(business: Business, order: Order, tableName: String?, staffName: String?, s: ReceiptStrings, width: Int = WIDTH): String {
         val sb = StringBuilder()
         fun line(text: String = "") { sb.append(text).append('\n') }
-        val rule = "-".repeat(WIDTH)
+        val rule = "-".repeat(width)
 
         line(business.name.uppercase())
         business.tin?.takeIf { it.isNotBlank() }?.let { line("${s.tin}: $it") }
@@ -57,26 +57,26 @@ object ReceiptText {
         line(rule)
 
         order.items.filter { !it.voided }.forEach {
-            line(twoCols("${it.qty} x ${it.name}", Money.format(it.lineTotal)))
+            line(twoCols("${it.qty} x ${it.name}", Money.format(it.lineTotal), width))
             if (it.qty > 1) line("  @ ${Money.format(it.unitPrice)}")
             it.note?.takeIf { n -> n.isNotBlank() }?.let { n -> line("  ${s.noteLabel}: $n") }
         }
         line(rule)
         if (order.discount > 0) { // SPEC section 3: Subtotal / Discount / Total only when discounted
-            line(twoCols(s.subtotal, Money.format(order.subtotal)))
+            line(twoCols(s.subtotal, Money.format(order.subtotal), width))
             val reason = order.discountReason?.takeIf { it.isNotBlank() }?.let { " ($it)" } ?: ""
-            line(twoCols("${s.discount}$reason", Money.format(-order.discount)))
+            line(twoCols("${s.discount}$reason", Money.format(-order.discount), width))
         }
-        line(twoCols(s.total, Money.format(order.total)))
-        if (business.vatRatePercent > 0) line(twoCols(s.vat(business.vatRatePercent), Money.format(order.vat)))
+        line(twoCols(s.total, Money.format(order.total), width))
+        if (business.vatRatePercent > 0) line(twoCols(s.vat(business.vatRatePercent), Money.format(order.vat), width))
         line(rule)
         order.payments.forEach { p ->
             val ref = p.reference?.takeIf { it.isNotBlank() }?.let { " ($it)" } ?: ""
-            line(twoCols("${s.method(p.method)}$ref", Money.format(p.amount)))
+            line(twoCols("${s.method(p.method)}$ref", Money.format(p.amount), width))
         }
-        if (order.paid > 0) line(twoCols(s.paid, Money.format(order.paid)))
-        if (order.change > 0) line(twoCols(s.change, Money.format(order.change)))
-        if (order.paid < order.total) line(twoCols(s.balance, Money.format(order.total - order.paid)))
+        if (order.paid > 0) line(twoCols(s.paid, Money.format(order.paid), width))
+        if (order.change > 0) line(twoCols(s.change, Money.format(order.change), width))
+        if (order.paid < order.total) line(twoCols(s.balance, Money.format(order.total - order.paid), width))
         line(rule)
         business.receiptFooter?.takeIf { it.isNotBlank() }?.let { line(it) }
         line("** ${s.notFiscal} **")

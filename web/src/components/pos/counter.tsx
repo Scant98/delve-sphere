@@ -11,7 +11,7 @@ import { useNow } from "../store";
 import { Badge, Button, cx } from "../ui";
 import { Composer, ItemBadge, TotalRows } from "./composer";
 import { Ask, AskText, BIG, Chip, engine, Icon, IconButton, Note, Say, useAge, useKept, useMethodName, usePos, useRun, useT, useTitle } from "./kit";
-import { DiscountBox, PayBox, ReceiptBox, share } from "./pay";
+import { DiscountBox, PayBox, PrintOrder, ReceiptBox, share } from "./pay";
 import { AddItems } from "./add-items";
 
 type Tab = "tab_to_pay" | "tab_new_sale" | "tab_today";
@@ -104,6 +104,7 @@ function Detail({ o, onBack, onPay, paying }: { o: Order; onBack: () => void; on
       {live && <>
         {o.paid > 0 && <p className="flex justify-between font-semibold text-warn"><span>{t("pay_balance_due")}</span><span className="tnum">{formatTzs(balanceOf(o))}</span></p>}
         {canPay(role) && <Button variant="primary" className={BIG} disabled={o.total <= 0} onClick={onPay}>{t("action_pay", formatTzs(balanceOf(o)))}</Button>}
+        {v.business!.vertical === "restaurant" && !paying && <PrintOrder o={o} table={who.table(o)} staff={who.staff(o)} />}
         {clean && <div className="flex gap-2">
           {canPay(role) && o.subtotal > 0 && <Button className="min-h-12 flex-1" onClick={() => setAsk("discount")}>{t("action_discount")}</Button>}
           {isManager(role) && <Button className="min-h-12 flex-1 text-crit" onClick={() => setAsk("void")}>{t("action_void_order")}</Button>}

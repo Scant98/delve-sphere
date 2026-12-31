@@ -112,6 +112,6 @@ with "Paid by M-Pesa, Cash"; `89`-`92` Carbon: in-app picker, same receipt, pay 
 `99`-`101` kitchen: sound toggle on, a new ticket arriving (tone played), muted.
 
 ## Out of scope / known gaps
-No TRA fiscal integration, direct mobile-money/card APIs, ESC/POS printing, inventory, split-item bills, multi-branch (SPEC section 10). Sync only runs while the app process is alive
-(no WorkManager/foreground service: outbox flushes when the app is opened/foreground). Room has no migrations yet (schema v1 exported to `app/schemas`):
+No TRA fiscal integration, direct mobile-money/card APIs, inventory, split-item bills, multi-branch (SPEC section 10). Sync only runs while the app process is alive
+(no WorkManager/foreground service: outbox flushes when the app is opened/foreground), so the device that prints for everyone must keep DELVE open (it keeps the screen on). Printing: SPEC section 9, code in `print/` and `ui/print/`, its own Room database `delve-print.db`. Room has no migrations yet (schema v1 exported to `app/schemas`):
 add real migrations before changing the schema - never `fallbackToDestructiveMigration` (it would drop the outbox).

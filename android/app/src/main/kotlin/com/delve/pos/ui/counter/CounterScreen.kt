@@ -184,6 +184,7 @@ fun CounterScreen(repo: PosRepository) {
             business = biz, order = payOrder, title = orderTitle(payOrder, payOrder.tableId?.let(tableNames::get)), tableName = payOrder.tableId?.let(tableNames::get),
             staffName = staffNames[payOrder.staffId] ?: payOrder.staffName, busy = busy,
             onPay = { m, amount, ref -> vm.pay(payOrder.id, m, amount, ref) },
+            onPaySplit = { parts -> vm.paySplit(payOrder.id, parts) },
             onDismiss = { vm.closePay(); if (payOrder.status == OrderStatus.Paid) vm.closeDetail() },
             canDiscount = canPay, onDiscount = { amount, reason -> vm.setDiscount(payOrder.id, amount, reason) },
             onAddItem = { vm.openAdd(payOrder.id, backToPay = true) },

@@ -91,6 +91,7 @@
     <string name="method_airtelmoney">Airtel Money</string>
     <string name="method_halopesa">HaloPesa</string>
     <string name="method_card">Card</string>
+    <string name="err_cmd_earlier">Not sent, because an earlier change to this order was refused.</string>
     <string name="err_cmd_method_disabled">This payment method is switched off for this business. Choose another one.</string>
     <string name="paid_by">Paid by</string>
 </resources>

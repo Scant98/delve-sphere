@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.delve.pos.data.CommandRejected
+import com.delve.pos.data.PayPart
 import com.delve.pos.data.PosRepository
 import com.delve.pos.domain.NewItem
 import com.delve.pos.domain.OrderType
@@ -85,6 +86,8 @@ class CounterViewModel(private val repo: PosRepository, private val saved: Saved
 
     fun pay(orderId: String, method: PaymentMethod, amount: Long, reference: String?) =
         runner.run { repo.pay(orderId, method, amount, reference) }
+
+    fun paySplit(orderId: String, parts: List<PayPart>) = runner.run { repo.paySplit(orderId, parts) }
 
     /** Order-level discount in TZS (0 removes it); SPEC section 3. */
     fun setDiscount(orderId: String, amount: Long, reason: String?) = runner.run { repo.setDiscount(orderId, amount, reason) }

@@ -18,6 +18,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.core.graphics.drawable.toDrawable
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.delve.pos.PosApp
+import com.delve.pos.ui.print.LocalPrinting
 import com.delve.pos.ui.theme.DelvePosTheme
 import com.delve.pos.ui.theme.LocalThemeController
 import com.delve.pos.ui.theme.ThemeController
@@ -27,7 +28,8 @@ import com.delve.pos.ui.theme.paletteOf
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val repo = (application as PosApp).container.repo
+        val container = (application as PosApp).container
+        val repo = container.repo
         val nightMask = resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK
         applyWindow(ThemeId.parse(repo.themeId.value).resolve(nightMask != android.content.res.Configuration.UI_MODE_NIGHT_NO))
         setContent {
@@ -35,7 +37,7 @@ class MainActivity : ComponentActivity() {
             val theme = ThemeId.parse(themeId)
             val resolved = theme.resolve(isSystemInDarkTheme())
             LaunchedEffect(resolved) { applyWindow(resolved) }
-            CompositionLocalProvider(LocalThemeController provides ThemeController(theme) { repo.setThemeId(it.id) }) {
+            CompositionLocalProvider(LocalPrinting provides container.printing, LocalThemeController provides ThemeController(theme) { repo.setThemeId(it.id) }) {
                 DelvePosTheme(theme) {
                     // Surface provides the default content color (otherwise bare Text is black on the background).
                     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { AppRoot(repo) }

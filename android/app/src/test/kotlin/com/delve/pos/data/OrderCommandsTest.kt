@@ -17,6 +17,7 @@ import com.delve.pos.domain.Product
 import com.delve.pos.domain.Business
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Before
@@ -29,6 +30,7 @@ class OrderCommandsTest {
     private var role = Role.Waiter
     private val ids = AtomicInteger()
     private val kicks = AtomicInteger()
+    private val sent = mutableListOf<Set<String>>()
     private lateinit var cmd: OrderCommands
 
     @Before fun setUp() {
@@ -40,7 +42,7 @@ class OrderCommandsTest {
             }
         }
         cmd = OrderCommands(store, { Session("t", Staff("s1", "W", "w", role), "b1", "DEMO", accessPaused = paused) }, now = { 1_000L + ids.get() },
-            newId = { "id-${ids.incrementAndGet()}" }, onEnqueued = { kicks.incrementAndGet() })
+            newId = { "id-${ids.incrementAndGet()}" }, onEnqueued = { kicks.incrementAndGet() }, onSending = { business, ids -> assertEquals("b1", business); sent += ids })
     }
 
     private fun <T> rejected(code: String, block: suspend () -> T) {
@@ -82,6 +84,36 @@ class OrderCommandsTest {
         cmd.pay(o.id, PaymentMethod.Cash, 10_000)
         val local = store.orders[o.id]!!.order
         assertEquals(OrderStatus.Paid, local.status); assertEquals(2_000L, local.paid - local.total)
+    }
+
+    @Test fun `a split payment records every part in order and closes the order`() = runBlocking {
+        role = Role.Cashier
+        val o = cmd.createOrder(OrderType.Counter, null, null, null, listOf(NewItem("p-chips")))
+        cmd.paySplit(o.id, listOf(PayPart(PaymentMethod.MPesa, 5_000, "TX1"), PayPart(PaymentMethod.Cash, 5_000)))
+        val local = store.orders[o.id]!!.order
+        assertEquals(OrderStatus.Paid, local.status)
+        assertEquals(listOf("mpesa" to 5_000L, "cash" to 5_000L), local.payments.map { it.method.id to it.amount })
+        assertEquals(2_000L, local.paid - local.total) // change, from the cash
+        assertEquals(2, store.outbox.values.count { it.path.endsWith("/payments") })
+    }
+
+    @Test fun `a split payment that is refused records none of its parts`() = runBlocking {
+        role = Role.Cashier
+        val o = cmd.createOrder(OrderType.Counter, null, null, null, listOf(NewItem("p-chips")))
+        rejected("overpay") { cmd.paySplit(o.id, listOf(PayPart(PaymentMethod.MPesa, 5_000, "TX1"), PayPart(PaymentMethod.Card, 3_001, "C1"))) }
+        rejected("order_closed") { cmd.paySplit(o.id, listOf(PayPart(PaymentMethod.MPesa, 8_000, "TX1"), PayPart(PaymentMethod.Cash, 1_000))) }
+        rejected("invalid") { cmd.paySplit(o.id, emptyList()) }
+        assertEquals(o, store.orders[o.id]!!.order)
+        assertEquals(1, store.outbox.size)
+    }
+
+    @Test fun `tells the printing which lines went to the kitchen, once`() = runBlocking {
+        val o = cmd.createOrder(OrderType.DineIn, "t1", null, null, listOf(NewItem("p-chips")))
+        assertEquals(emptyList<Set<String>>(), sent)
+        cmd.sendToKitchen(o.id); cmd.requestBill(o.id)
+        assertEquals(listOf(o.items.map { it.id }.toSet()), sent)
+        cmd.addItemAndSend(o.id, "p-soda")
+        assertEquals(1, sent[1].size); assertFalse(sent[1].single() in sent[0]); assertEquals(2, sent.size)
     }
 
     @Test fun `validation mirrors the server`() {
