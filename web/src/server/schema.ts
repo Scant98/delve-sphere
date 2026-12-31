@@ -316,4 +316,6 @@ CREATE TABLE activation (
   digest TEXT UNIQUE NOT NULL, expiresAt INTEGER NOT NULL
 );
 `,
+  // v8: the owner can replace the kitchen screen with a kitchen bell. 1 = screen (default), 0 = bell only.
+  `ALTER TABLE businesses ADD COLUMN kitchenScreen INTEGER NOT NULL DEFAULT 1 CHECK (kitchenScreen IN (0, 1));`,
 ];

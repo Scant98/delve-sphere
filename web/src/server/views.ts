@@ -17,8 +17,9 @@ export const toBusiness = (r: R): Business => ({
   id: r.id as string, code: r.code as string, name: r.name as string, vertical: r.vertical as Business["vertical"],
   currency: "TZS", timezone: "Africa/Dar_es_Salaam", vatRatePercent: r.vatRatePercent as number,
   tin: opt(r.tin), vrn: opt(r.vrn), address: opt(r.address), phone: opt(r.phone), receiptFooter: opt(r.receiptFooter),
-  modules: VERTICALS[r.vertical as Business["vertical"]].modules,
+  modules: VERTICALS[r.vertical as Business["vertical"]].modules.filter((m) => r.kitchenScreen !== 0 || m !== "kitchen"),
   paymentMethods: enabledMethods(r.paymentMethods),
+  kitchenScreen: r.kitchenScreen !== 0,
 });
 export const toStaff = (row: object): Staff => {
   const r = row as R;

@@ -16,6 +16,7 @@ export interface Business {
   tin?: string; vrn?: string; address?: string; phone?: string; receiptFooter?: string;
   modules: Module[];
   paymentMethods: PaymentMethod[];   // enabled channels, display order; never empty
+  kitchenScreen: boolean;            // false: the kitchen bell replaces the kitchen screen; the waiter marks food served (owner only)
 }
 export interface Staff { id: string; name: string; username: string; role: Role; active: boolean }
 export interface Category { id: string; name: string; sort: number }

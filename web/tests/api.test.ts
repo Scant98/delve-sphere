@@ -719,6 +719,29 @@ describe("order discounts (SPEC §3, §5)", () => {
   });
 });
 
+describe("kitchen bell (business.kitchenScreen, owner only)", () => {
+  it("only the owner switches it; the kitchen module goes; the waiter marks sent food served", async () => {
+    assert.equal((await api.get("/me", A.owner)).body.business.kitchenScreen, true);
+    err(await api.patch("/business", A.manager, { kitchenScreen: false }), 403, "forbidden");
+    try {
+      const r = await api.patch("/business", A.owner, { kitchenScreen: false });
+      ok(r);
+      assert.equal(r.body.kitchenScreen, false);
+      assert.ok(!r.body.modules.includes("kitchen"));
+      assert.ok(r.body.modules.includes("waiter") && r.body.modules.includes("counter"));
+      assert.equal((await api.get("/snapshot", A.waiter)).body.business.kitchenScreen, false);
+      const o = await newOrder(api, A, A.waiter, [item(A, "Pilau")]);
+      ok(await api.post(`/orders/${o.id}/send`, A.waiter, {}));
+      const iid = o.items[0].id;
+      ok(await api.post(`/orders/${o.id}/items/${iid}/status`, A.waiter, { status: "served" }));
+      assert.equal((await api.get(`/orders/${o.id}`, A.owner)).body.items.find((i: any) => i.id === iid).status, "served");
+    } finally {
+      ok(await api.patch("/business", A.owner, { kitchenScreen: true }));
+    }
+    assert.ok((await api.get("/me", A.owner)).body.business.modules.includes("kitchen"));
+  });
+});
+
 describe("payment channels (business.paymentMethods)", () => {
   const ALL = ["cash", "mpesa", "tigopesa", "airtelmoney", "halopesa", "card"];
   it("defaults to all six; PATCH validates, normalises order, emits business.upserted; managers only", async () => {

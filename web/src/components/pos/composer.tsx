@@ -74,6 +74,7 @@ export const ItemBadge = ({ s }: { s: OrderItem["status"] }) => { const t = useT
 const RANK = { ready: 0, preparing: 1, new: 2, served: 3, draft: 4 };
 
 function Lines({ lines, canVoidSent, actions }: { lines: OrderItem[]; canVoidSent?: boolean; actions: Actions }) {
+  const bell = !usePos().business?.kitchenScreen;
   const t = useT(), [noteOf, setNoteOf] = useState<OrderItem | null>(null), [voidOf, setVoidOf] = useState<OrderItem | null>(null);
   const drafts = lines.filter((l) => l.status === "draft"), sent = lines.filter((l) => l.status !== "draft").sort((a, b) => RANK[a.status] - RANK[b.status]), ready = sent.filter((l) => l.status === "ready");
   return (
@@ -111,7 +112,8 @@ function Lines({ lines, canVoidSent, actions }: { lines: OrderItem[]; canVoidSen
               <div className="text-right"><p className="tnum font-medium">{formatTzs(l.unitPrice * l.qty)}</p><ItemBadge s={l.status} /></div>
               {canVoidSent && l.status !== "served" ? <IconButton icon="bin" label={`${t("action_void")}: ${l.name}`} onClick={() => setVoidOf(l)} /> : <span className="px-3 text-signal" title={t("item_locked")}><Icon d="lock" className="size-4" /></span>}
             </div>
-            {l.status === "ready" && actions.serve && <Button variant="primary" className="mt-2 min-h-12 w-full" onClick={() => actions.serve!([l])}>{t("action_mark_served")}</Button>}
+            {/* With the kitchen bell (no kitchen screen) the waiter marks food served when it comes back, from any sent state. */}
+            {(l.status === "ready" || (bell && (l.status === "new" || l.status === "preparing"))) && actions.serve && <Button variant="primary" className="mt-2 min-h-12 w-full" onClick={() => actions.serve!([l])}>{t("action_mark_served")}</Button>}
           </li>
         ))}
       </ul>

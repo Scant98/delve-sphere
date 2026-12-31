@@ -21,6 +21,7 @@ export function SettingsView() {
           <ThemePicker />
         </Card>
         <BusinessForm key={s.business.id} b={s.business} />
+        <KitchenScreen on={s.business.kitchenScreen} owner={s.me?.role === "owner"} />
         <PaymentChannels enabled={s.business.paymentMethods ?? [...PAYMENT_METHODS]} />
         <Webhooks />
       </div>
@@ -67,6 +68,30 @@ function BusinessForm({ b }: { b: Business }) {
           {msg && <Notice tone={msg.tone}>{msg.text}</Notice>}
         </div>
       </form>
+    </Card>
+  );
+}
+
+/** Owner only. Off: no kitchen screen; the kitchen rings a bell and the waiter marks the food served. */
+function KitchenScreen({ on, owner }: { on: boolean; owner: boolean }) {
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  async function toggle(screen: boolean) {
+    setBusy(true); setErr(null);
+    try { await api("/business", { method: "PATCH", body: { kitchenScreen: screen } }); }
+    catch (e) { setErr(errMsg(e)); }
+    setBusy(false);
+  }
+  return (
+    <Card>
+      <h2 className="text-lg font-semibold">Kitchen screen</h2>
+      <p className="mb-4 text-sm text-signal">{on ? "The kitchen has its own screen to start and finish food." : "Kitchen bell only: there is no kitchen screen. The kitchen rings the bell when food is ready, and the waiter marks it served."}</p>
+      {err && <div className="mb-3"><Notice tone="crit">{err}</Notice></div>}
+      <div className="flex min-h-14 items-center justify-between gap-3 rounded-xl border border-line px-3 py-2">
+        <span className="text-sm font-medium">{on ? "Kitchen screen on" : "Kitchen bell only"}</span>
+        <Toggle checked={!on} disabled={busy || !owner} onChange={(bell) => toggle(!bell)} label="Kitchen bell only" />
+      </div>
+      {!owner && <p className="mt-2 text-xs text-signal">Only the owner can change this.</p>}
     </Card>
   );
 }

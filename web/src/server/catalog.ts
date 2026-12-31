@@ -25,6 +25,7 @@ export const businessBody = z.object({
   receiptFooter: clearable(300), vatRatePercent: z.number().int().min(0).max(30).optional(),
   paymentMethods: z.array(z.enum(PAYMENT_METHODS)).min(1).max(PAYMENT_METHODS.length).refine((a) => new Set(a).size === a.length, "duplicate methods")
     .transform((a) => JSON.stringify(PAYMENT_METHODS.filter((m) => a.includes(m)))).optional(),
+  kitchenScreen: z.boolean().optional().transform((v) => (v === undefined ? undefined : b01(v))),   // owner only: checked in the route
 });
 
 /** Existing row of this id, 404-free: another tenant's id is a conflict, never a read. */
