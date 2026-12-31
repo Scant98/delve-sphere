@@ -20,7 +20,7 @@ export function TrailSteps({ o }: { o: Order }) {
       {steps.map((s, i) => (
         <li key={i} className={cx("relative pt-7 text-sm leading-tight", s.on ? "font-medium text-mist" : "text-warn")}>
           {i < steps.length - 1 && <span aria-hidden className="absolute top-2.5 right-0 left-8 h-0.5 bg-line" />}
-          <span aria-hidden className={cx("absolute top-0 left-0 grid size-5.5 place-items-center rounded-full border-2 text-xs font-bold", s.on ? "border-teal bg-teal text-on-accent" : "border-warn")}>{s.on ? "✓" : ""}</span>{s.text}
+          <span aria-hidden className={cx("absolute top-0 left-0 grid size-5.5 place-items-center keep-line rounded-full border-2 text-xs font-bold", s.on ? "border-teal bg-teal text-on-accent" : "border-warn")}>{s.on ? "✓" : ""}</span>{s.text}
         </li>
       ))}
     </ol>
