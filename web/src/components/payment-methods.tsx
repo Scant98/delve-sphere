@@ -3,7 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { api, errMsg, uuid } from "@/lib/client";
 import { METHOD_LABEL } from "@/lib/money";
-import { currentMethods, isStandard, methodName } from "@/lib/pay-methods";
+import { allMethods, currentMethods, isStandard, methodName } from "@/lib/pay-methods";
 import type { Business, PayMethod } from "@/lib/types";
 import { Button, Card, Confirm, Field, Input, Modal, Notice, Toggle } from "./ui";
 
@@ -54,16 +54,18 @@ function MethodForm({ b, m, onClose }: { b: Business; m?: PayMethod; onClose: ()
   const [name, setName] = useState(m ? methodName(b, m.id) : ""), [needsRef, setNeedsRef] = useState(m?.needsRef ?? true);
   const [error, setError] = useState<string>(), [formErr, setFormErr] = useState<string | null>(null), [busy, setBusy] = useState(false), [removing, setRemoving] = useState(false);
 
-  async function send(method: "PUT" | "DELETE", body?: unknown) {
+  async function send(method: "PUT" | "DELETE", body?: unknown, to = id) {
     setBusy(true); setFormErr(null);
-    try { await api(path(id), { method, body }); onClose(); }
+    try { await api(path(to), { method, body }); onClose(); }
     catch (e) { setFormErr(errMsg(e)); setBusy(false); }
   }
   function submit(e: FormEvent) {
     e.preventDefault();
     if (!name.trim() && !standard) return setError("Write the name");
     setError(undefined);
-    void send("PUT", { name: name.trim(), ...(id === "cash" ? {} : { needsRef }) });
+    // Adding a name that was removed brings that method back, with its account and any payment a till is still holding for it.
+    const back = m ? undefined : allMethods(b).find((x) => x.removed && x.name?.toLowerCase() === name.trim().toLowerCase());
+    void send("PUT", { name: name.trim(), ...(id === "cash" ? {} : { needsRef }), ...(back ? { on: true } : {}) }, back?.id);
   }
 
   if (removing) return <Confirm title="Remove payment method" message={`The till stops offering “${methodName(b, id)}”. Past payments keep it on their receipts and in your reports.`} action="Remove" busy={busy} error={formErr} onConfirm={() => void send("DELETE")} onClose={() => { setRemoving(false); setFormErr(null); }} />;
@@ -80,7 +82,7 @@ function MethodForm({ b, m, onClose }: { b: Business; m?: PayMethod; onClose: ()
             <Toggle checked={needsRef} onChange={setNeedsRef} label="Ask for the transaction ID" />
           </div>
         )}
-        {!m && <p className="text-xs text-signal">Do you sell with the Android app? Update it to 0.5.0 on every device first. Older versions cannot open orders paid this way.</p>}
+        {!m && <p className="text-xs text-signal">Do you sell with the Android app? Update it to 0.5.0 on every device first. Older versions cannot take payments this way, and show them as Card.</p>}
         <div className="flex flex-wrap gap-2">
           <Button type="submit" variant="primary" busy={busy}>{m ? "Save" : "Add"}</Button><Button onClick={onClose}>Cancel</Button>
           {m && !standard && <Button variant="ghost" className="ml-auto text-crit" onClick={() => setRemoving(true)}>Remove</Button>}

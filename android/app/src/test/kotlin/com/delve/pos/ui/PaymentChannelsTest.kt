@@ -54,6 +54,7 @@ class PaymentChannelsTest {
         assertEquals(PayCheck.Valid(500, 0, 0), PayMath.check(lipa, 500, "", 500, needsRef = false))
         assertEquals(PayCheck.Invalid(PayError.Overpay), PayMath.check(lipa, 501, "", 500, needsRef = false))
         assertEquals(PayCheck.Invalid(PayError.ReferenceRequired), PayMath.check(lipa, 500, "", 500))
+        assertEquals(PayCheck.Invalid(PayError.MethodRequired), PayMath.check(null, 500, "R1", 500))
     }
 
     @Test fun aPaymentByAnUnknownMethodDecodesAndCountsInTheDay() {

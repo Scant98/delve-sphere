@@ -47,6 +47,12 @@ data: {"seq":$seq,"type":"order.upserted","entity":"order","id":"$id","action":"
         assertEquals("order", (events[1] as StreamEvent.Change).event.entity)
     }
 
+    @Test fun `every request says which app version it is, so the server sends it added payment methods as they are`() = runBlocking {
+        server.enqueue(sse("retry: 3000\n\n")); withTimeout(5_000) { api.events(10).toList() }
+        server.enqueue(MockResponse().setBody("{}")); api.logout()
+        repeat(2) { assertEquals("DELVE-POS/${com.delve.pos.BuildConfig.VERSION_NAME}", server.takeRequest().getHeader("User-Agent")) }
+    }
+
     @Test fun `ignores unknown event types and malformed data`() = runBlocking {
         server.enqueue(sse("event: other\ndata: {}\n\nevent: change\ndata: not-json\n\n" + change(3)))
         val events = withTimeout(5_000) { api.events(0).toList() }.filterIsInstance<StreamEvent.Change>()

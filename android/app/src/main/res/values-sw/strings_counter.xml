@@ -33,6 +33,7 @@
     <string name="pay_settles">Malipo haya yanamaliza bili.</string>
     <string name="pay_err_overpay">Pesa za simu na kadi haziwezi kuzidi salio.</string>
     <string name="pay_err_reference">Weka namba ya muamala.</string>
+    <string name="pay_err_method">Chagua njia ya malipo.</string>
     <string name="pay_err_amount">Weka kiasi.</string>
     <string name="pay_confirm">Thibitisha</string>
     <string name="pay_success_title">Imelipwa yote</string>

@@ -8,7 +8,7 @@ import { all, get, run } from "../db.ts";
 import { conflict, id, notFound, optText, text, unprocessable } from "../http.ts";
 import { DAY, eatDate, eatDateToMs } from "../time.ts";
 import type { BizRow, StaffRow } from "../auth.ts";
-import { A, methodAccount, account, accounts, defaultAccounts, natural, seedChart, toAccount, type AccountRow } from "./chart.ts";
+import { A, addedAccounts, methodAccount, account, accounts, defaultAccounts, natural, seedChart, toAccount, type AccountRow } from "./chart.ts";
 
 // ---------- dates ----------
 export const MAX_MONEY = 100_000_000_000;
@@ -177,6 +177,7 @@ export function setup(biz: BizRow, staff: StaffRow, b: z.infer<typeof setupBody>
   if (get("SELECT 1 FROM assets WHERE businessId = ? AND openingDepreciation > 0 AND boughtOn >= ?", biz.id, b.from)) throw conflict("has_entries", "An asset with depreciation already charged was bought after that day");
   if (get("SELECT 1 FROM bills WHERE businessId = ? AND entryId IS NULL AND date >= ?", biz.id, b.from)) throw conflict("has_entries", "A bill recorded as already owed is dated after that day");
   seedChart(biz.id);
+  for (const m of addedAccounts(biz.id)) if (!m.removed) methodAccount(biz.id, m.method);
   const start = eatDateToMs(b.from);
   run("UPDATE businesses SET booksFrom = ?, yearEndMonth = COALESCE(?, yearEndMonth) WHERE id = ?", b.from, b.yearEndMonth ?? null, biz.id);
   const gone = "SELECT id FROM entries WHERE businessId = ? AND (source = 'opening' OR (source = 'sales' AND date < ?))";
@@ -221,7 +222,7 @@ export function patchSettings(biz: BizRow, b: z.infer<typeof settingsBody>): Boo
 export function info(biz: BizRow, now = Date.now()): BooksInfo {
   const b = booksRow(biz.id);
   const bal = movements(biz.id, "0000-01-01", "9999-12-31");
-  const rows = b.booksFrom ? accounts(biz.id) : defaultAccounts();
+  const rows = b.booksFrom ? accounts(biz.id) : [...defaultAccounts(), ...addedAccounts(biz.id).filter((a) => !a.removed)].sort((x, y) => x.code.localeCompare(y.code));
   const first = get<{ t: number | null }>("SELECT MIN(closedAt) t FROM orders WHERE businessId = ? AND status = 'paid'", biz.id)!.t;
   const openId = get<{ id: string }>("SELECT id FROM entries WHERE businessId = ? AND source = 'opening'", biz.id)?.id;
   const by = new Map(rows.map((a) => [a.code, a]));

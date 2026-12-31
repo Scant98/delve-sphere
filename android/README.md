@@ -87,7 +87,8 @@ checks AA on every role pair the screens use. Receipt paper stays black on white
 ## Payment channels
 `business.payMethods` (every method: id, the business's own name, whether it asks for a transaction id, on/off, removed) drives the pay sheet and the
 names on chips and receipts. Without it (older server) `business.paymentMethods` (enabled ids) does; absent/empty or only unknown ids = all six.
-`PaymentMethod` wraps any id, so a payment by a method this build has never heard of still decodes. Apps before 0.5.0 cannot read such an order. A disabled method is rejected locally (`CommandRejected("method_disabled")`) and, if the server disables it
+`PaymentMethod` wraps any id, so a payment by a method this build has never heard of still decodes. Apps before 0.5.0
+cannot, so the server sends them `card` instead; it knows them by OkHttp's own User-Agent, and this app sends `DELVE-POS/<version>`. A disabled method is rejected locally (`CommandRejected("method_disabled")`) and, if the server disables it
 while a payment is queued, the server's 409 `method_disabled` shows a translated message in the failed-sync banner (`failureCode`).
 Paid / part-paid orders show their mode(s) of payment as chips (`MethodChips`) on counter rows, in order detail, above the receipt and in the
 shared receipt text (one line per payment, split payments list each).

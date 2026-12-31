@@ -154,9 +154,11 @@ function saveMethods(biz: BizRow, list: PayMethod[]) {
 
 /** name: null or empty puts a standard method back to its standard name. */
 export const methodBody = z.object({ name: z.string().trim().max(40).nullish(), needsRef: z.boolean().optional(), on: z.boolean().optional() });
-/** Changes one method, or adds one under a new uuid. What is left out stays as it is. */
+/** Changes one method, or adds one under a new uuid. What is left out stays as it is. A removed one comes back only when named and
+    switched on: a form opened before it was removed must not bring it back. */
 export function putMethod(biz: BizRow, mid: string, b: z.infer<typeof methodBody>) {
   const list = methodsOf(biz), was = list.find((m) => m.id === mid), created = !was || !!was.removed;
+  if (was?.removed && !(b.on && b.name)) throw conflict("method_removed", "This payment method was removed. Add it again to use it");
   const name = b.name === undefined ? was?.name : b.name || undefined;
   if (!name && !isStandard(mid)) throw unprocessable("Give the payment method a name");
   const next: PayMethod = { id: mid, needsRef: mid !== "cash" && (b.needsRef ?? was?.needsRef ?? true), on: b.on ?? (created || was!.on) };

@@ -2,7 +2,7 @@ package com.delve.pos.ui.counter
 
 import com.delve.pos.domain.PaymentMethod
 
-enum class PayError { AmountRequired, Overpay, ReferenceRequired }
+enum class PayError { MethodRequired, AmountRequired, Overpay, ReferenceRequired }
 
 sealed interface PayCheck {
     /** [amount] is what is recorded (cash: the tendered amount, may exceed the balance); [change] goes back to the customer; [remaining] stays to pay. */
@@ -25,7 +25,9 @@ object PayMath {
 
     fun backspace(text: String): String = text.dropLast(1)
 
-    fun check(method: PaymentMethod, amount: Long, reference: String, balance: Long, needsRef: Boolean = !method.isCash): PayCheck = when {
+    /** [method] null = the chosen one was switched off or removed meanwhile, and the cashier must choose again. */
+    fun check(method: PaymentMethod?, amount: Long, reference: String, balance: Long, needsRef: Boolean = method?.isCash == false): PayCheck = when {
+        method == null -> PayCheck.Invalid(PayError.MethodRequired)
         amount <= 0 -> PayCheck.Invalid(PayError.AmountRequired)
         !method.isCash && amount > balance -> PayCheck.Invalid(PayError.Overpay)
         needsRef && reference.isBlank() -> PayCheck.Invalid(PayError.ReferenceRequired)

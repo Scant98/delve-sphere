@@ -1,5 +1,6 @@
 package com.delve.pos.data.api
 
+import com.delve.pos.BuildConfig
 import com.delve.pos.domain.AttendanceMe
 import com.delve.pos.domain.ChangeEvent
 import com.delve.pos.domain.ClockResult
@@ -67,7 +68,8 @@ class ApiClient(
     // Both ordinary calls and the SSE handshake use this client. Attribute late responses to the
     // bearer used for the request, even if someone else has since signed in.
     private val tenantHttp = http.newBuilder().addInterceptor { chain ->
-        val request = chain.request()
+        // The server simplifies what it sends to apps before 0.5.0, which sent OkHttp's own User-Agent (web/src/server/old-app.ts).
+        val request = chain.request().newBuilder().header("User-Agent", "DELVE-POS/${BuildConfig.VERSION_NAME}").build()
         val response = chain.proceed(request)
         val bearer = request.header("Authorization")?.removePrefix("Bearer ")
         if (bearer != null) {

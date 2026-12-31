@@ -4,6 +4,7 @@ import type { Role } from "../lib/types.ts";
 import { blocked, bySession, inCustomer } from "./platform.ts";
 import { authenticate, sessionByHash, sha256, tokenFrom, type Auth } from "./auth.ts";
 import { startBackground } from "./webhooks.ts";
+import { isOldApp, oldAppResponse } from "./old-app.ts";
 
 export class ApiError extends Error {
   status: number; code: string; headers?: Record<string, string>;
@@ -104,7 +105,8 @@ export function route(opts: Opts, fn: (c: Ctx) => Promise<Response> | Response) 
       const t = tokenFrom(req);
       const customer = t && t.token.length <= 200 && bySession(sha256(t.token));
       if (!customer) throw new ApiError(401, "unauthorized", "Sign in required");
-      return await inCustomer(customer, handle);
+      const res = await inCustomer(customer, handle);
+      return isOldApp(req) ? await oldAppResponse(res) : res;
     } catch (e) {
       if (e instanceof ApiError) return errorResponse(e);
       const err = e as { errcode?: number; message?: string };

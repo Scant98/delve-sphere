@@ -899,6 +899,21 @@ describe("payment channels (business.paymentMethods)", () => {
     assert.equal((await api.get(`/orders/${o.id}/receipt`, A.owner)).body.payments[0].methodName, "CRDB Lipa");
     assert.deepEqual((await api.get(`/orders?method=${lipa}`, A.owner)).body.map((x: any) => x.id), [o.id]);
     assert.equal((await api.get(`/reports/summary?from=${day}&to=${day}`, A.owner)).body.byMethod[lipa], 1500);
+    // an Android app from before 0.5.0 skips an order it cannot read, so it is told "card"; everyone else gets the method itself
+    const seen = async (ua: string, path: string) => { const r = await fetch(`${srv.base}/api/v1${path}`, { headers: { authorization: `Bearer ${A.cashier}`, "user-agent": ua }, signal: AbortSignal.timeout(20_000) }); assert.equal(r.status, 200); return r; };
+    for (const path of ["/snapshot", `/orders/${o.id}`, `/orders/${o.id}/receipt`, `/events?since=${since}&format=json`]) {
+      const old = await (await seen("okhttp/5.1.0", path)).text(), now = await (await seen("DELVE-POS/0.5.0", path)).text();
+      assert.ok(old.includes('"method":"card"') && !old.includes(`"method":"${lipa}"`), path); assert.ok(now.includes(`"method":"${lipa}"`), path);
+    }
+    for (const [ua, method] of [["okhttp/5.1.0", "card"], ["DELVE-POS/0.5.0", lipa]]) {
+      const reader = (await seen(ua, `/events?since=${since}`)).body!.getReader(), dec = new TextDecoder(); let got = "";
+      while (!got.includes('"status":"paid"') || !got.endsWith("\n\n")) { const { value, done } = await reader.read(); if (done) break; got += dec.decode(value); }
+      await reader.cancel(); assert.ok(got.includes(`"method":"${method}"`), ua);
+    }
+    // a form or a switch from before it was removed does not bring it back; adding it again does, as the same method
+    err(await api.put(url(lipa), A.owner, { name: "CRDB", needsRef: true }), 409, "method_removed"); err(await api.put(url(lipa), A.owner, { on: true }), 409, "method_removed");
+    ok(await api.put(url(lipa), A.owner, { name: "CRDB Lipa", on: true }), 201);
+    ok(await pay(A.cashier, o2.id, { method: lipa, amount: 1500 }), 201); ok(await api.del(url(lipa), A.owner));
     // its name is free again; standard ones are switched off, not removed; the last one stays on
     const next = uuid();
     ok(await api.put(url(next), A.owner, { name: "CRDB Lipa" }), 201); ok(await api.del(url(next), A.owner));

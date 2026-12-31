@@ -56,9 +56,10 @@ export function PayBox({ o, onClose }: { o: Order; onClose: () => void }) {
 function PayForm({ o, onClose, onAdd }: { o: Order; onClose: () => void; onAdd: () => void }) {
   const t = useT(), v = usePos(), run = useRun(), left = balanceOf(o), methods = offeredMethods(v.business), nameOf = useMethodName();
   const [chosen, setMethod] = useState(methods[0].id), [text, setText] = useState(o.payments.length ? "" : String(left || "")), [ref, setRef] = useState(""), [off, setOff] = useState(false), [fresh, setFresh] = useState(true);
-  const { id: method, needsRef } = methods.find((m) => m.id === chosen) ?? methods[0], cash = method === "cash", amount = Number(text || 0);
+  // Switched off or removed while this is open: the cashier chooses again. Another method is never taken in its place.
+  const pick = methods.find((m) => m.id === chosen), method = pick?.id, needsRef = !!pick?.needsRef, cash = method === "cash", amount = Number(text || 0);
   // After a part payment the amount starts empty: a second tap on the button must never take the rest.
-  const over = !cash && amount > left, ready = amount > 0 && !over && (!needsRef || !!ref.trim());
+  const over = !cash && amount > left, ready = !!pick && amount > 0 && !over && (!needsRef || !!ref.trim());
   // The first key replaces the suggested amount instead of adding to it.
   const key = (k: string) => { setText(k === "⌫" ? text.slice(0, -1) : ((n) => (n.length > 9 ? text : n))(((fresh ? "" : text) + k).replace(/^0+/, ""))); setFresh(false); };
   return (
@@ -77,8 +78,8 @@ function PayForm({ o, onClose, onAdd }: { o: Order; onClose: () => void; onAdd: 
       <div className="grid grid-cols-3 gap-2">{KEYS.map((k) => <button key={k} type="button" onClick={() => key(k)} aria-label={k === "⌫" ? t("pin_delete") : k} className="min-h-13 touch-manipulation rounded-xl border border-line bg-raised text-xl font-medium active:bg-teal/30">{k}</button>)}</div>
       <div className="sticky bottom-0 -mx-5 -mb-5 space-y-2 border-t border-line bg-surface p-5 pt-3">
         <p className={cx("min-h-7 font-semibold", over ? "text-crit" : amount < left ? "text-warn" : "text-teal-hi", cash && amount > left && "text-xl")}>
-          {!amount ? t("pay_err_amount") : over ? t("pay_err_overpay") : amount > left ? t("pay_change", formatTzs(amount - left)) : amount < left ? t("pay_remaining_after", formatTzs(left - amount)) : t("pay_settles")}</p>
-        <Button variant="primary" className={BIG} disabled={!ready} onClick={() => run(() => engine().pay(o.id, method, amount, needsRef ? ref : ""))}>{t("pay_confirm")} {ready && formatTzs(amount)}</Button>
+          {!pick ? t("pay_err_method") : !amount ? t("pay_err_amount") : over ? t("pay_err_overpay") : amount > left ? t("pay_change", formatTzs(amount - left)) : amount < left ? t("pay_remaining_after", formatTzs(left - amount)) : t("pay_settles")}</p>
+        <Button variant="primary" className={BIG} disabled={!ready} onClick={() => run(() => engine().pay(o.id, method!, amount, needsRef ? ref : ""))}>{t("pay_confirm")} {ready && formatTzs(amount)}</Button>
         <Button variant="ghost" className="min-h-11 w-full" onClick={onClose}>{t("action_close")}</Button>
       </div>
       {off && <DiscountBox o={o} onClose={() => setOff(false)} />}

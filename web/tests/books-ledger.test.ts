@@ -76,6 +76,7 @@ describe("sales post themselves", () => {
     tx(() => putMethod(k.biz, early, { name: "CRDB Lipa" }));
     sell(k, "2026-11-10", 1, [{ method: early, amount: k.products[0].price }]);              // sold before the books start here
     assert.equal(codeOf(early), undefined);
+    assert.deepEqual(ledger.info(k.biz).accounts.filter((a) => a.code === "1035").map((a) => a.name), ["CRDB Lipa"]);   // offered before the books start
     setup(k, "2026-11-01", [], at("2026-11-12"));
     assert.deepEqual({ ...codeOf(early) }, { code: "1035", name: "CRDB Lipa" }); assert.equal(bal(k, "1035"), k.products[0].price);
     tx(() => putMethod(k.biz, late, { name: "Selcom" }));                                      // books running: the account is ready at once
@@ -85,6 +86,16 @@ describe("sales post themselves", () => {
     tx(() => putMethod(k.biz, late, { name: "Selcom" })); assert.equal(codeOf(late)!.name, "Selcom float");
     tx(() => deleteMethod(k.biz, early));                                                      // removed: the day still posts to the same account
     tx(() => ledger.syncSalesDay(k.biz.id, "2026-11-10")); assert.equal(bal(k, "1035"), k.products[0].price);
+    assertBalanced(k);
+  });
+  it("money already in an added wallet is entered when the books start, on the code shown, also after another was removed", async () => {
+    const k = await kit(), gone = uuid(), kept = uuid();
+    tx(() => putMethod(k.biz, gone, { name: "Old wallet" })); tx(() => putMethod(k.biz, kept, { name: "Selcom" }));
+    const shown = ledger.info(k.biz).accounts.find((a) => a.name === "Selcom")!.code;
+    tx(() => deleteMethod(k.biz, gone));
+    assert.equal(ledger.info(k.biz).accounts.some((a) => a.name === "Old wallet"), false);
+    setup(k, "2026-11-01", [{ code: shown, amount: 70_000 }], at("2026-11-12"));
+    assert.equal(bal(k, shown), 70_000); assert.equal(get<{ m: string }>("SELECT method m FROM accounts WHERE businessId = ? AND code = ?", k.biz.id, shown)!.m, kept);
     assertBalanced(k);
   });
   it("part-payment across midnight sits in 2050 until the order closes", async () => {

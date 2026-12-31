@@ -33,6 +33,7 @@
     <string name="pay_settles">This payment settles the bill.</string>
     <string name="pay_err_overpay">Mobile money and card cannot be more than the balance.</string>
     <string name="pay_err_reference">Enter the transaction reference.</string>
+    <string name="pay_err_method">Choose how the customer pays.</string>
     <string name="pay_err_amount">Enter an amount.</string>
     <string name="pay_confirm">Confirm</string>
     <string name="pay_success_title">Paid in full</string>

@@ -5,6 +5,7 @@ import { loadOrders } from "./orders.ts";
 import { eatDayStart } from "./time.ts";
 import { toBusiness, toCategory, toProduct, toStaff, toTable } from "./views.ts";
 import { ApiError } from "./http.ts";
+import { forOldApp, isOldApp } from "./old-app.ts";
 
 const isManager = (a: Auth) => a.staff.role === "owner" || a.staff.role === "manager" || a.staff.role === "accountant";
 
@@ -57,8 +58,8 @@ export function eventsJson(a: Auth, since: number) {
 
 const enc = new TextEncoder();
 const MAX_STREAMS = 20;
-export function eventStream(a: Auth, since: number, signal: AbortSignal): Response {
-  const S = shared();
+export function eventStream(a: Auth, since: number, req: Request): Response {
+  const S = shared(), signal = req.signal, old = isOldApp(req);
   // Other processes (seed/provision CLI, a second worker) cannot call our in-process hub; a cheap poll covers them.
   if (!S.pollTimer) {
     S.pollTimer = setInterval(() => {
@@ -91,7 +92,7 @@ export function eventStream(a: Auth, since: number, signal: AbortSignal): Respon
         if (!current || current.staff.role !== a.staff.role) return close();
         for (;;) {
           const evs = fetchEvents(a, last, 500);
-          for (const e of evs) send(`id: ${e.seq}\nevent: change\ndata: ${JSON.stringify(e)}\n\n`);
+          for (const e of evs) send(`id: ${e.seq}\nevent: change\ndata: ${old ? forOldApp(JSON.stringify(e)) : JSON.stringify(e)}\n\n`);
           if (evs.length) last = evs[evs.length - 1].seq;
           if (evs.length < 500) return;
         }

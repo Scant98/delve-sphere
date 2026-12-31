@@ -65,14 +65,24 @@ export const account = (businessId: string, code: string) => get<AccountRow>("SE
 export const toAccount = (a: AccountRow, signed = 0): Account =>
   ({ code: a.code, name: a.name, type: a.type, line: a.line, contra: bool(a.contra), system: bool(a.system), active: bool(a.active), balance: natural(a.type, signed) });
 
+/** The accounts of the methods the business added, each on the code it gets when the books are set up. Removed ones hold their place, so no code moves. */
+export function addedAccounts(businessId: string): (AccountRow & { method: string; removed?: boolean })[] {
+  const taken = new Set(CHART.map(([code]) => code));
+  let n = 1035;
+  return readMethods(get("SELECT paymentMethods FROM businesses WHERE id = ?", businessId)?.paymentMethods).filter((m) => !(m.id in METHOD_ACCOUNT)).map((m) => {
+    while (taken.has(String(n))) n++;
+    return { code: String(n++), name: m.name ?? "Other payments", type: "ASSET", line: "CASH", contra: 0, system: 1, active: 1, method: m.id, removed: m.removed };
+  });
+}
 /** Where money paid by a method lands. One the business added has its own account, opened here on the next free code after the mobile money ones. */
 export function methodAccount(businessId: string, method: string): string {
   const own = METHOD_ACCOUNT[method] ?? get<{ code: string }>("SELECT code FROM accounts WHERE businessId = ? AND method = ?", businessId, method)?.code;
   if (own) return own;
   const used = new Set(accounts(businessId).map((a) => a.code));
-  let n = 1035;
+  const planned = addedAccounts(businessId).find((a) => a.method === method);
+  let n = Number(planned?.code ?? 1035);
   while (used.has(String(n))) n++;
-  const name = readMethods(get("SELECT paymentMethods FROM businesses WHERE id = ?", businessId)?.paymentMethods).find((m) => m.id === method)?.name ?? "Other payments";
+  const name = planned?.name ?? "Other payments";
   run("INSERT INTO accounts (businessId, code, name, type, line, system, method) VALUES (?,?,?,'ASSET','CASH',1,?)", businessId, String(n), name, method);
   return String(n);
 }

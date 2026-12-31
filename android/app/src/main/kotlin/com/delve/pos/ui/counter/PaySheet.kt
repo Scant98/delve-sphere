@@ -101,8 +101,8 @@ private fun ColumnScope.PayBody(
     var amountText by rememberSaveable(order.id) { mutableStateOf(PayMath.defaultAmount(balance)) }
     var reference by rememberSaveable { mutableStateOf("") }
     var discountDialog by rememberSaveable { mutableStateOf(false) }
-    // Only the business's enabled channels, in its order; a channel disabled while the sheet is open falls back to the first.
-    val method = methods.firstOrNull { it.id == methodId } ?: methods.first()
+    // Only the business's enabled methods, in its order. One switched off while the sheet is open must be chosen again: never take another in its place.
+    val method = methods.firstOrNull { it.id == methodId }
     // A payment was recorded: the balance changed, so the form restarts at the new balance.
     var seenPayments by rememberSaveable(order.id) { mutableIntStateOf(order.payments.size) }
     LaunchedEffect(order.payments.size) {
@@ -118,7 +118,7 @@ private fun ColumnScope.PayBody(
     }
 
     val amount = PayMath.parse(amountText)
-    val needsRef = business.asksReference(method)
+    val needsRef = method != null && business.asksReference(method)
     val check = PayMath.check(method, amount, reference, balance, needsRef)
 
     Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -163,11 +163,11 @@ private fun ColumnScope.PayBody(
     }
 
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(stringResource(if (method.isCash) R.string.pay_cash_received else R.string.pay_amount), style = MaterialTheme.typography.labelLarge, color = c.onSurfaceVariant)
+        Text(stringResource(if (method?.isCash == true) R.string.pay_cash_received else R.string.pay_amount), style = MaterialTheme.typography.labelLarge, color = c.onSurfaceVariant)
         Text(Money.format(amount), style = MaterialTheme.typography.displaySmall, color = if (check is PayCheck.Valid) c.onSurface else c.onSurfaceVariant)
     }
 
-    if (method.isCash) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    if (method?.isCash == true) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         FilledTonalButton(onClick = { amountText = PayMath.defaultAmount(balance) }, modifier = Modifier.heightIn(min = TouchTarget)) { Text(stringResource(R.string.pay_exact)) }
         PayMath.QUICK_CASH.forEach { q ->
             FilledTonalButton(onClick = { amountText = q.toString() }, modifier = Modifier.heightIn(min = TouchTarget)) { Text(Money.format(q).removePrefix("TZS ")) }
@@ -191,15 +191,15 @@ private fun ColumnScope.PayBody(
             check.remaining > 0 -> Text(stringResource(R.string.pay_remaining_after, Money.format(check.remaining)), style = MaterialTheme.typography.titleMedium, color = c.tertiary)
             else -> Text(stringResource(R.string.pay_settles), style = MaterialTheme.typography.titleMedium, color = c.primary)
         }
-        is PayCheck.Invalid -> if (check.error != PayError.ReferenceRequired && (amount > 0 || amountText.isNotEmpty())) Text(
-            stringResource(when (check.error) { PayError.Overpay -> R.string.pay_err_overpay; PayError.ReferenceRequired -> R.string.pay_err_reference; PayError.AmountRequired -> R.string.pay_err_amount }),
+        is PayCheck.Invalid -> if (check.error != PayError.ReferenceRequired && (check.error == PayError.MethodRequired || amount > 0 || amountText.isNotEmpty())) Text(
+            stringResource(when (check.error) { PayError.MethodRequired -> R.string.pay_err_method; PayError.Overpay -> R.string.pay_err_overpay; PayError.ReferenceRequired -> R.string.pay_err_reference; PayError.AmountRequired -> R.string.pay_err_amount }),
             style = MaterialTheme.typography.bodyMedium, color = c.error,
         )
     }
 
     BusyButton(
         text = stringResource(R.string.pay_confirm) + if (check is PayCheck.Valid) " " + Money.format(check.amount) else "",
-        onClick = { if (check is PayCheck.Valid) onPay(method, check.amount, if (needsRef) reference.ifBlank { null } else null) },
+        onClick = { if (check is PayCheck.Valid && method != null) onPay(method, check.amount, if (needsRef) reference.ifBlank { null } else null) },
         enabled = check is PayCheck.Valid, busy = busy, modifier = Modifier.fillMaxWidth(),
     )
     TextButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth().heightIn(min = TouchTarget)) { Text(stringResource(R.string.action_close)) }
