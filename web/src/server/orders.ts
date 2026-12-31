@@ -18,7 +18,8 @@ export const createOrderBody = z.object({
   id, type: z.enum(["dine_in", "takeaway", "counter"]), tableId: id.nullish(), customerName: optText(100), note: optText(300),
   items: z.array(itemInput).max(100).default([]).refine(uniqueIds, "duplicate item ids"),
 });
-export const addItemsBody = z.object({ items: z.array(itemInput).min(1).max(100).refine(uniqueIds, "duplicate item ids") });
+// send: the new lines go to the kitchen in the same step (the cashier's add at the end). Only those lines are sent.
+export const addItemsBody = z.object({ items: z.array(itemInput).min(1).max(100).refine(uniqueIds, "duplicate item ids"), send: z.boolean().optional() });
 export const patchItemBody = z.object({ qty: z.number().int().min(1).max(999).optional(), note: z.string().trim().max(200).nullish(), voided: z.boolean().optional() })
   .refine((b) => b.qty !== undefined || b.note !== undefined || b.voided !== undefined, "nothing to change");
 export const statusBody = z.object({ status: z.enum(["preparing", "ready", "served"]) });
@@ -132,6 +133,7 @@ export function addItems(biz: BizRow, orderId: string, b: z.infer<typeof addItem
   if (!fresh.length) return { order: loadOrder(biz.id, orderId)!, created: false };   // pure replay: no side effects
   mustBeOpen(o);
   insertItems(biz, orderId, fresh);
+  if (b.send) for (const it of fresh) run("UPDATE order_items SET status = CASE WHEN needsPrep = 1 THEN 'new' ELSE 'served' END, sentAt = ? WHERE id = ? AND status = 'draft'", now, it.id);
   if (o.status === "billing") run("UPDATE orders SET status = 'open' WHERE id = ?", orderId);
   return { order: save(biz, orderId, "items_added", now), created: true };
 }

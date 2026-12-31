@@ -53,7 +53,7 @@ import com.delve.pos.ui.common.totals
 fun OrderDetail(
     business: Business, order: Order, tableName: String?, staffName: String?, canVoid: Boolean, canPay: Boolean, busy: Boolean,
     onBack: (() -> Unit)?, onPay: () -> Unit, onVoidOrder: (String) -> Unit, onVoidItem: (String) -> Unit, modifier: Modifier = Modifier,
-    canDiscount: Boolean = false, onDiscount: (Long, String?) -> Unit = { _, _ -> },
+    canDiscount: Boolean = false, onDiscount: (Long, String?) -> Unit = { _, _ -> }, onAddItem: (() -> Unit)? = null,
 ) {
     val c = MaterialTheme.colorScheme
     var voidReason by rememberSaveable { mutableStateOf(false) }
@@ -113,6 +113,9 @@ fun OrderDetail(
                     stringResource(R.string.action_pay, Money.format(order.balance)), onClick = onPay,
                     enabled = order.total > 0, busy = busy, modifier = Modifier.fillMaxWidth(),
                 )
+                if (onAddItem != null && !order.status.isClosed) OutlinedButton(
+                    onClick = onAddItem, enabled = !busy, modifier = Modifier.fillMaxWidth().heightIn(min = TouchTarget), shape = MaterialTheme.shapes.medium,
+                ) { Text(stringResource(R.string.action_add_item)) }
                 // Discount and Void both need an order without payments (SPEC section 5).
                 val showDiscount = canDiscount && order.payments.isEmpty() && order.subtotal > 0
                 val showVoid = canVoid && order.payments.isEmpty()

@@ -90,7 +90,7 @@ fun OrderScreen(repo: PosRepository, vm: WaiterViewModel, dest: WaiterDest.Order
             showPrepHint = biz.vertical == Vertical.Restaurant, canVoidSent = canVoidSent && !closed, startOnCart = dest.orderId != null,
             actions = ComposerActions(
                 onAdd = { if (!closed) vm.add(it) }, onSetQty = vm::setQty, onRemove = vm::remove, onNote = vm::setNote,
-                onServe = vm::markServed, onServeAll = vm::markAllServed,
+                onServe = vm::markServed, onServeAll = vm::markAllServed, bellServe = biz.kitchenScreen == false,
             ),
             header = {
                 if (o == null && dest.orderType == OrderType.Takeaway) {

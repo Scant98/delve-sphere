@@ -79,4 +79,8 @@
     <string name="receipt_not_fiscal">Not a TRA fiscal receipt</string>
     <string name="receipt_share_subject">Receipt - %1$s</string>
     <string name="action_share_receipt">Share receipt</string>
+    <string name="action_add_item">Add item</string>
+    <string name="add_items_title">Add to order</string>
+    <string name="add_items_hint">Added items go to the kitchen now. Drinks are served straight away.</string>
+    <string name="add_items_done">Done</string>
 </resources>

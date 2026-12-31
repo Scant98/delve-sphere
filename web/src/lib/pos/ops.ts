@@ -6,7 +6,7 @@ import type { Business, ItemStatus, Order, OrderItem, OrderType, PaymentMethod, 
 export interface OpItem { id: string; productId: string; name: string; unitPrice: number; qty: number; note?: string }
 export type Op =
   | { t: "create"; orderId: string; type: OrderType; tableId?: string; customerName?: string; staffId: string; at: number; items: OpItem[] }
-  | { t: "add"; orderId: string; items: OpItem[] }
+  | { t: "add"; orderId: string; items: OpItem[]; send?: { at: number; skip: string[] } }   // send: these lines go to the kitchen in the same step
   | { t: "update"; orderId: string; itemId: string; qty?: number; note?: string; voided?: boolean }
   | { t: "send"; orderId: string; at: number; skip: string[] }          // skip = products that do not go to the kitchen
   | { t: "bill"; orderId: string }
@@ -50,7 +50,9 @@ export function applyOp(o: Order | null, op: Op, vatRate: number): Order | null 
   switch (op.t) {
     case "add": {
       const fresh = op.items.filter((n) => !o.items.some((i) => i.id === n.id));
-      return isClosed(o) || !fresh.length ? o : withTotals({ ...o, items: [...o.items, ...fresh.map(toDraft)], status: "open" }, vatRate);
+      if (isClosed(o) || !fresh.length) return o;
+      const added: OrderItem[] = fresh.map((n) => (op.send ? { ...toDraft(n), status: op.send.skip.includes(n.productId) ? "served" : "new", sentAt: op.send.at } : toDraft(n)));
+      return withTotals({ ...o, items: [...o.items, ...added], status: "open" }, vatRate);
     }
     case "update":
       return withTotals({ ...o, items: o.items.map((i) => (i.id !== op.itemId || i.status === "served" ? i
@@ -74,7 +76,7 @@ export function requestOf(op: Op): { method: "POST" | "PATCH"; path: string; bod
   const post = (path: string, body: unknown, settled = false) => ({ method: "POST" as const, path, body, settled });
   switch (op.t) {
     case "create": return post("/orders", { id: op.orderId, type: op.type, tableId: op.tableId, customerName: op.customerName, items: items(op.items) });
-    case "add": return post(`${at}/items`, { items: items(op.items) });
+    case "add": return post(`${at}/items`, { items: items(op.items), ...(op.send ? { send: true } : {}) });
     case "update": return { method: "PATCH", path: `${at}/items/${op.itemId}`, body: { qty: op.qty, note: op.note, voided: op.voided }, settled: false };
     case "send": return post(`${at}/send`, {}, true);
     case "bill": return post(`${at}/bill`, {}, true);

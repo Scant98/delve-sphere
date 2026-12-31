@@ -56,6 +56,8 @@ class ComposerActions(
     /** Waiter only: mark a ready item (or all of them) as served. */
     val onServe: ((LineUi) -> Unit)? = null,
     val onServeAll: (() -> Unit)? = null,
+    /** Kitchen bell only (no kitchen screen): the waiter also marks new and preparing food served when it comes back. */
+    val bellServe: Boolean = false,
 )
 
 /**
@@ -226,7 +228,7 @@ private fun LineRow(l: LineUi, a: ComposerActions, canVoidSent: Boolean, onNote:
         } else if (l.note != null) {
             Text(stringResource(R.string.note_prefix, l.note), style = MaterialTheme.typography.bodyMedium, color = c.tertiary)
         }
-        if (l.status == ItemStatus.Ready && a.onServe != null) {
+        if ((l.status == ItemStatus.Ready || (a.bellServe && (l.status == ItemStatus.New || l.status == ItemStatus.Preparing))) && a.onServe != null) {
             Button(
                 onClick = { a.onServe.invoke(l) }, modifier = Modifier.fillMaxWidth().padding(top = 6.dp).heightIn(min = 52.dp),
                 colors = accentButtonColors(), shape = MaterialTheme.shapes.medium,

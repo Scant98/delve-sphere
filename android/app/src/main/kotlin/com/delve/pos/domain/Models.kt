@@ -69,6 +69,8 @@ data class Business(
     val receiptFooter: String? = null, val modules: List<Module> = emptyList(),
     /** Enabled payment channel ids in display order (SPEC section 3). Kept as raw ids so an id this build does not know never breaks decoding. */
     val paymentMethods: List<String> = emptyList(),
+    /** Owner's choice: false = kitchen bell only (no kitchen screen; the waiter marks food served). Missing on older servers = true. */
+    val kitchenScreen: Boolean = true,
 ) {
     /** Methods the pay sheet offers. Absent/empty (older server) or nothing recognisable = all of them. */
     val enabledMethods: List<PaymentMethod>

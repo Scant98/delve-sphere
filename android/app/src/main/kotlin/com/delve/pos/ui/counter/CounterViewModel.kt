@@ -37,11 +37,32 @@ class CounterViewModel(private val repo: PosRepository, private val saved: Saved
     )
     val cart: StateFlow<List<CartLine>> = _cart
 
+    private val _addId = MutableStateFlow(saved.get<String>(ADD))
+    /** The order the add-item picker is open on. */
+    val addId: StateFlow<String?> = _addId
+    // Saved, so the pay sheet still comes back after the app was killed while the picker was open.
+    private var addBackToPay = saved.get<Boolean>(ADD_BACK) == true
+
     fun openDetail(id: String) { _detailId.value = id; saved[DETAIL] = id }
     fun closeDetail() { _detailId.value = null; saved[DETAIL] = null }
     fun openPay(id: String) { _payId.value = id; saved[PAY] = id }
     fun closePay() { _payId.value = null; saved[PAY] = null }
     fun setSaleType(t: OrderType) { _saleType.value = t; saved[TYPE] = t.wire }
+
+    /** Add an item to an order. From the pay sheet ([backToPay]) the sheet comes back when the picker closes. */
+    fun openAdd(orderId: String, backToPay: Boolean) {
+        addBackToPay = backToPay; saved[ADD_BACK] = backToPay
+        if (backToPay) closePay()
+        _addId.value = orderId; saved[ADD] = orderId
+    }
+    fun closeAdd() {
+        val id = _addId.value
+        _addId.value = null; saved[ADD] = null
+        if (addBackToPay && id != null) openPay(id)
+        addBackToPay = false; saved[ADD_BACK] = null
+    }
+    /** Queued, not single-flight: two quick taps add two lines. */
+    fun addAndSend(orderId: String, productId: String) = runner.queue { repo.addItemAndSend(orderId, productId) }
 
     // ---- quick sale cart (local until Charge) ----
     fun add(p: Product) = setCart(Cart.add(cart.value, p.id) { UUID.randomUUID().toString() })
@@ -74,5 +95,5 @@ class CounterViewModel(private val repo: PosRepository, private val saved: Saved
 
     private fun setCart(l: List<CartLine>) { _cart.value = l; saved[CART] = PosJson.encodeToString(ListSerializer(CartLine.serializer()), l) }
 
-    private companion object { const val DETAIL = "detail"; const val PAY = "pay"; const val TYPE = "type"; const val CART = "cart" }
+    private companion object { const val DETAIL = "detail"; const val PAY = "pay"; const val TYPE = "type"; const val CART = "cart"; const val ADD = "add"; const val ADD_BACK = "addBack" }
 }

@@ -60,12 +60,12 @@ import com.delve.pos.ui.common.TouchTarget
 fun PaySheet(
     business: Business, order: Order, title: String, tableName: String?, staffName: String?, busy: Boolean,
     onPay: (PaymentMethod, Long, String?) -> Unit, onDismiss: () -> Unit,
-    canDiscount: Boolean = false, onDiscount: (Long, String?) -> Unit = { _, _ -> },
+    canDiscount: Boolean = false, onDiscount: (Long, String?) -> Unit = { _, _ -> }, onAddItem: (() -> Unit)? = null,
 ) {
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), sheetMaxWidth = 640.dp) {
         Column(Modifier.fillMaxWidth().imePadding().padding(horizontal = 16.dp).padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (order.status == OrderStatus.Paid) PaidBody(business, order, tableName, staffName, onDone = onDismiss)
-            else PayBody(order, business.enabledMethods, title, busy, onPay, onDismiss, canDiscount, onDiscount)
+            else PayBody(order, business.enabledMethods, title, busy, onPay, onDismiss, canDiscount, onDiscount, onAddItem)
         }
     }
 }
@@ -92,7 +92,7 @@ private fun DiscountRows(order: Order) {
 @Composable
 private fun ColumnScope.PayBody(
     order: Order, methods: List<PaymentMethod>, title: String, busy: Boolean, onPay: (PaymentMethod, Long, String?) -> Unit, onDismiss: () -> Unit,
-    canDiscount: Boolean, onDiscount: (Long, String?) -> Unit,
+    canDiscount: Boolean, onDiscount: (Long, String?) -> Unit, onAddItem: (() -> Unit)?,
 ) {
     val c = MaterialTheme.colorScheme
     val balance = order.balance
@@ -125,6 +125,9 @@ private fun ColumnScope.PayBody(
         // Discount only until the first payment is taken (SPEC section 5).
         if (canDiscount && order.payments.isEmpty() && order.subtotal > 0) TextButton(onClick = { discountDialog = true }, enabled = !busy, modifier = Modifier.heightIn(min = TouchTarget)) {
             Text(stringResource(R.string.action_discount))
+        }
+        if (onAddItem != null && order.status != OrderStatus.Paid) TextButton(onClick = onAddItem, enabled = !busy, modifier = Modifier.heightIn(min = TouchTarget)) {
+            Text(stringResource(R.string.action_add_item))
         }
         if (order.number > 0) Pill(stringResource(R.string.order_short, order.number.toString()), c.secondaryContainer, c.onSecondaryContainer)
     }

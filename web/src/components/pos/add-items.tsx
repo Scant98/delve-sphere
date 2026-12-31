@@ -11,7 +11,7 @@ export function AddItems({ o, onClose }: { o: Order; onClose: () => void }) {
   const [cat, setCat] = useState<string | null>(null), [q, setQ] = useState("");
   const find = q.trim().toLowerCase();
   const shown = v.products.filter((p) => p.available && (!cat || p.categoryId === cat) && (!find || p.name.toLowerCase().includes(find)));
-  const add = (productId: string) => run(() => { engine().add(o.id, productId); engine().sendToKitchen(o.id); });
+  const add = (productId: string) => run(() => engine().addAndSend(o.id, productId));
   return (
     <Modal title={t("add_items_title")} onClose={onClose} sticky>
       <div className="space-y-3">

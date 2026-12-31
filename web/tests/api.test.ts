@@ -763,6 +763,27 @@ describe("cashier adds items during payment", () => {
   });
 });
 
+describe("cashier add-and-send (one tap = one line, sent at once)", () => {
+  it("sends only the new line, leaves the waiter's unsent draft alone, and a repeated request adds nothing", async () => {
+    const o = await newOrder(api, A, A.waiter, [item(A, "Pilau")]);
+    ok(await api.post(`/orders/${o.id}/send`, A.waiter, {}));
+    ok(await api.post(`/orders/${o.id}/bill`, A.waiter));
+    const waiterDraft = item(A, "Chips Kuku");
+    ok(await api.post(`/orders/${o.id}/items`, A.waiter, { items: [waiterDraft] }), 201);
+    const drink = item(A, "Soda");
+    const r = await api.post(`/orders/${o.id}/items`, A.cashier, { items: [drink], send: true });
+    ok(r, 201);
+    assert.equal(r.body.status, "open");
+    const status = (body: any, id: string) => body.items.find((i: any) => i.id === id).status;
+    assert.equal(status(r.body, drink.id), "served");
+    assert.equal(status(r.body, waiterDraft.id), "draft");
+    const again = await api.post(`/orders/${o.id}/items`, A.cashier, { items: [drink], send: true });
+    ok(again, 200);
+    assert.equal(again.body.items.filter((i: any) => i.id === drink.id).length, 1);
+    assert.equal(again.body.total, r.body.total);
+  });
+});
+
 describe("payment channels (business.paymentMethods)", () => {
   const ALL = ["cash", "mpesa", "tigopesa", "airtelmoney", "halopesa", "card"];
   it("defaults to all six; PATCH validates, normalises order, emits business.upserted; managers only", async () => {

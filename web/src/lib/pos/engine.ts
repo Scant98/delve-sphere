@@ -296,6 +296,8 @@ export class PosEngine {
     const same = this.order(orderId)?.items.find((i) => i.productId === productId && i.status === "draft" && !i.voided && !i.note);
     if (same) this.update(orderId, same.id, { qty: Math.min(MAX_QTY, same.qty + 1) }); else this.run({ t: "add", orderId, items: this.items([{ productId, qty: 1 }]) });
   }
+  /** The cashier's add at the end (a drink, say): one tap is one new line, sent to the kitchen in the same step. Never merges with an earlier line, so a repeated tap cannot change it. */
+  addAndSend(orderId: string, productId: string) { this.run({ t: "add", orderId, items: this.items([{ productId, qty: 1 }]), send: { at: this.time(), skip: this.skip() } }); }
   update(orderId: string, itemId: string, p: { qty?: number; note?: string; voided?: boolean }) { this.run({ t: "update", orderId, itemId, ...p }); }
   sendToKitchen(orderId: string) { this.run({ t: "send", orderId, at: this.time(), skip: this.skip() }); }
   bill(orderId: string) { this.run({ t: "bill", orderId }); }

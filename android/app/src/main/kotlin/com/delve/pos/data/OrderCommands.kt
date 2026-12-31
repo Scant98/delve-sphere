@@ -8,6 +8,7 @@ import com.delve.pos.data.sync.skipKitchenProductIds
 import com.delve.pos.data.sync.vatRate
 import com.delve.pos.domain.ItemStatus
 import com.delve.pos.domain.NewItem
+import com.delve.pos.domain.SendNow
 import com.delve.pos.domain.Op
 import com.delve.pos.domain.OpItem
 import com.delve.pos.domain.Optimistic
@@ -67,6 +68,13 @@ class OrderCommands(
         }
 
     suspend fun voidItem(orderId: String, itemId: String) = updateItem(orderId, itemId, voided = true)
+
+    /** The cashier's add at the end: one new line, sent to the kitchen in the same step. Never merges with an earlier line. */
+    suspend fun addItemAndSend(orderId: String, productId: String) = mutate(orderId) { order ->
+        requireSession()
+        if (order.status.isClosed) throw CommandRejected("order_closed")
+        Op.AddItems(orderId, resolve(listOf(NewItem(productId))), SendNow(now(), store.skipKitchenProductIds()))
+    }
 
     suspend fun sendToKitchen(orderId: String) = mutate(orderId) { order ->
         requireSession()

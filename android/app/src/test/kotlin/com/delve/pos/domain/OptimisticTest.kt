@@ -47,6 +47,23 @@ class OptimisticTest {
         assertEquals(OrderStatus.Open, o.status); assertEquals(25_500L, o.total)
     }
 
+    @Test fun `an add that is also sent goes to the kitchen at once, drinks are served`() {
+        val o = applyAll(create, Op.AddItems("o1", listOf(OpItem("i21", "p-chips", "Chips Kuku", 8_000, 1), OpItem("i22", "p-soda", "Soda", 1_500, 1)), SendNow(4_000, setOf("p-soda"))))!!
+        assertEquals(ItemStatus.New, o.items.first { it.id == "i21" }.status)
+        assertEquals(ItemStatus.Served, o.items.first { it.id == "i22" }.status)
+    }
+
+    @Test fun `a sent add leaves the other drafts alone`() {
+        val o = applyAll(create, Op.AddItems("o1", listOf(OpItem("i21", "p-chips", "Chips Kuku", 8_000, 1))), Op.AddItems("o1", listOf(OpItem("i22", "p-soda", "Soda", 1_500, 1)), SendNow(4_000, setOf("p-soda"))))!!
+        assertEquals(ItemStatus.Draft, o.items.first { it.id == "i21" }.status)
+        assertEquals(ItemStatus.Served, o.items.first { it.id == "i22" }.status)
+    }
+
+    @Test fun `an add says in its request whether it is also sent`() {
+        assertTrue(Op.AddItems("o1", listOf(OpItem("i21", "p-chips", "Chips Kuku", 8_000, 1)), SendNow(4_000, emptySet())).request().body.contains("\"send\":true"))
+        assertTrue(!Op.AddItems("o1", listOf(OpItem("i21", "p-chips", "Chips Kuku", 8_000, 1))).request().body.contains("send"))
+    }
+
     @Test fun `full payment closes the order, partial does not, overpay is change`() {
         val partial = applyAll(create, Op.Pay("o1", "p1", PaymentMethod.MPesa, 5_000, "TX1", "s1", 3_000, emptySet()))!!
         assertEquals(OrderStatus.Open, partial.status); assertEquals(12_500L, partial.balance)

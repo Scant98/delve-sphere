@@ -33,7 +33,7 @@ sealed interface Op {
     ) : Op
 
     @Serializable @SerialName("add")
-    data class AddItems(override val orderId: String, val items: List<OpItem>) : Op
+    data class AddItems(override val orderId: String, val items: List<OpItem>, val send: SendNow? = null) : Op
 
     @Serializable @SerialName("update")
     data class UpdateItem(
@@ -81,7 +81,7 @@ fun Op.request(): OpRequest {
             tableId?.let { put("tableId", it) }; customerName?.let { put("customerName", it) }; note?.let { put("note", it) }
             put("items", itemsJson(items))
         }.toString(), false)
-        is Op.AddItems -> OpRequest("POST", "/orders/$orderId/items", buildJsonObject { put("items", itemsJson(items)) }.toString(), false)
+        is Op.AddItems -> OpRequest("POST", "/orders/$orderId/items", buildJsonObject { put("items", itemsJson(items)); if (send != null) put("send", true) }.toString(), false)
         is Op.UpdateItem -> OpRequest("PATCH", "/orders/$orderId/items/$itemId", buildJsonObject {
             qty?.let { put("qty", it) }; note?.let { put("note", it) }; voided?.let { put("voided", it) }
         }.toString(), false)
@@ -116,9 +116,14 @@ object Optimistic {
             is Op.CreateOrder -> o
             is Op.AddItems -> {
                 if (o.status.isClosed) return o
+                val send = op.send
                 val fresh = op.items.filter { n -> o.items.none { it.id == n.id } }.map { it.toDraft() }
                 if (fresh.isEmpty()) return o
-                o.copy(items = o.items + fresh, status = OrderStatus.Open).withTotals(vatRatePercent)
+                // With send, only these new lines go to the kitchen now; the rest of the order stays as it was.
+                val added = if (send == null) fresh else fresh.map {
+                    it.copy(status = if (it.productId in send.skipKitchen) ItemStatus.Served else ItemStatus.New, sentAt = send.at)
+                }
+                o.copy(items = o.items + added, status = OrderStatus.Open).withTotals(vatRatePercent)
             }
             is Op.UpdateItem -> o.copy(items = o.items.map {
                 if (it.id != op.itemId || it.status == ItemStatus.Served) it
@@ -156,3 +161,7 @@ object Optimistic {
         } else it
     })
 }
+
+/** Sent with an add: these new lines go to the kitchen in the same step (the cashier's drink at the end). */
+@Serializable
+data class SendNow(val at: Long, val skipKitchen: Set<String>)

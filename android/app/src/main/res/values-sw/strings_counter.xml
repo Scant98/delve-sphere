@@ -79,4 +79,8 @@
     <string name="receipt_not_fiscal">Si risiti ya kodi ya TRA</string>
     <string name="receipt_share_subject">Risiti - %1$s</string>
     <string name="action_share_receipt">Tuma risiti</string>
+    <string name="action_add_item">Ongeza bidhaa</string>
+    <string name="add_items_title">Ongeza kwenye oda</string>
+    <string name="add_items_hint">Bidhaa zilizoongezwa zinaenda jikoni sasa. Vinywaji vinatolewa mara moja.</string>
+    <string name="add_items_done">Imekamilika</string>
 </resources>

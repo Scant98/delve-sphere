@@ -150,6 +150,7 @@ class PosRepository(
     ): Order = commands.createOrder(type, tableId, customerName, note, items)
 
     suspend fun addItems(orderId: String, items: List<NewItem>) = commands.addItems(orderId, items)
+    suspend fun addItemAndSend(orderId: String, productId: String) = commands.addItemAndSend(orderId, productId)
     suspend fun updateItem(orderId: String, itemId: String, qty: Int? = null, note: String? = null, voided: Boolean? = null) =
         commands.updateItem(orderId, itemId, qty, note, voided)
     suspend fun voidItem(orderId: String, itemId: String) = commands.voidItem(orderId, itemId)

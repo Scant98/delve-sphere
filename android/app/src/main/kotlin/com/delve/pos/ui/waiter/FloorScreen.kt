@@ -136,6 +136,7 @@ private fun TableCard(state: TableState, now: Long, onClick: () -> Unit) {
                 if (sum.ready > 0) Pill(stringResource(R.string.badge_ready, sum.ready), c.accentFill, c.onPrimary)
             }
             if (state.table.seats > 0) Text(pluralStringResource(R.plurals.seats, state.table.seats, state.table.seats), style = MaterialTheme.typography.bodySmall, color = content.copy(alpha = 0.7f))
+            sum.waiter?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = content.copy(alpha = 0.7f)) }
             Text(stringResource(state.status.labelRes()), style = MaterialTheme.typography.titleSmall)
             if (state.status != TableStatus.Free) {
                 Text(Money.format(sum.total), style = MaterialTheme.typography.titleMedium)

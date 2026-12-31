@@ -14,10 +14,12 @@ fun groupByZone(states: List<TableState>): List<Pair<String?, List<TableState>>>
 }
 
 /** What a table card shows: running total, how long the oldest check has been open, items waiting to be served. */
-data class TableSummary(val total: Long, val since: Long?, val ready: Int, val checks: Int)
+/** [waiter]: who opened the table's first check. */
+data class TableSummary(val total: Long, val since: Long?, val ready: Int, val checks: Int, val waiter: String? = null)
 
 fun TableState.summary() = TableSummary(
     total = orders.sumOf { it.total }, since = orders.minOfOrNull { it.createdAt }, ready = orders.sumOf { it.readyCount() }, checks = orders.size,
+    waiter = orders.minByOrNull { it.createdAt }?.staffName,
 )
 
 fun Order.readyCount(): Int = items.count { !it.voided && it.status == ItemStatus.Ready }

@@ -30,6 +30,7 @@ import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -162,7 +163,7 @@ fun CounterScreen(repo: PosRepository) {
                             else OrderDetail(
                                 business = biz, order = detail, tableName = detail.tableId?.let(tableNames::get), staffName = staffNames[detail.staffId] ?: detail.staffName,
                                 canVoid = role?.isManagerOrOwner == true, canPay = canPay, busy = busy,
-                                onBack = if (wide) null else vm::closeDetail, onPay = { vm.openPay(detail.id) },
+                                onBack = if (wide) null else vm::closeDetail, onPay = { vm.openPay(detail.id) }, onAddItem = { vm.openAdd(detail.id, backToPay = false) },
                                 onVoidOrder = { reason -> vm.voidOrder(detail.id, reason) }, onVoidItem = { itemId -> vm.voidItem(detail.id, itemId) },
                                 modifier = m,
                                 canDiscount = canPay, onDiscount = { amount, reason -> vm.setDiscount(detail.id, amount, reason) },
@@ -185,8 +186,19 @@ fun CounterScreen(repo: PosRepository) {
             onPay = { m, amount, ref -> vm.pay(payOrder.id, m, amount, ref) },
             onDismiss = { vm.closePay(); if (payOrder.status == OrderStatus.Paid) vm.closeDetail() },
             canDiscount = canPay, onDiscount = { amount, reason -> vm.setDiscount(payOrder.id, amount, reason) },
+            onAddItem = { vm.openAdd(payOrder.id, backToPay = true) },
         )
     }
+
+    // Add item: its own sheet; from the pay sheet the pay sheet comes back when it closes.
+    val addId by vm.addId.collectAsStateWithLifecycle()
+    val addOrder = addId?.let { orderLookup[it] }
+    // Another device may settle the order while the picker is open: then the picker closes instead of refusing every tap.
+    LaunchedEffect(addOrder?.status) { if (addOrder?.status?.isClosed == true) vm.closeAdd() }
+    if (addId != null && addOrder != null && !addOrder.status.isClosed) AddItemSheet(
+        categories = categories, products = products,
+        onAdd = { vm.addAndSend(addOrder.id, it.id) }, onDone = vm::closeAdd,
+    )
 }
 
 /** Today tab: shares the plain-text day summary (SPEC section 9) through the same share sheet as a receipt. Built on tap, from local data. */
