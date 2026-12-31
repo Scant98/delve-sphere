@@ -7,6 +7,7 @@ import { receiptText } from "@/lib/pos/receipt";
 import { PAYMENT_METHODS, type Order, type PaymentMethod } from "@/lib/types";
 import { Badge, Button, cx, Modal } from "../ui";
 import { BIG, Chip, engine, Icon, INPUT, Say, usePos, useRun, useT, useTitle } from "./kit";
+import { AddItems } from "./add-items";
 
 const QUICK = [1000, 2000, 5000, 10_000, 20_000], KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "00", "0", "⌫"], digits = (s: string) => s.replace(/\D/g, "").replace(/^0+/, "").slice(0, 9);
 
@@ -50,7 +51,7 @@ export function PayBox({ o, onClose }: { o: Order; onClose: () => void }) {
 
 function PayForm({ o, onClose }: { o: Order; onClose: () => void }) {
   const t = useT(), v = usePos(), run = useRun(), left = balanceOf(o), methods = v.business!.paymentMethods.length ? v.business!.paymentMethods : [...PAYMENT_METHODS];
-  const [chosen, setMethod] = useState<PaymentMethod>(methods[0]), [text, setText] = useState(o.payments.length ? "" : String(left || "")), [ref, setRef] = useState(""), [off, setOff] = useState(false), [fresh, setFresh] = useState(true);
+  const [chosen, setMethod] = useState<PaymentMethod>(methods[0]), [text, setText] = useState(o.payments.length ? "" : String(left || "")), [ref, setRef] = useState(""), [off, setOff] = useState(false), [adding, setAdding] = useState(false), [fresh, setFresh] = useState(true);
   const method = methods.includes(chosen) ? chosen : methods[0], cash = method === "cash", amount = Number(text || 0);
   // After a part payment the amount starts empty: a second tap on the button must never take the rest.
   const over = !cash && amount > left, ready = amount > 0 && !over && (cash || !!ref.trim());
@@ -61,7 +62,8 @@ function PayForm({ o, onClose }: { o: Order; onClose: () => void }) {
       <div className="flex items-end justify-between gap-3">
         <div><p className="text-sm text-signal">{t("pay_balance_due")}</p><p className="tnum text-3xl font-semibold text-teal-hi">{formatTzs(left)}</p></div>
         <div className="flex flex-col items-end gap-1">{o.number > 0 && <Badge>{t("order_short", o.number)}</Badge>}
-          {canPay(v.me!.role) && !o.payments.length && o.subtotal > 0 && <Button variant="ghost" className="min-h-12 text-teal-hi" onClick={() => setOff(true)}>{t("action_discount")}{o.discount > 0 && ` −${formatTzs(o.discount)}`}</Button>}</div>
+          {canPay(v.me!.role) && !o.payments.length && o.subtotal > 0 && <Button variant="ghost" className="min-h-12 text-teal-hi" onClick={() => setOff(true)}>{t("action_discount")}{o.discount > 0 && ` −${formatTzs(o.discount)}`}</Button>}
+          {canPay(v.me!.role) && <Button variant="ghost" className="min-h-12 text-teal-hi" onClick={() => setAdding(true)}>{t("action_add_item")}</Button>}</div>
       </div>
       {o.payments.map((p) => <p key={p.id} className="text-sm text-signal">✓ {t(`method_${p.method}`)}{p.reference && ` (${p.reference})`} · {formatTzs(p.amount)}</p>)}
       <div role="group" aria-label={t("pay_method")} className="flex flex-wrap gap-2">{methods.map((m) => <Chip key={m} on={m === method} onClick={() => { setMethod(m); if (m !== "cash" && amount > left) { setText(String(left)); setFresh(true); } }}>{t(`method_${m}`)}</Chip>)}</div>
@@ -76,6 +78,7 @@ function PayForm({ o, onClose }: { o: Order; onClose: () => void }) {
         <Button variant="ghost" className="min-h-11 w-full" onClick={onClose}>{t("action_close")}</Button>
       </div>
       {off && <DiscountBox o={o} onClose={() => setOff(false)} />}
+      {adding && <AddItems o={o} onClose={() => setAdding(false)} />}
     </div>
   );
 }

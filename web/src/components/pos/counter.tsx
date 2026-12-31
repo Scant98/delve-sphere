@@ -12,6 +12,7 @@ import { Badge, Button, cx } from "../ui";
 import { Composer, ItemBadge, TotalRows } from "./composer";
 import { Ask, AskText, BIG, Chip, engine, Icon, IconButton, Note, Say, useAge, useKept, usePos, useRun, useT, useTitle } from "./kit";
 import { DiscountBox, PayBox, ReceiptBox, share } from "./pay";
+import { AddItems } from "./add-items";
 
 type Tab = "tab_to_pay" | "tab_new_sale" | "tab_today";
 const TONE = { open: "teal", billing: "warn", paid: "neutral", void: "crit" } as const;
@@ -78,7 +79,7 @@ const OrderBadge = ({ o }: { o: Order }) => { const t = useT(); return <Badge to
 
 function Detail({ o, onBack, onPay, paying }: { o: Order; onBack: () => void; onPay: () => void; paying: boolean }) {
   const t = useT(), v = usePos(), run = useRun(), title = useTitle(), who = useNames(), e = engine(), role = v.me!.role;
-  const [ask, setAsk] = useState<"discount" | "void" | null>(null), [item, setItem] = useState<OrderItem | null>(null);
+  const [ask, setAsk] = useState<"discount" | "void" | null>(null), [item, setItem] = useState<OrderItem | null>(null), [adding, setAdding] = useState(false);
   const live = o.status === "open" || o.status === "billing", clean = live && !o.payments.length;
   return (
     <div className="space-y-3 p-3 pb-8">
@@ -96,6 +97,8 @@ function Detail({ o, onBack, onPay, paying }: { o: Order; onBack: () => void; on
           </li>
         ))}
       </ul>
+      {live && canPay(role) && <Button className="min-h-12 w-full" onClick={() => setAdding(true)}>{t("action_add_item")}</Button>}
+      {adding && <AddItems o={o} onClose={() => setAdding(false)} />}
       <TotalRows o={o} />
       {o.payments.map((p) => <p key={p.id} className="flex justify-between gap-3 text-sm text-signal"><span>{t(`method_${p.method}`)}{p.reference && ` (${p.reference})`}</span><span className="tnum">{formatTzs(p.amount)}</span></p>)}
       {live && <>

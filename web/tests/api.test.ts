@@ -743,6 +743,26 @@ describe("kitchen bell (business.kitchenScreen, owner only)", () => {
   });
 });
 
+describe("cashier adds items during payment", () => {
+  it("a billed order takes a drink: it reopens, the drink is served at once, and the rest can be paid; a paid order takes nothing", async () => {
+    const o = await newOrder(api, A, A.waiter, [item(A, "Pilau")]);
+    ok(await api.post(`/orders/${o.id}/send`, A.waiter, {}));
+    ok(await api.post(`/orders/${o.id}/bill`, A.waiter));
+    const before = (await api.get(`/orders/${o.id}`, A.owner)).body.total;
+    const r = await api.post(`/orders/${o.id}/items`, A.cashier, { items: [item(A, "Soda")] });
+    ok(r, 201);
+    assert.equal(r.body.status, "open");
+    ok(await api.post(`/orders/${o.id}/send`, A.cashier, {}));
+    const soda = r.body.items.find((i: any) => i.name === "Soda");
+    assert.equal((await api.get(`/orders/${o.id}`, A.owner)).body.items.find((i: any) => i.id === soda.id).status, "served");
+    const after = (await api.get(`/orders/${o.id}`, A.owner)).body.total;
+    assert.ok(after > before);
+    const done = await pay(A.cashier, o.id, { method: "cash", amount: after });
+    ok(done, 201); assert.equal(done.body.status, "paid");
+    err(await api.post(`/orders/${o.id}/items`, A.cashier, { items: [item(A, "Soda")] }), 409, "order_closed");
+  });
+});
+
 describe("payment channels (business.paymentMethods)", () => {
   const ALL = ["cash", "mpesa", "tigopesa", "airtelmoney", "halopesa", "card"];
   it("defaults to all six; PATCH validates, normalises order, emits business.upserted; managers only", async () => {
