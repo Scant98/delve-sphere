@@ -372,4 +372,18 @@ ALTER TABLE orders ADD COLUMN promise TEXT;
 ALTER TABLE businesses ADD COLUMN pulse TEXT;
 ALTER TABLE businesses ADD COLUMN kitchenDelays TEXT;
 `,
+  // v15: Connect. businesses.connect = {key, shop} as JSON, NULL = off. A visit is one opened guest page; only the digest of its key is kept. thread = a visit's id, or a staff room. Kept 30 days.
+  `
+ALTER TABLE businesses ADD COLUMN connect TEXT;
+CREATE TABLE guest_visits (
+  id TEXT PRIMARY KEY, businessId TEXT NOT NULL REFERENCES businesses(id) ON DELETE CASCADE, digest TEXT UNIQUE NOT NULL, kind TEXT NOT NULL CHECK (kind IN ('table','shop','order')),
+  tableId TEXT, orderId TEXT REFERENCES orders(id) ON DELETE SET NULL, name TEXT, phone TEXT, draft TEXT, createdAt INTEGER NOT NULL, closedAt INTEGER
+);
+CREATE INDEX guest_visits_recent ON guest_visits(businessId, createdAt);
+CREATE TABLE guest_messages (
+  seq INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT UNIQUE NOT NULL, businessId TEXT NOT NULL, thread TEXT NOT NULL, staffId TEXT, kind TEXT NOT NULL, text TEXT NOT NULL, at INTEGER NOT NULL, readAt INTEGER
+);
+CREATE INDEX guest_messages_thread ON guest_messages(thread, seq);
+CREATE TABLE room_reads (staffId TEXT NOT NULL, businessId TEXT NOT NULL REFERENCES businesses(id) ON DELETE CASCADE, thread TEXT NOT NULL, seq INTEGER NOT NULL, PRIMARY KEY (staffId, thread));
+`,
 ];

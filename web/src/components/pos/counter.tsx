@@ -12,6 +12,7 @@ import { useNow } from "../store";
 import { Badge, Button, cx } from "../ui";
 import { Composer, ItemBadge, TotalRows } from "./composer";
 import { Ask, AskText, BIG, Chip, engine, Icon, IconButton, keep, kept, Note, Say, screensOf, useAge, useKept, usePos, useRun, useT, useTitle } from "./kit";
+import { GuestLink } from "./chat";
 import { PulseAlert, PulseBox } from "./pulse";
 import { TrailSteps } from "./trail";
 import { toCollect } from "@/lib/pos/delivery";
@@ -99,6 +100,7 @@ function Detail({ o, onBack, onPay, paying }: { o: Order; onBack: () => void; on
       </div>
       <TrailSteps o={o} />
       <PulseBox key={o.promise?.at} o={o} />
+      {o.type === "takeaway" && <GuestLink o={o} />}
       <ul className="divide-y divide-line border-y border-line">
         {o.items.filter((i) => !i.voided).map((i) => (
           <li key={i.id} className="flex min-h-13 items-center gap-2 py-1.5">

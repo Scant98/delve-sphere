@@ -11,6 +11,7 @@ import type { Module } from "@/lib/types";
 import { ThemePicker } from "../theme";
 import { Button, cx, Loading, Modal, Notice } from "../ui";
 import { Counter } from "./counter";
+import { Messages } from "./chat";
 import { Kitchen } from "./kitchen";
 import { Dishes } from "../dish";
 import { Ask, BIG, CLAIM, engine, followLink, forgetScreens, IconButton, INPUT, keep, kept, Say, screensOf, setLang, useKept, useLang, usePos, useT, windowId } from "./kit";
@@ -50,7 +51,7 @@ function useTill() {
 }
 
 export function PosApp() {
-  const take = useTill(), v = usePos(), t = useT(), lang = useLang(), [said, setSaid] = useState<{ text: string; bad?: boolean; n: number } | null>(null);
+  const take = useTill(), [round, setRound] = useState(0), v = usePos(), t = useT(), lang = useLang(), [said, setSaid] = useState<{ text: string; bad?: boolean; n: number } | null>(null);
   const say = useCallback((text: string, bad?: boolean) => setSaid((s) => ({ text, bad, n: (s?.n ?? 0) + 1 })), []);
   useEffect(() => { if (!said) return; const id = setTimeout(() => setSaid(null), said.bad ? 6000 : 3000); return () => clearTimeout(id); }, [said]);
   return (
@@ -59,7 +60,7 @@ export function PosApp() {
         {v.phase === "loading" ? <div className="grid flex-1 place-items-center"><Loading label={t("loading_business")} /></div>
           : v.phase === "signin" ? <SignIn />
           : v.phase === "elsewhere" ? <Stop title={t("elsewhere")} text={t("elsewhere_body")}><Button variant="primary" className={BIG} onClick={take}>{t("use_here")}</Button></Stop>
-          : <Main key={v.me!.id} />}
+          : <Main key={`${v.me!.id}:${round}`} onOpen={(link) => { history.replaceState(null, "", location.pathname + link); setRound((n) => n + 1); }} />}
         {said && <div key={said.n} role={said.bad ? "alert" : "status"} popover="manual" ref={(e) => e?.showPopover?.()} className={cx("fixed inset-x-4 top-auto bottom-24 m-auto w-fit max-w-md rounded-xl border px-4 py-3 text-center font-medium shadow-xl", said.bad ? "border-crit bg-surface text-crit" : "border-teal bg-surface text-mist")}>{said.text}</div>}
       </div>
     </Dishes.Provider></Say.Provider>
@@ -109,7 +110,7 @@ function SignIn() {
 
 const JOB = { waiter: "waiter", cashier: "counter", kitchen: "kitchen" } as const;
 
-function Main() {
+function Main({ onOpen }: { onOpen: (link: string) => void }) {
   const v = usePos(), role = v.me!.role, b = v.business!, say = useContext(Say), [clear] = useState(() => followLink(role, b.modules));   // before the kept screens are read
   const t = useT(), [picked, setPicked] = useKept<Module | null>("module", null), [menu, setMenu] = useState(false), [bad, setBad] = useState(false);
   useEffect(() => { if (location.search) history.replaceState(null, "", location.pathname); }, []);   // a reload must not follow the link again
@@ -129,6 +130,7 @@ function Main() {
         {mine.length > 1 && now ? <IconButton icon="back" label={t("action_back")} onClick={() => setPicked(null)} /> : <Image unoptimized src="/delve-mark.png" alt="" width={499} height={373} className="mx-2 h-7 w-auto" />}
         <div className="min-w-0 flex-1"><p className="truncate leading-tight font-semibold">{b.name}</p><p className="truncate text-xs text-signal">{t("signed_in_as", v.me!.name, t(`role_${role}`))}</p></div>
         <span role="status" className="flex max-w-[42%] items-center gap-1.5 text-right text-xs leading-tight font-medium text-signal"><span className={cx("size-2.5 shrink-0 rounded-full", tone)} />{text}</span>
+        <Messages onOrder={b.modules.includes("waiter") && (isManager(role) || role === "waiter") ? (id) => onOpen(`?order=${id}`) : undefined} onPay={b.modules.includes("counter") && (isManager(role) || role === "cashier") ? (id) => onOpen(`?pay=${id}`) : undefined} />
         <IconButton icon="menu" label={t("menu")} onClick={() => setMenu(true)} />
       </header>
       {v.failed.length > 0 && (

@@ -25,10 +25,12 @@ export interface View extends Saved {
   waits: Record<string, string>;
   /** Raised when a provider reported money, or it was put on a bill. */
   money: number;
+  /** Raised when a conversation changed. */
+  chat: number;
   /** Server clock minus this device's clock. */
   skew: number;
 }
-export const FIRST: View = { ...NOTHING, phase: "loading", conn: "connecting", paused: false, expired: false, unsent: null, pending: 0, failed: [], local: "off", trails: {}, waits: {}, money: 0, skew: 0 };
+export const FIRST: View = { ...NOTHING, phase: "loading", conn: "connecting", paused: false, expired: false, unsent: null, pending: 0, failed: [], local: "off", trails: {}, waits: {}, money: 0, chat: 0, skew: 0 };
 
 export interface Stream { close(): void }
 export interface Deps {
@@ -275,6 +277,7 @@ export class PosEngine {
     if (e.seq <= this.seq) return;
     this.seq = e.seq; this.known = Math.max(this.known, e.at);
     if (e.entity === "money") return this.emit({ money: e.seq });
+    if (e.entity === "chat") return this.emit({ chat: e.seq });
     const s = this.s, gone = e.type.endsWith(".deleted") || !e.data;
     const list = <T extends { id: string }>(l: T[]) => (gone ? l.filter((x) => x.id !== e.id) : upsert(l, e.data as T));
     if (e.entity === "order") { if (gone) this.s = { ...s, orders: list(s.orders) }; else this.put(e.data as Order); }
@@ -393,6 +396,17 @@ export class PosEngine {
   }
   ask(orderId: string, method: PaymentMethod, amount: number) { const requestId = this.d.newId(); this.run({ t: "ask", orderId, requestId, method, amount, staffId: this.s.me?.id ?? "", at: this.time() }); return requestId; }
   unask(orderId: string, requestId: string) { this.run({ t: "unask", orderId, requestId }); }
+  /** Online only: guests' and staff's messages, and private links for guests. Status 0 = no connection. */
+  async talk<T>(method: "GET" | "POST", path: string, body?: unknown): Promise<{ data: T | null; code: string }> {
+    const who = this.s.me?.id, r = await this.call(method, path, body), ok = r.status >= 200 && r.status < 300 && who === this.s.me?.id;
+    return { data: ok ? (r.data as T) : null, code: ok ? "" : r.status ? r.code : "network" };
+  }
+  /** Online only: a guest's order becomes an order, in the kitchen at once. */
+  async accept(thread: string, draftId: string, orderId?: string) {
+    const r = await this.talk<Order>("POST", `/chat/${thread}/accept`, orderId ? { draftId, orderId } : { draftId, newId: this.d.newId() });
+    if (r.data) { this.put(r.data); this.saveSoon(); this.emit(); }
+    return r;
+  }
   /** Online only: money a provider reported. */
   async received() { const r = await this.call("GET", "/payments/received"); return r.status === 200 ? (r.data as MoneyView) : null; }
   /** Online only: this money is for this bill. Empty when it worked, or why not. */

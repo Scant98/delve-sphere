@@ -13,6 +13,7 @@ import { Badge, Button, cx, Modal } from "../ui";
 import { uuid } from "@/lib/client";
 import { Composer } from "./composer";
 import { Ask, BIG, engine, Icon, IconButton, INPUT, Note, useAge, useKept, usePos, useRun, useT, tag } from "./kit";
+import { GuestLink } from "./chat";
 import { PulseAlert, PulseLine, Quote } from "./pulse";
 import { TrailSteps } from "./trail";
 
@@ -117,6 +118,7 @@ function OrderPage({ at, setAt, lines, setLines, name, setName, onBack, onDone, 
           <h1 className="truncate text-xl font-semibold">{at.type === "dine_in" ? t("table_title", table ?? "?") : t("takeaway")} · {o ? t("order_short", tag(o)) : t("order_new")}</h1>
           {o && !o.number && !v.trails[o.id] && !v.waits[o.id] && <p className="truncate text-xs text-warn">{t("pending_sync")}</p>}
         </div>
+        {o && at.type === "takeaway" && <GuestLink o={o} />}
         {o?.status === "billing" && <Badge tone="warn">{t("table_billing")}</Badge>}
         {at.type === "dine_in" && o && !closed && <Button variant="ghost" className="min-h-12 text-teal-hi" onClick={onAnother}>{t("action_another_check")}</Button>}
       </div>

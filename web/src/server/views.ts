@@ -22,6 +22,7 @@ export const toBusiness = (r: R): Business => ({
   floor: typeof r.floorMarks === "string" ? JSON.parse(r.floorMarks) as FloorMark[] : undefined,
   delivery: typeof r.delivery === "string" ? JSON.parse(r.delivery) as DeliverySetup : undefined,
   pulse: typeof r.pulse === "string" ? { ...JSON.parse(r.pulse), ...(typeof r.kitchenDelays === "string" ? { delays: JSON.parse(r.kitchenDelays) } : {}) } : undefined,
+  connect: typeof r.connect === "string" ? { shop: !!JSON.parse(r.connect).shop } : undefined,
   confirms: r.payKey ? true : undefined,
   relay: typeof r.relay === "string" ? (({ url, v }: { url: string; v: number }) => ({ url, v }))(JSON.parse(r.relay)) : undefined,
 });
