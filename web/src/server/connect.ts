@@ -9,6 +9,7 @@ import { safeEqual, sha256, type BizRow, type StaffRow } from "./auth.ts";
 import { all, emit, get, run } from "./db.ts";
 import { ApiError, checkOrigin, conflict, id, money, notFound, optText, paused, text, unprocessable } from "./http.ts";
 import { addItems, billOrder, createOrder, createOrderBody, loadOrder, sendOrder, type Result } from "./orders.ts";
+import { answered, guestIssue } from "./desk.ts";
 import { blocked, byCode, inCustomer } from "./platform.ts";
 import { DAY } from "./time.ts";
 import { toBusiness } from "./views.ts";
@@ -80,14 +81,14 @@ export function openVisit(req: NextRequest, link: string, now = Date.now()): { t
     if (kind === "o") { orderId = long(v); const o = loadOrder(biz.id, orderId); if (!o || o.status === "void" || (o.closedAt && now - o.closedAt > DAY)) throw no(); }
     if (kind === "s" && !c.shop) throw no();
     calm(req, now);
-    run("DELETE FROM guest_messages WHERE at < ?", now - KEEP); run("DELETE FROM guest_visits WHERE createdAt < ?", now - KEEP);
+    run("UPDATE issues SET text = NULL WHERE text IS NOT NULL AND createdAt < ?", now - KEEP); run("DELETE FROM guest_messages WHERE at < ?", now - KEEP); run("DELETE FROM guest_visits WHERE createdAt < ?", now - KEEP);
     const token = randomBytes(24).toString("base64url");
     run("INSERT INTO guest_visits (id, businessId, digest, kind, tableId, orderId, createdAt) VALUES (?,?,?,?,?,?,?)", randomUUID(), biz.id, sha256(token), kind === "t" ? "table" : kind === "o" ? "order" : "shop", tableId, orderId, now);
     return { token: `${String(biz.code)}.${token}` };
   });
 }
 
-interface Visit { id: string; kind: "table" | "shop" | "order"; tableId: string | null; orderId: string | null; name: string | null; phone: string | null; createdAt: number; closedAt: number | null }
+export interface Visit { id: string; kind: "table" | "shop" | "order"; tableId: string | null; orderId: string | null; name: string | null; phone: string | null; createdAt: number; closedAt: number | null }
 export interface Guest { biz: BizRow; visit: Visit; now: number }
 export function asGuest<X>(req: NextRequest, fn: (g: Guest) => X, now = Date.now()): X {
   const [code, token] = (req.headers.get("x-delve-guest") ?? "").split(".");
@@ -114,7 +115,7 @@ export function guestView({ biz, visit, now }: Guest): GuestView {
     table: v.tableId ? get<{ name: string }>("SELECT name FROM dining_tables WHERE id = ?", v.tableId)?.name : undefined,
     // Only what is on the customer's own bill: no staff, no notes from the kitchen, no other order.
     order: o ? { number: o.number, status: o.status, step: cook ? "cooking" : ready ? "ready" : lines.some((i) => i.sentAt) ? "served" : "open", items: lines.map((i) => ({ name: i.name, qty: i.qty, unitPrice: i.unitPrice })), discount: o.discount, total: o.total, paid: Math.min(o.paid, o.total), promise: o.promise && cook ? { from: o.promise.from, to: o.promise.to } : undefined } : undefined,
-    draft: draftOf(v.id), messages: messages(v.id, biz.id),
+    issue: guestIssue(v.id), draft: draftOf(v.id), messages: messages(v.id, biz.id),
     menu: {
       categories: all<{ id: string; name: string }>("SELECT id, name FROM categories WHERE businessId = ? AND active = 1 ORDER BY sort, name", biz.id).map((c) => ({ id: c.id, name: c.name })),
       products: all<Row>("SELECT * FROM products WHERE businessId = ? AND active = 1 ORDER BY name", biz.id).map((p) => ({ id: p.id as string, categoryId: p.categoryId as string, name: p.name as string, price: p.price as number, available: !!p.available, picture: (p.picture as string | null) ?? undefined })),
@@ -123,24 +124,24 @@ export function guestView({ biz, visit, now }: Guest): GuestView {
 }
 const tell = (biz: BizRow, thread: string, now: number) => emit(biz.id, "chat", thread, { id: thread }, undefined, now);
 /** The same message id again is the same message: a guest's phone may send it twice. */
-function put(biz: BizRow, thread: string, m: { id: string; kind?: GuestMessage["kind"]; text: string; staffId?: string }, now: number): boolean {
+export function putMessage(biz: BizRow, thread: string, m: { id: string; kind?: GuestMessage["kind"]; text: string; staffId?: string }, now: number): boolean {
   const old = get<{ thread: string }>("SELECT thread FROM guest_messages WHERE id = ?", m.id);
   if (old) { if (old.thread !== thread) throw conflict("id_conflict", "Message id already in use"); return false; }
   run("INSERT INTO guest_messages (id, businessId, thread, staffId, kind, text, at) VALUES (?,?,?,?,?,?,?)", m.id, biz.id, thread, m.staffId ?? null, m.kind ?? "text", m.text, now);
   tell(biz, thread, now);
   return true;
 }
-function patient({ visit, now }: Guest) {
+export function patient({ visit, now }: Guest) {
   if (get<{ c: number }>("SELECT COUNT(*) c FROM guest_messages WHERE thread = ? AND staffId IS NULL AND at > ?", visit.id, now - 5 * 60_000)!.c >= 20) throw new ApiError(429, "rate_limited", "Please wait for an answer first.", { "Retry-After": "60" });
 }
 export const messageBody = z.object({ id, text: text(500) });
-export function guestSays(g: Guest, b: z.infer<typeof messageBody>) { patient(g); put(g.biz, g.visit.id, { id: b.id, text: b.text }, g.now); return guestView(g); }
+export function guestSays(g: Guest, b: z.infer<typeof messageBody>) { patient(g); putMessage(g.biz, g.visit.id, { id: b.id, text: b.text }, g.now); return guestView(g); }
 export const billBody = z.object({ id });
 /** Asks for the bill. When the order is on this page and nothing is unsent, the counter sees it as waiting for payment, as if the waiter had asked. */
 export function guestBill(g: Guest, b: z.infer<typeof billBody>) {
   patient(g);
   const o = g.visit.orderId ? loadOrder(g.biz.id, g.visit.orderId) : null;
-  if (put(g.biz, g.visit.id, { id: b.id, kind: "bill", text: "" }, g.now) && o?.status === "open" && o.items.some((i) => !i.voided) && !o.items.some((i) => !i.voided && i.status === "draft")) billOrder(g.biz, o.id, g.now);
+  if (putMessage(g.biz, g.visit.id, { id: b.id, kind: "bill", text: "" }, g.now) && o?.status === "open" && o.items.some((i) => !i.voided) && !o.items.some((i) => !i.voided && i.status === "draft")) billOrder(g.biz, o.id, g.now);
   return guestView(g);
 }
 export const guestOrderBody = z.object({ id, items: z.array(z.object({ productId: id, qty: z.number().int().min(1).max(20), note: optText(100), unitPrice: money })).min(1).max(30), name: optText(60), phone: optText(30) });
@@ -161,7 +162,7 @@ export function guestOrder(g: Guest, b: z.infer<typeof guestOrderBody>) {
     return { id: randomUUID(), productId: i.productId, name: p.name, qty: i.qty, unitPrice: p.price, note: i.note };
   });
   run("UPDATE guest_visits SET draft = ?, name = ?, phone = ? WHERE id = ?", JSON.stringify({ id: b.id, items, at: now } satisfies GuestDraft), name ?? null, phone ?? null, visit.id);
-  put(biz, visit.id, { id: b.id, kind: "order", text: items.map((i) => `${i.qty} × ${i.name}${i.note ? ` (${i.note})` : ""}`).join(", ") }, now);
+  putMessage(biz, visit.id, { id: b.id, kind: "order", text: items.map((i) => `${i.qty} × ${i.name}${i.note ? ` (${i.note})` : ""}`).join(", ") }, now);
   return guestView(g);
 }
 /** The small photograph of a dish. The menu is public while guest pages are on. */
@@ -207,7 +208,9 @@ export function chat(biz: BizRow, staff: StaffRow, thread: string, read = true, 
 }
 const reach = (v: Visit | null) => { if (v?.closedAt) throw conflict("visit_closed", "This guest's page is closed"); };
 export function staffSays(biz: BizRow, staff: StaffRow, thread: string, b: z.infer<typeof messageBody>, now = Date.now()) {
-  reach(may(biz, staff, thread)); put(biz, thread, { id: b.id, text: b.text, staffId: staff.id }, now);
+  const v = may(biz, staff, thread);
+  reach(v);
+  if (putMessage(biz, thread, { id: b.id, text: b.text, staffId: staff.id }, now) && v) answered(biz, staff, thread, now);
   return chat(biz, staff, thread, true, now);
 }
 export const linkBody = z.object({ orderId: id });
@@ -218,7 +221,7 @@ export function showOrder(biz: BizRow, staff: StaffRow, thread: string, orderId:
   reach(v);
   if (o.status === "void" || o.status === "paid") throw conflict("order_closed", `Order is already ${o.status}`);
   if (v.kind === "order" ? v.orderId !== orderId : v.kind === "table" && o.tableId !== v.tableId) throw unprocessable("This order is not from this guest's table");
-  if (v.orderId !== orderId) { run("UPDATE guest_visits SET orderId = ? WHERE id = ?", orderId, thread); put(biz, thread, { id: randomUUID(), kind: "shown", text: String(o.number), staffId: staff.id }, now); }
+  if (v.orderId !== orderId) { run("UPDATE guest_visits SET orderId = ? WHERE id = ?", orderId, thread); putMessage(biz, thread, { id: randomUUID(), kind: "shown", text: String(o.number), staffId: staff.id }, now); }
   return chat(biz, staff, thread, true, now);
 }
 /** `orderId` = add it to this open order; `newId` = make a new one with this id. */
@@ -246,7 +249,7 @@ export function acceptDraft(biz: BizRow, staff: StaffRow, thread: string, b: z.i
   }
   const r = sendOrder(biz, orderId, now);
   run("UPDATE guest_visits SET draft = NULL, orderId = ? WHERE id = ?", orderId, thread);
-  put(biz, thread, { id: randomUUID(), kind: "accepted", text: String(r.order.number), staffId: staff.id }, now);
+  putMessage(biz, thread, { id: randomUUID(), kind: "accepted", text: String(r.order.number), staffId: staff.id }, now);
   return { order: r.order, created: true };
 }
 export const declineBody = z.object({ draftId: id, text: optText(300) });
@@ -254,7 +257,7 @@ export function declineDraft(biz: BizRow, staff: StaffRow, thread: string, b: z.
   const v = may(biz, staff, thread), d = v && draftOf(thread);
   if (!d || d.id !== b.draftId) throw conflict("draft_gone", "This order was already answered");
   run("UPDATE guest_visits SET draft = NULL WHERE id = ?", thread);
-  put(biz, thread, { id: randomUUID(), kind: "declined", text: b.text ?? "", staffId: staff.id }, now);
+  putMessage(biz, thread, { id: randomUUID(), kind: "declined", text: b.text ?? "", staffId: staff.id }, now);
   return chat(biz, staff, thread, true, now);
 }
 /** Ends a guest's page, for example when someone writes nonsense. */

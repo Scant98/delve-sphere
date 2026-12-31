@@ -96,6 +96,11 @@ export function homeView(biz: BizRow, staff: StaffRow, now = Date.now()): HomeVi
     if (m.c) add({ key: "money_waiting", tone: "warn", href: "/live", amount: m.v ?? 0, title: `${n(m.c, "mobile payment")} on no bill`,
       detail: `${T(m.v ?? 0)} was received and is not on a bill yet. Choose the bill at the counter, or say under Live what it was for.` });
   }
+  // Guests waiting for help. Yesterday's are no longer urgent, but still not solved.
+  if (till) {
+    const h = get<{ c: number }>("SELECT COUNT(*) c FROM issues WHERE businessId = ? AND status IN ('open','working') AND createdAt < ?", biz.id, now - 10 * 60_000)!.c;
+    if (h) add({ key: "issues", tone: "critical", href: "/live", title: `${n(h, "guest problem")} not solved`, detail: `Open for more than 10 minutes. Answer in the till, under Messages.` });
+  }
   // Orders left open from an earlier day (the till's job, not the accountant's).
   if (till) {
     const o = get<{ c: number; v: number | null }>("SELECT COUNT(*) c, SUM(total) v FROM orders WHERE businessId = ? AND status IN ('open','billing') AND createdAt < ?", biz.id, start)!;

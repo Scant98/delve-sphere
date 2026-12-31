@@ -277,7 +277,7 @@ export class PosEngine {
     if (e.seq <= this.seq) return;
     this.seq = e.seq; this.known = Math.max(this.known, e.at);
     if (e.entity === "money") return this.emit({ money: e.seq });
-    if (e.entity === "chat") return this.emit({ chat: e.seq });
+    if (e.entity === "chat" || e.entity === "issue") return this.emit({ chat: e.seq });
     const s = this.s, gone = e.type.endsWith(".deleted") || !e.data;
     const list = <T extends { id: string }>(l: T[]) => (gone ? l.filter((x) => x.id !== e.id) : upsert(l, e.data as T));
     if (e.entity === "order") { if (gone) this.s = { ...s, orders: list(s.orders) }; else this.put(e.data as Order); }

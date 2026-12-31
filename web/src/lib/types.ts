@@ -70,17 +70,32 @@ export interface Promised { from: number; to: number; at: number; by?: string; t
 export interface KitchenDelay { categoryId?: string; minutes: number; until: number; by: string }
 // ---------- Connect ----------
 /** `kind`: text, or something that happened. `text` then holds the order's number, the order's lines or the reason. */
-export interface GuestMessage { id: string; from: "guest" | "staff"; name?: string; kind: "text" | "bill" | "order" | "accepted" | "declined" | "shown"; text: string; at: number; seen: boolean }
+export interface GuestMessage { id: string; from: "guest" | "staff"; name?: string; kind: "text" | "bill" | "order" | "accepted" | "declined" | "shown" | "help" | "solved" | "happy" | "again"; text: string; at: number; seen: boolean }
 export interface GuestDraft { id: string; at: number; items: { id: string; productId: string; name: string; qty: number; unitPrice: number; note?: string }[] }
 export interface GuestLinks { shop?: string; tables: { id: string; name: string; zone?: string; path: string }[] }
 export interface GuestView {
   now: number; business: { name: string; phone?: string; code: string }; kind: "table" | "shop" | "order"; name?: string; phone?: string; table?: string;
   order?: { number: number; status: OrderStatus; step: "open" | "cooking" | "ready" | "served"; items: { name: string; qty: number; unitPrice: number }[]; discount: number; total: number; paid: number; promise?: { from: number; to: number } };
-  draft?: GuestDraft; messages: GuestMessage[]; menu: { categories: { id: string; name: string }[]; products: { id: string; categoryId: string; name: string; price: number; available: boolean; picture?: string }[] };
+  issue?: GuestIssue; draft?: GuestDraft; messages: GuestMessage[]; menu: { categories: { id: string; name: string }[]; products: { id: string; categoryId: string; name: string; price: number; available: boolean; picture?: string }[] };
 }
 export interface ChatThread {
   id: string; kind: "table" | "shop" | "order" | "staff"; table?: string; tableId?: string; name?: string; phone?: string; orderId?: string; orderNumber?: number; orderStatus?: OrderStatus;
   unread: number; last?: GuestMessage; draft?: GuestDraft; open: boolean;
+}
+// ---------- Service Desk ----------
+export const ISSUE_KINDS = ["cold", "late", "wrong", "missing", "bill", "other"] as const;
+export const FIXES = ["remade", "brought", "discount", "explained", "other"] as const;
+export type IssueStatus = "open" | "working" | "solved" | "closed";   // working = answered; solved = waiting for the guest's word; closed = done
+export interface GuestIssue { id: string; kind: (typeof ISSUE_KINDS)[number]; status: IssueStatus; owner?: string }
+export interface Issue {
+  id: string; kind: (typeof ISSUE_KINDS)[number]; item?: string; text?: string; status: IssueStatus; lang: "en" | "sw"; thread?: string; table?: string; tableId?: string; orderId?: string; orderNumber?: number;
+  owner?: { id: string; name: string }; by?: string;   // by = the member of staff who wrote it down; absent = the guest did
+  at: number; answeredAt?: number; solvedAt?: number; solver?: string; happy: boolean; reopened: number; fix?: (typeof FIXES)[number]; note?: string; again: number;   // again = the same problem in the seven days before
+}
+export interface DeskView { open: Issue[]; done: Issue[] }
+export interface DeskReport {
+  total: number; open: number; happy: number; reopened: number; answer?: number; solve?: number;   // minutes, the middle one
+  kinds: { name: (typeof ISSUE_KINDS)[number]; count: number }[]; dishes: { name: string; count: number }[]; people: { name: string; count: number; minutes: number }[];
 }
 export interface ChatView { threads: ChatThread[]; unread: number }
 export interface PulseReport {
@@ -101,7 +116,7 @@ export interface Receipt {
   subtotal: number; discount: number; discountReason?: string;
   total: number; vat: number; net: number; vatRatePercent: number; payments: Payment[]; change: number;
 }
-export type Entity = "order" | "product" | "category" | "table" | "staff" | "business" | "money" | "chat";
+export type Entity = "order" | "product" | "category" | "table" | "staff" | "business" | "money" | "chat" | "issue";
 export type OrderAction =
   | "created" | "items_added" | "item_updated" | "sent" | "item_status" | "billing" | "discount" | "payment" | "paid" | "voided" | "delivery" | "promised" | "payment_asked" | "payment_cancelled";
 export interface ChangeEvent {

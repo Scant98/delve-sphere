@@ -9,6 +9,7 @@ import { formatTzs } from "@/lib/money";
 import { hasText } from "@/lib/pos/text";
 import type { GuestView } from "@/lib/types";
 import { Bubbles } from "./pos/chat";
+import { ProblemForm } from "./pos/desk";
 import { INPUT, setLang, useLang, useT } from "./pos/kit";
 import { Button, cx, Loading, Modal } from "./ui";
 
@@ -44,7 +45,7 @@ const Stopped = ({ text, children }: { text: string; children?: React.ReactNode 
 
 type Cart = Record<string, number>;
 function Visit() {
-  const t = useT(), lang = useLang(), [v, setV] = useState<GuestView | null>(null), [down, setDown] = useState(false), [ended, setEnded] = useState<string | null>(null), [tab, setTab] = useState<"order" | "menu" | "chat">("menu"), [cart, setCart] = useState<Cart>({}), [send, setSend] = useState(false), [err, setErr] = useState(""), [seen, setSeen] = useState(0);
+  const t = useT(), lang = useLang(), [v, setV] = useState<GuestView | null>(null), [down, setDown] = useState(false), [ended, setEnded] = useState<string | null>(null), [tab, setTab] = useState<"order" | "menu" | "chat">("menu"), [cart, setCart] = useState<Cart>({}), [send, setSend] = useState(false), [help, setHelp] = useState(false), [err, setErr] = useState(""), [seen, setSeen] = useState(0);
   const first = useRef(true);
   const take = useCallback((r: Answer) => {
     if (r.status === 200) { const x = r.data as GuestView; setV(x); setDown(false); if (first.current) { first.current = false; if (x.order) setTab("order"); } return true; }
@@ -68,12 +69,32 @@ function Visit() {
       <header className="mb-4 flex items-start justify-between gap-3"><div><h1 className="text-2xl font-semibold">{v.business.name}</h1><p className="text-signal">{v.table ? t("table_title", v.table) : v.kind === "shop" ? t("gs_ahead") : t("takeaway")}</p></div>
         <div className="flex">{(["en", "sw"] as const).map((l) => <button key={l} type="button" lang={l} aria-pressed={l === lang} onClick={() => setLang(l)} className={cx("min-h-11 px-2 text-sm font-medium", l === lang ? "text-teal-hi underline underline-offset-4" : "text-signal")}>{l === "en" ? "English" : "Kiswahili"}</button>)}</div></header>
       {down && <p role="alert" className="mb-3 rounded-xl border border-warn bg-warn/10 px-4 py-3 font-medium text-warn">{t("gs_offline")}</p>}
+      <Help v={v} onAsk={() => setHelp(true)} take={take} why={why} />
       <div role="tablist" className="mb-4 grid grid-cols-3 border-b border-line">{(["menu", "order", "chat"] as const).map((x) => <button key={x} type="button" role="tab" aria-selected={tab === x} onClick={() => go(x)} className={cx("relative min-h-13 border-b-2 font-semibold", tab === x ? "border-teal-hi text-teal-hi" : "border-transparent text-signal")}>{t(`gs_tab_${x}`)}{x === "chat" && news > 0 && <span className="tnum ml-1.5 inline-grid h-5 min-w-5 place-items-center rounded-full bg-warn px-1 text-xs font-bold text-white">{news}</span>}</button>)}</div>
       {tab === "menu" ? <Menu v={v} cart={cart} set={(id, q) => setCart((c) => ({ ...c, [id]: Math.max(0, Math.min(20, q)) }))} can={canOrder} /> : tab === "order" ? <MyOrder v={v} take={take} why={why} onMenu={() => go("menu")} /> : <Chat v={v} take={take} why={why} />}
       {tab === "menu" && n > 0 && canOrder && <div className="fixed inset-x-0 bottom-0 border-t border-line bg-surface p-4 pb-[max(1rem,env(safe-area-inset-bottom))]"><Button variant="primary" className="mx-auto flex min-h-14 w-full max-w-xl justify-between text-base" onClick={() => setSend(true)}><span>{t("gs_review", n)}</span><span className="tnum">{formatTzs(total)}</span></Button></div>}
+      {help && <HelpBox v={v} lang={lang} why={why} onClose={() => setHelp(false)} onSent={(r) => { setHelp(false); take(r); }} />}
       {send && <Send v={v} cart={cart} total={total} why={why} onClose={() => setSend(false)} onSent={(r) => { setSend(false); setCart({}); take(r); go("order"); }} />}
     </main>
   );
+}
+
+/** Always at hand: ask for help, see who is on it, and say whether it is right now. */
+function Help({ v, onAsk, take, why }: { v: GuestView; onAsk: () => void; take: (r: Answer) => boolean; why: (c: string) => string }) {
+  const t = useT(), i = v.issue, [busy, setBusy] = useState(false), [err, setErr] = useState("");
+  const say = async (ok: boolean) => { setBusy(true); setErr(""); const r = await call("POST", "/help/verdict", { issueId: i!.id, ok }); setBusy(false); if (!take(r)) setErr(why(r.code)); };
+  if (!i) return <Button className="mb-4 min-h-12 w-full" onClick={onAsk}>{t("hd_need")}</Button>;
+  return (
+    <section role="status" className={cx("mb-4 rounded-2xl border p-4", i.status === "solved" ? "border-teal bg-teal/10" : "border-warn bg-warn/10")}>
+      <p className="font-semibold">{i.status === "solved" ? t("hd_right_now") : i.owner ? t("hd_helping", i.owner) : t("hd_told")}</p><p className="text-sm text-signal">{t(`hd_k_${i.kind}`)}</p>
+      {i.status === "solved" && <div className="mt-3 grid grid-cols-2 gap-2"><Button className="min-h-12" disabled={busy} onClick={() => void say(false)}>{t("hd_not_yet")}</Button><Button variant="primary" className="min-h-12" busy={busy} onClick={() => void say(true)}>{t("hd_yes")}</Button></div>}
+      {err && <p role="alert" className="mt-2 font-medium text-crit">{err}</p>}
+    </section>
+  );
+}
+function HelpBox({ v, lang, why, onClose, onSent }: { v: GuestView; lang: string; why: (c: string) => string; onClose: () => void; onSent: (r: Answer) => void }) {
+  const t = useT(), [busy, setBusy] = useState(false), [err, setErr] = useState(""), id = useRef(uuid());
+  return <Modal title={t("hd_ask")} onClose={onClose}><ProblemForm items={[...new Set((v.order?.items ?? []).map((i) => i.name))]} action={t("hd_send_help")} busy={busy} err={err} onSend={async (b) => { setBusy(true); setErr(""); const r = await call("POST", "/help", { id: id.current, lang, ...b }); setBusy(false); if (r.status === 200) onSent(r); else setErr(why(r.code)); }} /></Modal>;
 }
 
 function Menu({ v, cart, set, can }: { v: GuestView; cart: Cart; set: (id: string, q: number) => void; can: boolean }) {

@@ -10,6 +10,8 @@ export type Conn = "connecting" | "live" | "reconnecting";
 interface Data {
   /** Raised when a provider reported money, or it was put on a bill. */
   money?: number;
+  /** Raised when a guest's problem changed. */
+  issues?: number;
   ready: boolean;
   seq: number;
   business: Business | null;
@@ -50,6 +52,7 @@ function reduce(s: Data, a: Action): Data {
     case "staff": return { ...base, staff: patch(s.staff, e) };
     case "business": return e.data ? { ...base, business: e.data as Business } : base;   // whole, so a setting that was taken away goes here too
     case "money": return { ...base, money: e.seq };
+    case "issue": return { ...base, issues: e.seq };
     default: return base;
   }
 }
