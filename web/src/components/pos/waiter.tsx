@@ -46,7 +46,7 @@ export function Waiter() {
 function Floor({ onTable, onOrder, onTakeaway }: { onTable: (t: Table, open: Order[]) => void; onOrder: (o: Order) => void; onTakeaway: () => void }) {
   const t = useT(), v = usePos(), age = useAge(), now = useNow() + v.skew, open = v.orders.filter(live), [view, setView] = useKept<"plan" | "cards">("floor_view", "plan"), [area, setArea] = useState<string | null>(null);
   const tables = v.tables.filter((x) => x.active || open.some((o) => o.tableId === x.id)), zones = [...new Set(tables.map((x) => x.zone || ""))].sort((a, b) => (a ? 0 : 1) - (b ? 0 : 1) || a.localeCompare(b));
-  const loose = open.filter((o) => !o.tableId && o.type === "takeaway").sort((a, b) => a.createdAt - b.createdAt);
+  const loose = open.filter((o) => !o.tableId && o.type === "takeaway" && !o.delivery).sort((a, b) => a.createdAt - b.createdAt);
   const ready = [...tables.filter((x) => open.some((o) => o.tableId === x.id && readyIn(o))).map((x) => x.name), ...loose.filter(readyIn).map((o) => t("order_short", o.number || "–"))];
   const card = (key: string, title: string, sub: string | null, list: Order[], onClick: () => void) => {
     const billing = list.some((o) => o.status === "billing"), n = list.reduce((k, o) => k + readyIn(o), 0);

@@ -38,13 +38,17 @@ export function useKept<V>(key: string, empty: V) {
 }
 /**
  * Opens the till at what a back-office page asked for: /pos?table=<id> (its order, or a new one), &new=1 (another check), ?order=<id>, ?pay=<id>.
- * /pos?sale=1 opens a new counter sale, without a table.
+ * /pos?sale=1 opens a new counter sale, without a table; /pos?deliveries=1 the deliveries.
  * It only sets which screen the till shows, so a wrong or old link can never change an order. False when an unsent order is in the way.
  */
 export function followLink(role: Role, modules: Module[]): boolean {
   if (typeof window === "undefined") return true;
   const q = new URLSearchParams(location.search), table = q.get("table"), order = q.get("order"), pay = q.get("pay");
   const boss = role === "owner" || role === "manager", v = engine().view(), at = mine() + "at";
+  if (q.has("deliveries")) {
+    if (modules.includes("counter") && (boss || role === "cashier")) { keep(mine() + "module", "counter"); keep(mine() + "deliveries_first", true); }
+    return true;
+  }
   if (q.has("sale")) {
     if (modules.includes("counter") && (boss || role === "cashier")) { keep(mine() + "module", "counter"); keep(mine() + "sale_first", true); }
     return true;
@@ -129,5 +133,5 @@ export function AskText({ title, label, start = "", action, required, max = 200,
 }
 export const INPUT = "w-full min-h-12 rounded-xl border border-line bg-abyss px-3 text-base text-mist placeholder:text-signal/70 focus:border-teal";
 
-export const useTitle = () => { const t = useT(); return (o: Order, table?: string) => (o.type === "dine_in" ? t("table_title", table ?? "?") : t(o.type === "takeaway" ? "takeaway" : "counter_sale")); };
+export const useTitle = () => { const t = useT(); return (o: Order, table?: string) => (o.type === "dine_in" ? t("table_title", table ?? "?") : t(o.delivery ? "delivery" : o.type === "takeaway" ? "takeaway" : "counter_sale")); };
 export const useAge = () => { const t = useT(); return (ms: number) => { const m = Math.max(0, Math.floor(ms / 60_000)); return m < 1 ? t("elapsed_now") : m < 60 ? t("elapsed_min", m) : t("elapsed_h_min", Math.floor(m / 60), m % 60); }; };

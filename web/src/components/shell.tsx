@@ -13,6 +13,7 @@ const NAV: NavItem[] = [
   { href: "/home", label: "Home", icon: "M3 11l9-7 9 7M5 9.5V20h5v-6h4v6h5V9.5", show: () => true },
   { group: "Till", href: "/live", label: "Live", icon: "M3 12h4l3-8 4 16 3-8h4", show: (v) => v.till },
   { href: "/pos", label: "Open till", icon: "M4 5h16v10H4zM9 19h6M12 15v4M8 9h4", show: (v) => v.till },
+  { href: "/pos?deliveries=1", label: "Deliveries", icon: "M5.5 20a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18.5 20a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM12 17v-4l-3-3 4-3 2 3h3M15 4.5h.01", show: (v) => v.till && v.restaurant },
   { href: "/kitchen", label: "Kitchen", icon: "M6 3v8a3 3 0 0 0 3 3v7M9 3v6M12 3v8a3 3 0 0 1-3 3M18 3c-2 2-3 5-3 8h3v10", show: (v) => v.till && v.kitchen },
   { href: "/orders", label: "Orders", icon: "M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6", show: () => true },
   { href: "/menu", label: "Menu", icon: "M4 6h16M4 12h16M4 18h10", show: (v) => v.till },

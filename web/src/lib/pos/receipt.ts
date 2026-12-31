@@ -1,5 +1,6 @@
 // Receipt and day summary as plain text, 32 characters wide, like the Android app: one text to show, share and print. Works offline.
 import { formatTzs } from "../money.ts";
+import { onMap } from "../place.ts";
 import { PAYMENT_METHODS, type Business, type Order } from "../types.ts";
 import { active, balanceOf, changeOf } from "./ops.ts";
 import type { T } from "./text.ts";
@@ -17,8 +18,9 @@ export function receiptText(b: Business, o: Order, table: string | undefined, st
   if (b.phone) l.push(`${t("receipt_tel")}: ${b.phone}`);
   l.push(RULE, `${t("receipt_receipt")}: ${o.receiptNo ? `R-${String(o.receiptNo).padStart(6, "0")}` : t("receipt_pending")}`);
   if (o.number) l.push(`${t("receipt_order")}: #${o.number}`);
-  l.push(`${eat(o.closedAt ?? o.createdAt)} EAT`, o.type === "dine_in" ? `${t("receipt_table")}: ${table ?? "-"}` : t(o.type === "takeaway" ? "takeaway" : "counter_sale"));
+  l.push(`${eat(o.closedAt ?? o.createdAt)} EAT`, o.type === "dine_in" ? `${t("receipt_table")}: ${table ?? "-"}` : t(o.delivery ? "delivery" : o.type === "takeaway" ? "takeaway" : "counter_sale"));
   if (o.customerName) l.push(`${t("receipt_customer")}: ${o.customerName}`);
+  if (o.delivery) l.push(o.delivery.phone, ...(o.delivery.address ? [o.delivery.address] : []));
   if (staff) l.push(`${t("receipt_served_by")}: ${staff}`);
   l.push(RULE);
   for (const i of active(o)) {
@@ -38,6 +40,13 @@ export function receiptText(b: Business, o: Order, table: string | undefined, st
   if (b.receiptFooter) l.push(b.receiptFooter);
   l.push(`** ${t("receipt_not_fiscal")} **`);
   return l.join("\n");
+}
+
+/** What a rider needs at the door, short enough for a message. */
+export function slipText(b: Business, o: Order, t: T): string {
+  const d = o.delivery!, due = o.status === "paid" ? 0 : balanceOf(o);
+  return [`${b.name}${o.number ? `, ${t("receipt_order")} #${o.number}` : ""}`, `${o.customerName ?? ""}, ${d.phone}`, [d.area, d.address].filter(Boolean).join(", "),
+    ...(d.lat === undefined ? [] : [onMap({ lat: d.lat, lng: d.lng! })]), "", ...active(o).filter((i) => i.productId !== b.id).map((i) => `${i.qty} x ${i.name}`), "", due ? `${t("dl_slip_collect")}: ${formatTzs(due)}` : t("dl_slip_paid")].join("\n");
 }
 
 /** Takings per method with the change taken off cash, as in the reports, so they add up to the gross. */

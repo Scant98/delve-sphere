@@ -5,6 +5,7 @@ import { METHOD_LABEL } from "@/lib/money";
 import { api, asList, errMsg, fmtDateTime } from "@/lib/client";
 import { useStore } from "./store";
 import { useApi } from "./use-api";
+import { DeliverySettings } from "./delivery-settings";
 import { ThemePicker } from "./theme";
 import { Badge, Button, Card, Confirm, Empty, ErrorState, Field, Input, Loading, Modal, Notice, PageHeader, Textarea, Toggle } from "./ui";
 
@@ -22,6 +23,7 @@ export function SettingsView() {
         </Card>
         <BusinessForm key={s.business.id} b={s.business} />
         <PaymentChannels enabled={s.business.paymentMethods ?? [...PAYMENT_METHODS]} />
+        {s.business.vertical === "restaurant" && <DeliverySettings key={`d${s.business.id}`} now={s.business.delivery} />}
         <Webhooks />
       </div>
     </>
