@@ -19,6 +19,8 @@ import { Waiter } from "./waiter";
 function useTill() {
   const claim = useRef<(steal: boolean) => void>(() => {});
   useEffect(() => {
+    document.documentElement.setAttribute("data-pos", "");   // started: hides the note in app/pos/page.tsx
+    const note = document.getElementById("pos-stuck"); if (note) note.style.display = "none";
     const e = engine();
     let release = () => {}, dead = false;
     const ask = (steal: boolean, again: boolean) => {

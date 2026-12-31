@@ -18,6 +18,7 @@
     "test:start": "NEXT_DIST_DIR=.next-test npm run build && TEST_TARGET=start npm test",
     "typecheck": "tsc --noEmit"
   },
+  "browserslist": ["chrome 100", "edge 100", "firefox 100", "safari 15.4", "ios_saf 15.4"],
   "dependencies": {
     "framer-motion": "^15.0.3",
     "gsap": "^3.15.1",
