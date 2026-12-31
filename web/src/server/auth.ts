@@ -109,12 +109,34 @@ export type LoginResult = { ok: true; token: string; staff: StaffRow; biz: BizRo
 export async function login(code: string, username: string, pin: string, ip: string | null, now = Date.now(), clockOnly = false): Promise<LoginResult> {
   const customer = byCode(code);
   if (customer && !currentCustomer()) return inCustomer(customer, () => login(code, username, pin, ip, now, clockOnly));
-  const userKey = failureKey(`u:${code.toUpperCase()}|${username.toLowerCase()}`);
+  const userKey = userKeyOf(code, username);
+  return await paced(userKey, ip, now, () => checkPin(customer, code, username, pin, userKey, now, clockOnly)) ?? { ok: false, limited: true, retryAfter: 3 };
+}
+
+const userKeyOf = (code: string, username: string) => failureKey(`u:${code.toUpperCase()}|${username.toLowerCase()}`);
+/** Null: too many PINs are being checked at once from this place. */
+async function paced<T>(userKey: string, ip: string | null, now: number, check: () => Promise<T>): Promise<T | null> {
   const place = `${userKey}|${ip ?? ""}`, busy = checking.get(place) ?? 0;
-  if (busy >= AT_ONCE && failures(userKey, now) + busy >= SLOW_AFTER) return { ok: false, limited: true, retryAfter: 3 };
+  if (busy >= AT_ONCE && failures(userKey, now) + busy >= SLOW_AFTER) return null;
   checking.set(place, busy + 1);
-  try { return await checkPin(customer, code, username, pin, userKey, now, clockOnly); }
+  try { return await check(); }
   finally { const left = checking.get(place)! - 1; if (left > 0) checking.set(place, left); else checking.delete(place); }
+}
+async function wrongPin(userKey: string, now: number) {
+  registry().prepare("DELETE FROM login_failures WHERE at < ?").run(now - WINDOW);
+  registry().prepare("INSERT INTO login_failures (key, at) VALUES (?, ?)").run(userKey, now);
+  if (failures(userKey, now) > SLOW_AFTER) await new Promise((r) => setTimeout(r, SLOW_MS));
+}
+
+/** The PIN of whoever is signed in, asked once more before what must not happen on a screen left open. Slowed down like a sign-in, never locked. */
+export async function confirmPin(a: Auth, pin: string, ip: string | null, now = Date.now()): Promise<"ok" | "wrong" | "busy"> {
+  const userKey = userKeyOf(String(a.biz.code), a.staff.username);
+  return await paced(userKey, ip, now, async () => {
+    const hash = get<{ pinHash: string }>("SELECT pinHash FROM staff WHERE id = ? AND active = 1", a.staff.id)?.pinHash;
+    if (hash && await verifyPin(pin, hash) && get("SELECT 1 FROM staff WHERE id = ? AND active = 1 AND pinHash = ?", a.staff.id, hash)) return "ok" as const;
+    await wrongPin(userKey, now);
+    return "wrong" as const;
+  }) ?? "busy";
 }
 
 async function checkPin(customer: ReturnType<typeof byCode>, code: string, username: string, pin: string, userKey: string, now: number, clockOnly: boolean): Promise<LoginResult> {
@@ -124,9 +146,7 @@ async function checkPin(customer: ReturnType<typeof byCode>, code: string, usern
   const ok = await verifyPin(pin, staff?.pinHash ?? (await (dummy ??= hashPin("00000000")))) && !!staff && !!biz;
   // A PIN reset or deactivation may have completed during scrypt.
   if (!ok || !staff || !biz || !get("SELECT 1 FROM staff WHERE id=? AND businessId=? AND active=1 AND pinHash=? AND username=?", staff.id, biz.id, staff.pinHash, staff.username)) {
-    registry().prepare("DELETE FROM login_failures WHERE at < ?").run(now - WINDOW);
-    registry().prepare("INSERT INTO login_failures (key, at) VALUES (?, ?)").run(userKey, now);
-    if (failures(userKey, now) > SLOW_AFTER) await new Promise((r) => setTimeout(r, SLOW_MS));
+    await wrongPin(userKey, now);
     return { ok: false, limited: false };
   }
   if (blocked()) return { ok: false, limited: false, suspended: true };   // only after correct credentials: never reveals which codes exist

@@ -7,7 +7,7 @@ import { DEFAULT_WHATSAPP, waLink } from "@/lib/store";
 import { StoreProvider, useStore, type Conn } from "./store";
 import { Button, Card, cx, ErrorState, Loading } from "./ui";
 
-type Vis = { restaurant: boolean; kitchen: boolean; till: boolean };
+type Vis = { restaurant: boolean; kitchen: boolean; till: boolean; owner: boolean };
 interface NavItem { group?: string; href: string; label: string; icon: string; show: (v: Vis) => boolean }
 const NAV: NavItem[] = [
   { href: "/home", label: "Home", icon: "M3 11l9-7 9 7M5 9.5V20h5v-6h4v6h5V9.5", show: () => true },
@@ -18,6 +18,7 @@ const NAV: NavItem[] = [
   { href: "/menu", label: "Menu", icon: "M4 6h16M4 12h16M4 18h10", show: (v) => v.till },
   { href: "/tables", label: "Tables", icon: "M4 9h16M6 9v10M18 9v10M3 9l1-4h16l1 4", show: (v) => v.till && v.restaurant },
   { href: "/reports", label: "Reports", icon: "M4 20V10M10 20V4M16 20v-7M22 20H2", show: () => true },
+  { href: "/corrections", label: "Sales correction", icon: "M4 20h4L19 9l-4-4L4 16zM13 7l4 4M12 20h8", show: (v) => v.owner },
   { group: "Business", href: "/statements", label: "Statements", icon: "M6 3h9l4 4v14H6zM9 12h7M9 16h7M9 8h3", show: () => true },
   { href: "/money", label: "Money", icon: "M3 7h18v10H3zM12 14.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM6 10v4M18 10v4", show: () => true },
   { href: "/bank", label: "Bank statement", icon: "M3 10l9-6 9 6M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20h18", show: () => true },
@@ -91,7 +92,7 @@ function Inner({ children }: { children: ReactNode }) {
       <main className="grid min-h-dvh place-items-center"><Loading /></main>
     );
   }
-  const vis = { restaurant: s.business.vertical === "restaurant", kitchen: s.business.modules.includes("kitchen"), till: s.me.role !== "accountant" };
+  const vis = { restaurant: s.business.vertical === "restaurant", kitchen: s.business.modules.includes("kitchen"), till: s.me.role !== "accountant", owner: s.me.role === "owner" };
   const items = NAV.filter((n) => n.show(vis));
 
   const links = (

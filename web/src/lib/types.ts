@@ -61,6 +61,15 @@ export interface ChangeEvent {
 /** Someone tapped Print where no printer can be reached (an iPad). The Android device beside the printers takes it ([device]), and says when it is safely in its queue. */
 export interface PrintAsk { id: string; orderId: string; kind: "order" | "receipt"; staffId: string; at: number; device?: string; queued?: boolean }
 export type PrintKind = PrintAsk["kind"];
+/** One line of the owner's corrections: what a paid bill said before and after, who changed it and why. Never edited or deleted. */
+export interface Correction {
+  id: string; at: number; staffId: string; staffName: string; orderId: string; number: number; receiptNo?: number; day: string;
+  kind: "payments" | "cancel"; reason: string; total: number; /** Given back in cash before the correction. */ change?: number;
+  before: Payment[]; after: Payment[];
+  /** What was asked, so that the same id is never answered for something else. */ ask: string;
+}
+/** One day on the owner's sales correction page. `byMethod` and `gross` are those of the report. */
+export interface CorrectionsDay { day: string; orders: Order[]; gross: number; byMethod: Record<string, number>; unfinished: Record<string, number>; log: Correction[] }
 export interface Snapshot {
   seq: number; serverTime: number; business: Business; staff: Staff[]; categories: Category[];
   products: Product[]; tables: Table[]; orders: Order[];

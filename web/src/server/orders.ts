@@ -213,6 +213,9 @@ export function addPayment(biz: BizRow, staff: StaffRow, orderId: string, b: z.i
     if (dup.businessId !== biz.id || dup.orderId !== orderId) throw conflict("id_conflict", "Payment id already in use");
     return { order: loadOrder(biz.id, orderId)!, created: false };           // replay, even if the order has since been paid
   }
+  // The till's answer got lost and the owner has since corrected the bill (corrections.ts): the payment did arrive.
+  if (!open(o) && get(`SELECT 1 FROM meta m, json_each(m.value, '$.before') p WHERE m.key LIKE 'correction:%' AND json_extract(m.value, '$.orderId') = ?
+    AND json_extract(p.value, '$.id') = ?`, orderId, b.id)) return { order: loadOrder(biz.id, orderId)!, created: false };
   mustBeOpen(o);
   if (!enabledMethods(get("SELECT paymentMethods FROM businesses WHERE id = ?", biz.id)?.paymentMethods).includes(b.method))
     throw conflict("method_disabled", `Payment method ${b.method} is not enabled for this business`);
