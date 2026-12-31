@@ -78,6 +78,9 @@ const both = { en: translator("en"), sw: translator("sw") };
 export function useLang() { return useSyncExternalStore((f) => { subs.add(f); return () => { subs.delete(f); }; }, lang, () => "en" as Lang); }
 export const useT = () => both[useLang()];
 
+/** An order the server has not numbered yet goes by the end of its id, the same on every device. */
+export const tag = (o: Order) => o.number || o.id.slice(-4).toUpperCase();
+
 // ---------- messages ----------
 export const Say = createContext<(text: string, bad?: boolean) => void>(() => {});
 /** Runs a command and says why when it is refused. True when it was accepted. */

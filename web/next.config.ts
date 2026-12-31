@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { RELAY_ZONE } from "./src/lib/relay";
 import { MOVED } from "./src/lib/site";
 
 const prod = process.env.NODE_ENV === "production";
@@ -10,10 +11,10 @@ const pageCsp = [
   "base-uri 'self'", "form-action 'self'", "frame-ancestors 'none'",
 ].join("; ");
 
-// The till shows Google's map. Google's own list: https://developers.google.com/maps/documentation/javascript/content-security-policy
+// The till shows Google's map, and talks to the café's own relay when the internet is down. Google's own list: https://developers.google.com/maps/documentation/javascript/content-security-policy
 const tillCsp = pageCsp.replace("script-src 'self'", "script-src 'self' https://maps.googleapis.com").replace("style-src 'self'", "style-src 'self' https://fonts.googleapis.com")
   .replace("img-src 'self'", "img-src 'self' https://*.googleapis.com https://*.gstatic.com").replace("font-src 'self'", "font-src 'self' https://fonts.gstatic.com")
-  .replace("connect-src 'self'", "connect-src 'self' https://*.googleapis.com https://*.gstatic.com") + "; worker-src 'self' blob:";
+  .replace("connect-src 'self'", `connect-src 'self' https://*.googleapis.com https://*.gstatic.com https://*.${RELAY_ZONE}:*`) + "; worker-src 'self' blob:";
 
 const common = [
   { key: "X-Content-Type-Options", value: "nosniff" },

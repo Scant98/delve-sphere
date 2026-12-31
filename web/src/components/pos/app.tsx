@@ -116,7 +116,7 @@ function Main() {
   useEffect(() => { if (!clear) say(t("link_unsent"), true); }, [clear, say, t]);
   const mine: Module[] = isManager(role) ? b.modules : role in JOB ? b.modules.filter((m) => m === JOB[role as keyof typeof JOB]) : [];
   const now = mine.length === 1 ? mine[0] : mine.find((m) => m === picked);
-  const [tone, text] = v.conn === "offline" ? ["bg-warn", v.pending ? t("conn_offline_pending", v.pending) : t("conn_offline")] : v.conn === "connecting" ? ["bg-signal", t("conn_connecting")] : ["bg-teal-hi", v.pending ? t("conn_syncing", v.pending) : t("conn_live")];
+  const [tone, text] = v.conn === "offline" && v.local === "live" ? ["bg-warn", v.pending ? t("conn_local_pending", v.pending) : t("conn_local")] : v.conn === "offline" ? ["bg-warn", v.pending ? t("conn_offline_pending", v.pending) : t("conn_offline")] : v.conn === "connecting" ? ["bg-signal", t("conn_connecting")] : ["bg-teal-hi", v.pending ? t("conn_syncing", v.pending) : t("conn_live")];
   if (v.paused) return (
     <Stop title="DELVE" text={t("access_paused")}>
       <a href={waLink(DEFAULT_WHATSAPP, "Hello, our DELVE service is paused. How can we turn it on again?")} target="_blank" rel="noopener" className="inline-flex min-h-12 items-center rounded-xl bg-teal px-5 font-semibold text-on-accent">WhatsApp DELVE</a>

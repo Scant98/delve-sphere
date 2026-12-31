@@ -12,6 +12,7 @@ import { useNow } from "../store";
 import { Badge, Button, cx } from "../ui";
 import { Composer, ItemBadge, TotalRows } from "./composer";
 import { Ask, AskText, BIG, Chip, engine, Icon, IconButton, keep, kept, Note, Say, screensOf, useAge, useKept, usePos, useRun, useT, useTitle } from "./kit";
+import { TrailSteps } from "./trail";
 import { toCollect } from "@/lib/pos/delivery";
 import { Deliveries } from "./deliveries";
 import { DiscountBox, PayBox, ReceiptBox, share } from "./pay";
@@ -91,6 +92,7 @@ function Detail({ o, onBack, onPay, paying }: { o: Order; onBack: () => void; on
         <div className="min-w-0 flex-1"><h2 className="text-2xl font-semibold">{title(o, who.table(o))}</h2><p className="truncate text-sm text-signal">{[o.number ? t("order_short", o.number) : t("pending_sync"), o.customerName, who.staff(o)].filter(Boolean).join(" · ")}</p></div>
         <OrderBadge o={o} />
       </div>
+      <TrailSteps o={o} />
       <ul className="divide-y divide-line border-y border-line">
         {o.items.filter((i) => !i.voided).map((i) => (
           <li key={i.id} className="flex min-h-13 items-center gap-2 py-1.5">

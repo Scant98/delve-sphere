@@ -5,6 +5,7 @@ Modular point-of-sale for Tanzania. One server, thin clients, live everywhere.
 | Part | Path | Stack |
 |---|---|---|
 | API + back-office web | `web/` | Next.js 16, SQLite (`node:sqlite`), SSE + signed webhooks |
+| Local relay (orders reach the kitchen without internet) | `relay/` | one Node file, no packages |
 | POS app (waiter / counter / kitchen) | `android/` | Kotlin, Jetpack Compose, Room, OkHttp — offline-first |
 | Contract (read first) | `SPEC.md` | entities, endpoints, money/VAT, sync rules |
 
