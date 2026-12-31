@@ -31,7 +31,7 @@ Rules: every text pair clears WCAG AA 4.5:1 in all four themes; receipts stay bl
 
 ## Typography
 
-System sans (`ui-sans-serif, system-ui, …`) for everything; system mono for receipts and code. Numbers use `tabular-nums`. Money is `TZS 12,500` (grouping commas, no decimals). Hierarchy by size and weight (600 for headings), not colour. Headings use `text-wrap: balance`.
+Onest for everything (`web/src/app/fonts`), with the system sans behind it; system mono only for receipts, whose columns must line up, and for secrets and code. Four weights: 300 for subtitles and descriptions, 400 for text, 500 for controls, 600 for titles and figures. Quiet text (`text-signal`) is light by itself. Numbers use `tabular-nums`. Money is `TZS 12,500` (grouping commas, no decimals). Hierarchy by size and weight (600 for headings), not colour. Headings use `text-wrap: balance`.
 
 ## Shape and spacing
 
@@ -53,7 +53,7 @@ Admin (`/admin`, `/admin/store`): one frame, `components/admin/frame.tsx`, with 
 
 A floor plan seen from straight above, one zone at a time. The workspace is white in every theme (`.white` in `components/white.css` takes the Mist tokens) so the furniture always looks the same; the shell around it follows the theme. Photographs in `public/floor/` exist for round/2, square/4 and long/6, all at the same scale (a chair is 55 cm); any other table is a plain shape with its seats written on it. Names, states and hit areas are screen-size elements on top, never part of the picture. States always pair an icon and a word with the colour. `.fp-metal` is for the one main action in view, `.fp-glass` only for what floats over the floor, and both turn solid for reduced transparency. Selecting a table (service) and `Edit layout` (owner, manager) are separate; nothing in the editor is stored until Save. Landmarks (counter, bar, kitchen, entrance, toilets) are drawn quieter than tables, carry a word, and are shown only where somebody has placed them.
 
-The status counts are the filters: one is on at a time in dark metallic teal, with Show all beside it. The second line on a table can be its status, the time since its check opened, or its bill; the name and the state icon always stay. DELVE does not count seated guests, reservations or cleaning, so none of these is shown. The list has the same records, states and actions, over all areas. While the live stream is lost, a notice says since when and the plates turn dashed. Waiters use the same floor on the till (`components/pos/waiter.tsx`) once a layout is saved: one tap opens the order. Headings are Plus Jakarta Sans, controls Inter, amounts and times JetBrains Mono.
+The status counts are the filters: one is on at a time in dark metallic teal, with Show all beside it. The second line on a table can be its status, the time since its check opened, or its bill; the name and the state icon always stay. DELVE does not count seated guests, reservations or cleaning, so none of these is shown. The list has the same records, states and actions, over all areas. While the live stream is lost, a notice says since when and the plates turn dashed. Waiters use the same floor on the till (`components/pos/waiter.tsx`) once a layout is saved: one tap opens the order.
 
 ## Deliveries (till, `web/src/components/pos/deliveries.tsx`) and the rider's phone (`/rider`)
 
@@ -67,7 +67,7 @@ For owners and managers. Same white workspace. A sticky glass bar holds the cate
 
 ## Sign in and signup (`/login`, `/signup`, `web/src/components/auth/`)
 
-Always white and warm neutrals, whatever the theme. Headings in Plus Jakarta Sans, text in Inter, codes in JetBrains Mono (`src/app/fonts`, only on these pages). `/login` is an opaque white form (40%) beside a photograph (60%). `/signup` is a glass progress bar over a warm wall with an opaque form card, beside the second photograph. Glass (`.auth-glass`) is only for the progress bar and for the frame around a real DELVE screen; forms, messages and main buttons stay solid, and it turns solid without blur support or with reduced transparency. Photographs are real ones supplied by DELVE, named in `lib/auth-photos.ts`; until one is there, its side shows a DELVE screen on the wall.
+Always white and warm neutrals, whatever the theme. Same typeface as everywhere (Onest). `/login` is an opaque white form (40%) beside a photograph (60%). `/signup` is a glass progress bar over a warm wall with an opaque form card, beside the second photograph. Glass (`.auth-glass`) is only for the progress bar and for the frame around a real DELVE screen; forms, messages and main buttons stay solid, and it turns solid without blur support or with reduced transparency. Photographs are real ones supplied by DELVE, named in `lib/auth-photos.ts`; until one is there, its side shows a DELVE screen on the wall.
 
 The steps of `/signup` are the server's own: a key that checks out (Verify), a key used up for a PIN and a session (Account), saved business details (Restaurant). `/activate` leads there. There is no public self-registration: DELVE registers the business and gives the owner a key.
 

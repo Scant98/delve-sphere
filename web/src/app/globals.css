@@ -15,7 +15,7 @@
   --color-crit: #d27979; /* SPEC #C85C5C lightened: AA as text on every surface */
   --color-line: #12403f;
   --color-on-accent: #00181a;
-  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-sans: var(--font-onest), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
@@ -71,6 +71,13 @@ body {
   background: var(--color-abyss);
   color: var(--color-mist);
   font-family: var(--font-sans);
+}
+
+/* Descriptions are light, titles and figures 600. Only the quiet text itself: what can be pressed keeps its weight, and so does any element that names one. */
+@layer base {
+  :is(p, span, div, dt, dd, li, th, td, small, legend, figcaption).text-signal { font-weight: 300; }
+  :is(button, a, label, summary) .text-signal { font-weight: 300; }
+  .text-signal :is(strong, b) { font-weight: 600; }
 }
 
 body {

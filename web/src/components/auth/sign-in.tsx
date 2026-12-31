@@ -18,7 +18,7 @@ function landing(role: Role) {
   return BACK_OFFICE.includes(role) || target === "/pos" ? target : "/my-work";
 }
 
-export function SignIn({ fonts, signedIn, whatsapp }: AuthProps) {
+export function SignIn({ signedIn, whatsapp }: AuthProps) {
   const t = useT(), lang = useLang(), [code, setCode] = useState(""), [username, setUsername] = useState(""), [pin, setPin] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({}), [formErr, setFormErr] = useState<string | null>(null), [busy, setBusy] = useState(false), [me, setMe] = useState<Me | null>(null);
 
@@ -54,11 +54,11 @@ export function SignIn({ fonts, signedIn, whatsapp }: AuthProps) {
   const er = (k: string) => (errors[k] ? t(errors[k]) : undefined);
 
   return (
-    <div lang={lang} className={cx(fonts, "auth white grid min-h-dvh lg:grid-cols-[minmax(25rem,2fr)_3fr]")}>
+    <div lang={lang} className="auth white grid min-h-dvh lg:grid-cols-[minmax(25rem,2fr)_3fr]">
       <main className="flex min-w-0 flex-col px-5 pt-4 pb-6 sm:px-10">
         <header className="flex items-center justify-between gap-3"><Wordmark /><Languages /></header>
         <div className="mx-auto my-auto w-full max-w-sm py-8">
-          <h1 className="text-[1.75rem] leading-tight font-bold">{t("au_in_title")}</h1>
+          <h1 className="text-[1.75rem] leading-tight font-semibold">{t("au_in_title")}</h1>
           <p className="mt-1.5 text-signal">{t("au_in_sub")}</p>
           {me && <div className="mt-5 flex items-center justify-between gap-3 rounded-xl border border-line bg-raised py-2 pr-2 pl-4 text-sm"><p className="min-w-0"><span className="block truncate font-medium">{me.staff.name}</span><span className="block truncate text-signal">{me.business.name}</span></p><Button onClick={() => window.location.replace(landing(me.staff.role))}>{t("au_continue")}</Button></div>}
           <form onSubmit={submit} noValidate method="post" className="mt-6 space-y-4">

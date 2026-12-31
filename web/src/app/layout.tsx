@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
+import { appFont } from "./fonts";
 
 export const metadata: Metadata = {
   title: { default: "DELVE POS", template: "%s · DELVE POS" },
@@ -14,7 +15,7 @@ const THEME_SCRIPT = `try{var t=localStorage.getItem("delve_theme"),d=document.d
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en" className={appFont} suppressHydrationWarning>
       <head><script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} /></head>
       <body>{children}</body>
     </html>

@@ -4,7 +4,6 @@ import "./floor/floor.css";
 import { useEffect, useId, useMemo, useState } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { authFonts } from "@/app/fonts";
 import { MARK_KINDS, type FloorMark, type MarkKind, type Table, type TableShape } from "@/lib/types";
 import { api, errMsg, fmtTime, uuid } from "@/lib/client";
 import { arrange, clashes, findPlace, hold, MARK_SIZE, markToPlaced, nearest, nextName, pieceOf, placedToMark, type Placed } from "@/lib/floor";
@@ -136,7 +135,7 @@ export function TablesView() {
   const TAB = (on: boolean) => cx("inline-flex min-h-11 items-center gap-2 rounded-xl px-4 text-sm font-medium transition-colors", on ? "bg-raised font-semibold text-mist shadow-[inset_0_0_0_1px_var(--color-line)]" : "text-signal hover:text-mist");
 
   return (
-    <div lang={lang} className={cx(authFonts, "fp-page")}>
+    <div lang={lang} className="fp-page">
       <PageHeader
         title={t("fp_title")} sub={`${s.business?.name ?? ""} · ${t("fp_count", tables.length)}`}
         actions={<>

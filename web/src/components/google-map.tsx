@@ -29,8 +29,8 @@ const DAR: Place = { lat: -6.7924, lng: 39.2083 };
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 function icon(g: GMaps, p: Pin) {
   const svg = p.kind === "rider"
-    ? `<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48"><circle cx="24" cy="24" r="22" fill="#007a7d" opacity=".22"/><circle cx="24" cy="24" r="16" fill="#0b4043" stroke="#fff" stroke-width="3"/><text x="24" y="29.5" text-anchor="middle" font-family="Arial" font-weight="700" font-size="15" fill="#fff">${esc(p.label.slice(0, 2))}</text></svg>`
-    : `<svg xmlns="http://www.w3.org/2000/svg" width="48" height="52"><path d="M24 50C24 50 41 33 41 20A17 17 0 1 0 7 20C7 33 24 50 24 50Z" fill="#b1501a" stroke="#fff" stroke-width="3"/><text x="24" y="25" text-anchor="middle" font-family="Arial" font-weight="700" font-size="13" fill="#fff">${esc(p.label.slice(0, 4))}</text></svg>`;
+    ? `<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48"><circle cx="24" cy="24" r="22" fill="#007a7d" opacity=".22"/><circle cx="24" cy="24" r="16" fill="#0b4043" stroke="#fff" stroke-width="3"/><text x="24" y="29.5" text-anchor="middle" font-family="Arial" font-weight="600" font-size="15" fill="#fff">${esc(p.label.slice(0, 2))}</text></svg>`
+    : `<svg xmlns="http://www.w3.org/2000/svg" width="48" height="52"><path d="M24 50C24 50 41 33 41 20A17 17 0 1 0 7 20C7 33 24 50 24 50Z" fill="#b1501a" stroke="#fff" stroke-width="3"/><text x="24" y="25" text-anchor="middle" font-family="Arial" font-weight="600" font-size="13" fill="#fff">${esc(p.label.slice(0, 4))}</text></svg>`;
   return { url: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`, scaledSize: new g.Size(48, p.kind === "rider" ? 48 : 52), anchor: new g.Point(24, p.kind === "rider" ? 24 : 50) };
 }
 
