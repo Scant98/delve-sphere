@@ -333,4 +333,20 @@ DROP TABLE order_items;
 ALTER TABLE order_items_v9 RENAME TO order_items;
 CREATE INDEX order_items_order ON order_items(orderId);
 `,
+  // v10: a business adds its own payment methods, so a payment's method is no longer one of six fixed names. Each added one has its account in the books.
+  `
+CREATE TABLE payments_v10 (
+  id TEXT PRIMARY KEY, orderId TEXT NOT NULL REFERENCES orders(id) ON DELETE CASCADE, businessId TEXT NOT NULL,
+  method TEXT NOT NULL,
+  amount INTEGER NOT NULL CHECK (amount > 0), reference TEXT, staffId TEXT NOT NULL, createdAt INTEGER NOT NULL
+);
+INSERT INTO payments_v10 (id, orderId, businessId, method, amount, reference, staffId, createdAt)
+  SELECT id, orderId, businessId, method, amount, reference, staffId, createdAt FROM payments ORDER BY rowid;
+DROP TABLE payments;
+ALTER TABLE payments_v10 RENAME TO payments;
+CREATE INDEX payments_order ON payments(orderId);
+CREATE INDEX payments_business ON payments(businessId, createdAt);
+ALTER TABLE accounts ADD COLUMN method TEXT;
+CREATE UNIQUE INDEX accounts_method ON accounts(businessId, method) WHERE method IS NOT NULL;
+`,
 ];

@@ -12,7 +12,7 @@ import { ThemePicker } from "../theme";
 import { Button, cx, Loading, Modal, Notice } from "../ui";
 import { Counter } from "./counter";
 import { Kitchen } from "./kitchen";
-import { Ask, BIG, CLAIM, engine, forgetScreens, IconButton, INPUT, keep, kept, Say, screensOf, setLang, useKept, useLang, usePos, useT, windowId } from "./kit";
+import { Ask, BIG, CLAIM, engine, forgetScreens, IconButton, INPUT, keep, kept, Say, screensOf, setLang, useKept, useLang, useMethodName, usePos, useT, windowId } from "./kit";
 import { Waiter } from "./waiter";
 
 /** One window at a time holds the till, so the queue is never sent twice. */
@@ -143,10 +143,10 @@ function Main() {
 }
 /** What the server refused, with the money in it, so nobody throws away a payment without seeing it. */
 function FailedList({ onClose }: { onClose: () => void }) {
-  const t = useT(), v = usePos(), [sure, setSure] = useState<string | null>(null), orders = [...new Set(v.failed.map((x) => x.op.orderId))];
+  const t = useT(), nameOf = useMethodName(), v = usePos(), [sure, setSure] = useState<string | null>(null), orders = [...new Set(v.failed.map((x) => x.op.orderId))];
   const what = (op: Op) => {
     const o = v.orders.find((x) => x.id === op.orderId), of = o?.number ? ` ${t("order_short", o.number)}` : "";
-    const more = op.t === "pay" ? `${t(`method_${op.method}`)} ${formatTzs(op.amount)}${op.reference ? ` (${op.reference})` : ""}` : op.t === "discount" ? formatTzs(op.amount) : "items" in op ? op.items.map((i) => `${i.qty}× ${i.name}`).join(", ") : "";
+    const more = op.t === "pay" ? `${nameOf(op.method)} ${formatTzs(op.amount)}${op.reference ? ` (${op.reference})` : ""}` : op.t === "discount" ? formatTzs(op.amount) : "items" in op ? op.items.map((i) => `${i.qty}× ${i.name}`).join(", ") : "";
     return `${t(`op_${op.t}`)}${of}${more ? `: ${more}` : ""}`;
   };
   return (

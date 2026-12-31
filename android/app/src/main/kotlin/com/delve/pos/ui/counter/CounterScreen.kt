@@ -155,7 +155,7 @@ fun CounterScreen(repo: PosRepository) {
                         val listPane: @Composable (Modifier) -> Unit = { m ->
                             Column(m) {
                                 if (tab == CounterTab.Today) ShareSummaryButton(biz, today, Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp))
-                                OrderList(list, tableNames, staffNames, now, selectedId = if (wide) detailId else null, emptyText = emptyText, onClick = { vm.openDetail(it.id) }, modifier = Modifier.weight(1f).fillMaxWidth())
+                                OrderList(biz, list, tableNames, staffNames, now, selectedId = if (wide) detailId else null, emptyText = emptyText, onClick = { vm.openDetail(it.id) }, modifier = Modifier.weight(1f).fillMaxWidth())
                             }
                         }
                         val detailPane: @Composable (Modifier) -> Unit = { m ->
@@ -211,7 +211,7 @@ private fun ShareSummaryButton(business: Business, today: List<Order>, modifier:
             val s = SummaryStrings(
                 heading = res.getString(R.string.summary_heading), date = res.getString(R.string.summary_date), paidOrders = res.getString(R.string.summary_paid_orders),
                 gross = res.getString(R.string.summary_gross), vat = { rate -> res.getString(R.string.vat_incl, rate) }, discounts = res.getString(R.string.summary_discounts),
-                byMethod = res.getString(R.string.summary_by_method), generated = res.getString(R.string.summary_generated), method = { m -> res.getString(m.labelRes()) },
+                byMethod = res.getString(R.string.summary_by_method), generated = res.getString(R.string.summary_generated), method = { m -> business.methodLabel(m) { res.getString(it) } },
             )
             shareText(ctx, DaySummaryText.build(business, today, System.currentTimeMillis(), s), res.getString(R.string.summary_share_subject, business.name))
         },
@@ -246,17 +246,17 @@ fun orderTitle(o: Order, tableName: String?): String = when (o.type) {
 
 @Composable
 private fun OrderList(
-    list: List<Order>, tableNames: Map<String, String>, staffNames: Map<String, String>, now: Long, selectedId: String?,
+    business: Business, list: List<Order>, tableNames: Map<String, String>, staffNames: Map<String, String>, now: Long, selectedId: String?,
     emptyText: Int, onClick: (Order) -> Unit, modifier: Modifier,
 ) {
     if (list.isEmpty()) { Box(modifier) { EmptyState(stringResource(emptyText)) }; return }
     LazyColumn(modifier, contentPadding = androidx.compose.foundation.layout.PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        items(list, key = { it.id }) { o -> OrderRow(o, tableNames, staffNames[o.staffId] ?: o.staffName, now, o.id == selectedId) { onClick(o) } }
+        items(list, key = { it.id }) { o -> OrderRow(business, o, tableNames, staffNames[o.staffId] ?: o.staffName, now, o.id == selectedId) { onClick(o) } }
     }
 }
 
 @Composable
-private fun OrderRow(o: Order, tableNames: Map<String, String>, waiter: String?, now: Long, selected: Boolean, onClick: () -> Unit) {
+private fun OrderRow(business: Business, o: Order, tableNames: Map<String, String>, waiter: String?, now: Long, selected: Boolean, onClick: () -> Unit) {
     val c = MaterialTheme.colorScheme
     Card(
         onClick = onClick, modifier = Modifier.fillMaxWidth().heightIn(min = 76.dp), shape = MaterialTheme.shapes.medium,
@@ -274,7 +274,7 @@ private fun OrderRow(o: Order, tableNames: Map<String, String>, waiter: String?,
                     if (o.status == OrderStatus.Paid || o.status == OrderStatus.Void) null else elapsedText(now, o.createdAt),
                 ).joinToString(" · ")
                 if (meta.isNotEmpty()) Text(meta, style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant, maxLines = 1)
-                MethodChips(o, Modifier.padding(top = 2.dp), showLabel = false)
+                MethodChips(business, o, Modifier.padding(top = 2.dp), showLabel = false)
             }
             Column(horizontalAlignment = Alignment.End) {
                 Text(Money.format(o.total), style = MaterialTheme.typography.titleLarge)

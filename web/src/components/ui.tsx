@@ -124,7 +124,9 @@ export function Modal({ title, onClose, children, wide, sticky }: { title: strin
     const d = ref.current;
     if (d && !d.open) {
       d.showModal();
-      d.querySelector<HTMLElement>("input:not([readonly]), select, textarea")?.focus();
+      // On an iPad or phone only a finger on the field opens the keyboard. A field focused from here looks ready but has none, and tapping it
+      // again is not a new focus, so it stays shut. There the first tap must be the one that focuses it.
+      if (!matchMedia("(pointer: coarse)").matches) d.querySelector<HTMLElement>("input:not([readonly]), select, textarea")?.focus();
     }
     return () => d?.close();
   }, []);

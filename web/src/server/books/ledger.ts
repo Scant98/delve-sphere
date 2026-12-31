@@ -8,7 +8,7 @@ import { all, get, run } from "../db.ts";
 import { conflict, id, notFound, optText, text, unprocessable } from "../http.ts";
 import { DAY, eatDate, eatDateToMs } from "../time.ts";
 import type { BizRow, StaffRow } from "../auth.ts";
-import { A, METHOD_ACCOUNT, account, accounts, defaultAccounts, natural, seedChart, toAccount, type AccountRow } from "./chart.ts";
+import { A, methodAccount, account, accounts, defaultAccounts, natural, seedChart, toAccount, type AccountRow } from "./chart.ts";
 
 // ---------- dates ----------
 export const MAX_MONEY = 100_000_000_000;
@@ -137,7 +137,7 @@ export function syncSalesDay(businessId: string, day: string, now = Date.now()) 
   const add = (code: string, n: number) => lines.set(code, (lines.get(code) ?? 0) + n);
   let taken = 0, total = 0;
   for (const p of all<{ method: PaymentMethod; s: number }>("SELECT method, SUM(amount) s FROM payments WHERE businessId = ? AND createdAt >= ? AND createdAt < ? GROUP BY method", businessId, a, z)) {
-    add(METHOD_ACCOUNT[p.method], p.s); taken += p.s;
+    add(methodAccount(businessId, p.method), p.s); taken += p.s;
   }
   for (const o of all<{ total: number; discount: number; paid: number; vatRate: number }>(
     "SELECT total, discount, paid, vatRate FROM orders WHERE businessId = ? AND status = 'paid' AND closedAt >= ? AND closedAt < ?", businessId, a, z)) {

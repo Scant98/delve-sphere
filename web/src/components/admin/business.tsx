@@ -2,7 +2,8 @@
 import Link from "next/link";
 import { useState } from "react";
 import { api, errMsg } from "@/lib/client";
-import { formatTzs, METHOD_LABEL } from "@/lib/money";
+import { formatTzs } from "@/lib/money";
+import { methodName, offeredMethods } from "@/lib/pay-methods";
 import { Badge, Button, Card, Confirm, ErrorState, Loading, Notice, PageHeader } from "../ui";
 import { fmtDay, standing, type Detail, type Payment, type StaffRow } from "./account";
 import { ago, TYPE } from "./businesses";
@@ -76,7 +77,7 @@ export function BusinessPage({ id }: { id: string }) {
         <Card>
           <div className="mb-3 flex items-center justify-between gap-3"><h2 className="font-semibold">Details</h2><Button small className="max-md:min-h-11" onClick={() => setPanel("edit")}>Edit</Button></div>
           <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
-            {([["Phone", b.phone], ["Address", b.address], ["TIN", b.tin], ["VAT rate", `${b.vatRatePercent}%`], ["Accepts", b.paymentMethods.map((m) => METHOD_LABEL[m] ?? m).join(", ")]] as const).map(([k, v]) => (
+            {([["Phone", b.phone], ["Address", b.address], ["TIN", b.tin], ["VAT rate", `${b.vatRatePercent}%`], ["Accepts", offeredMethods(b).map((m) => methodName(b, m.id)).join(", ")]] as const).map(([k, v]) => (
               <div key={k} className="contents"><dt className="text-signal">{k}</dt><dd className="min-w-0 break-words">{v || <span className="text-signal">Not given</span>}</dd></div>
             ))}
           </dl>

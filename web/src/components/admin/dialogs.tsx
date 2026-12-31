@@ -1,8 +1,8 @@
 "use client";
 import { useState, type FormEvent } from "react";
 import { api, eatDate, eatStamp, errMsg, uuid } from "@/lib/client";
-import { METHOD_LABEL } from "@/lib/money";
-import { PAYMENT_METHODS, type Vertical } from "@/lib/types";
+import { currentMethods, methodName } from "@/lib/pay-methods";
+import type { Vertical } from "@/lib/types";
 import { Button, Confirm, cx, Field, Input, Loading, Modal, Notice, Select } from "../ui";
 import { addMonths, endOfDay, lapsed, lastPaidDay, periodStart, type Business, type Detail, type Handoff, type StaffRow } from "./account";
 import { usePoll } from "./frame";
@@ -212,7 +212,7 @@ export function EditBusiness({ b, onClose, onDone }: { b: Detail["business"] } &
           <Field label="VAT rate (%)">{(id) => <Input id={id} name="vat" type="number" required min="0" max="30" defaultValue={b.vatRatePercent} />}</Field>
         </div>
         <fieldset><legend className="mb-1 text-sm font-medium">Payments the business accepts</legend><div className="grid gap-x-4 sm:grid-cols-2">
-          {PAYMENT_METHODS.map((m) => <label key={m} className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" name="method" value={m} defaultChecked={b.paymentMethods.includes(m)} className="size-5 accent-teal" /> {METHOD_LABEL[m]}</label>)}
+          {currentMethods(b).map((m) => <label key={m.id} className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" name="method" value={m.id} defaultChecked={m.on} className="size-5 accent-teal" /> {methodName(b, m.id)}</label>)}
         </div></fieldset>
         <div className="flex gap-2"><Button type="submit" variant="primary" busy={busy}>Save</Button><Button onClick={onClose}>Cancel</Button></div>
       </form>

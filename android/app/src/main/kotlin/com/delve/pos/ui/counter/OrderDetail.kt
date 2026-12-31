@@ -94,10 +94,10 @@ fun OrderDetail(
         TotalsBlock(order.totals, business.vatRatePercent)
 
         if (order.payments.isNotEmpty()) {
-            if (order.status != OrderStatus.Paid) MethodChips(order)
+            if (order.status != OrderStatus.Paid) MethodChips(business, order)
             order.payments.forEach {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("${stringResource(it.method.labelRes())}${it.reference?.let { r -> " ($r)" } ?: ""}", color = c.onSurfaceVariant)
+                    Text("${business.methodLabel(it.method) { id -> stringResource(id) }}${it.reference?.let { r -> " ($r)" } ?: ""}", color = c.onSurfaceVariant)
                     Text(Money.format(it.amount), color = c.onSurfaceVariant)
                 }
             }

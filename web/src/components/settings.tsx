@@ -1,10 +1,10 @@
 "use client";
 import { useState, type FormEvent } from "react";
-import { PAYMENT_METHODS, type Business, type PaymentMethod } from "@/lib/types";
-import { METHOD_LABEL } from "@/lib/money";
+import type { Business } from "@/lib/types";
 import { api, asList, errMsg, fmtDateTime } from "@/lib/client";
 import { useStore } from "./store";
 import { useApi } from "./use-api";
+import { PaymentMethods } from "./payment-methods";
 import { ThemePicker } from "./theme";
 import { Badge, Button, Card, Confirm, Empty, ErrorState, Field, Input, Loading, Modal, Notice, PageHeader, Textarea, Toggle } from "./ui";
 
@@ -22,7 +22,7 @@ export function SettingsView() {
         </Card>
         <BusinessForm key={s.business.id} b={s.business} />
         {s.business.vertical === "restaurant" && <KitchenScreen on={s.business.kitchenScreen !== false} owner={s.me?.role === "owner"} />}
-        <PaymentChannels enabled={s.business.paymentMethods ?? [...PAYMENT_METHODS]} />
+        <PaymentMethods b={s.business} />
         <Webhooks />
       </div>
     </>
@@ -92,36 +92,6 @@ function KitchenScreen({ on, owner }: { on: boolean; owner: boolean }) {
         <Toggle checked={!on} disabled={busy || !owner} onChange={(bell) => toggle(!bell)} label="Kitchen bell only" />
       </div>
       {!owner && <p className="mt-2 text-xs text-signal">Only the owner can change this.</p>}
-    </Card>
-  );
-}
-
-/** Which payment methods the counter may take. Saves on toggle; the store updates from the change stream. */
-function PaymentChannels({ enabled }: { enabled: PaymentMethod[] }) {
-  const [busy, setBusy] = useState<PaymentMethod | null>(null);
-  const [err, setErr] = useState<string | null>(null);
-  async function toggle(m: PaymentMethod, on: boolean) {
-    setBusy(m); setErr(null);
-    try { await api("/business", { method: "PATCH", body: { paymentMethods: PAYMENT_METHODS.filter((x) => (x === m ? on : enabled.includes(x))) } }); }
-    catch (e) { setErr(errMsg(e)); }
-    setBusy(null);
-  }
-  return (
-    <Card>
-      <h2 className="text-lg font-semibold">Payment channels</h2>
-      <p className="mb-4 text-sm text-signal">Choose the ways customers can pay. Only these are offered at the counter; past payments keep their method.</p>
-      {err && <div className="mb-3"><Notice tone="crit">{err}</Notice></div>}
-      <ul className="grid gap-2 sm:grid-cols-2">
-        {PAYMENT_METHODS.map((m) => {
-          const on = enabled.includes(m), last = on && enabled.length === 1;
-          return (
-            <li key={m} className="flex min-h-14 items-center justify-between gap-3 rounded-xl border border-line px-3 py-2">
-              <span className="min-w-0"><span className="block truncate text-sm font-medium">{METHOD_LABEL[m]}</span><span className="block text-xs text-signal">{last ? "At least one channel must stay on" : on ? "Offered at the counter" : "Off"}</span></span>
-              <Toggle checked={on} disabled={busy !== null || last} onChange={(v) => toggle(m, v)} label={METHOD_LABEL[m]} />
-            </li>
-          );
-        })}
-      </ul>
     </Card>
   );
 }

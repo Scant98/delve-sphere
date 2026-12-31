@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useEffect, useRef } from "react";
 import type { Attention, HomeTill, HomeView as View } from "@/lib/home";
 import { fmtTime } from "@/lib/client";
-import { formatTzs, METHOD_LABEL } from "@/lib/money";
+import { formatTzs } from "@/lib/money";
+import { methodName } from "@/lib/pay-methods";
 import { useStore } from "./store";
 import { cx, ErrorState, Loading } from "./ui";
 import { useApi } from "./use-api";
@@ -29,6 +30,7 @@ function compare(t: HomeTill, today: string) {
 }
 
 function Today({ t, today }: { t: HomeTill; today: string }) {
+  const { business } = useStore();
   const methods = Object.entries(t.byMethod).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
   return (
     <section aria-labelledby="h-today">
@@ -41,7 +43,7 @@ function Today({ t, today }: { t: HomeTill; today: string }) {
       {methods.length > 0 && (
         <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-sm" aria-label="How people paid">
           {methods.map(([m, v]) => (
-            <li key={m}><span className="text-signal">{METHOD_LABEL[m] ?? m}</span> <span className="tnum text-mist">{formatTzs(v)}</span></li>
+            <li key={m}><span className="text-signal">{methodName(business, m)}</span> <span className="tnum text-mist">{formatTzs(v)}</span></li>
           ))}
         </ul>
       )}

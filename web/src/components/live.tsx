@@ -2,7 +2,8 @@
 import { useMemo } from "react";
 import type { Order, Table } from "@/lib/types";
 import { eatDayStart, fmtAge, fmtTime } from "@/lib/client";
-import { formatTzs, METHOD_LABEL } from "@/lib/money";
+import { formatTzs } from "@/lib/money";
+import { methodName } from "@/lib/pay-methods";
 import { itemCount, MethodBadges, plural, StatusBadge, TYPE_LABEL } from "./order-bits";
 import { orderTableName, staffName, useNow, useStore } from "./store";
 import { Badge, Card, cx, Empty, Loading, PageHeader } from "./ui";
@@ -120,7 +121,7 @@ export function LiveView() {
               return (
                 <li key={o.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl border border-line bg-surface px-4 py-3">
                   <span className="tnum order-1 w-14 font-semibold">#{o.number}</span>
-                  <span className="order-2 flex flex-wrap items-center gap-1 sm:order-4"><MethodBadges order={o} /><StatusBadge status={o.status} /></span>
+                  <span className="order-2 flex flex-wrap items-center gap-1 sm:order-4"><MethodBadges order={o} business={s.business} /><StatusBadge status={o.status} /></span>
                   <span className="tnum order-3 ml-auto font-semibold sm:ml-0">{formatTzs(o.total)}</span>
                   <span className="order-4 basis-full truncate text-sm text-signal sm:order-2 sm:basis-0 sm:flex-1">
                     {table ?? TYPE_LABEL[o.type]} · {staffName(s.staff, o.staffId)} · {plural(itemCount(o), "item")} · {fmtAge(now - o.createdAt)}
@@ -138,7 +139,7 @@ export function LiveView() {
           <>
             <ul className="mb-3 flex flex-wrap gap-2">
               {view.byMethod.map(([m, v]) => (
-                <li key={m} className="rounded-xl border border-line bg-surface px-3 py-2 text-sm"><span className="text-signal">{METHOD_LABEL[m] ?? m}</span> <span className="tnum ml-1 font-semibold">{formatTzs(v)}</span></li>
+                <li key={m} className="rounded-xl border border-line bg-surface px-3 py-2 text-sm"><span className="text-signal">{methodName(s.business, m)}</span> <span className="tnum ml-1 font-semibold">{formatTzs(v)}</span></li>
               ))}
             </ul>
             <ul className="space-y-2">
@@ -146,7 +147,7 @@ export function LiveView() {
                 <li key={o.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl border border-line bg-surface px-4 py-3">
                   <span className="tnum w-14 font-semibold">#{o.number}</span>
                   <span className="min-w-0 flex-1 truncate text-sm text-signal">{orderTableName(s.tables, o) ?? TYPE_LABEL[o.type]} · {staffName(s.staff, o.staffId)} · {fmtTime(o.closedAt ?? o.updatedAt)}</span>
-                  <MethodBadges order={o} />
+                  <MethodBadges order={o} business={s.business} />
                   <span className="tnum font-semibold">{formatTzs(o.total)}</span>
                 </li>
               ))}

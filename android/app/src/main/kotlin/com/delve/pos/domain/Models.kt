@@ -53,13 +53,22 @@ object RoleSerializer : KSerializer<Role> {
 
     fun isForwardOf(other: ItemStatus) = ordinal > other.ordinal
 }
-@Serializable enum class PaymentMethod(val id: String) {
-    @SerialName("cash") Cash("cash"), @SerialName("mpesa") MPesa("mpesa"), @SerialName("tigopesa") TigoPesa("tigopesa"),
-    @SerialName("airtelmoney") AirtelMoney("airtelmoney"), @SerialName("halopesa") HaloPesa("halopesa"), @SerialName("card") Card("card");
-
-    /** Non-cash methods carry a `reference` (transaction id typed by the cashier) and may not exceed the balance. */
+/** A payment method by its id: a standard one, or one the business added ([Business.payMethods] has its name). Any id decodes, so an order never fails to open. */
+@Serializable @JvmInline value class PaymentMethod(val id: String) {
+    /** Only cash may exceed the balance (change). */
     val isCash get() = this == Cash
+
+    companion object {
+        val Cash = PaymentMethod("cash"); val MPesa = PaymentMethod("mpesa"); val TigoPesa = PaymentMethod("tigopesa")
+        val AirtelMoney = PaymentMethod("airtelmoney"); val HaloPesa = PaymentMethod("halopesa"); val Card = PaymentMethod("card")
+        /** The standard methods in their stable order. */
+        val entries = listOf(Cash, MPesa, TigoPesa, AirtelMoney, HaloPesa, Card)
+    }
 }
+/** One line of the owner's payment settings. [name] null = the standard name; [removed] = kept only so past payments keep their name. */
+@Serializable data class PayMethod(
+    val id: String, val name: String? = null, val needsRef: Boolean = true, val on: Boolean = true, val removed: Boolean = false,
+)
 
 @Serializable
 data class Business(
@@ -71,10 +80,18 @@ data class Business(
     val paymentMethods: List<String> = emptyList(),
     /** Owner's choice: false = kitchen bell only (no kitchen screen; the waiter marks food served). Missing on older servers = true. */
     val kitchenScreen: Boolean = true,
+    /** Every payment method with the business's name for it and its rules. Empty on older servers. */
+    val payMethods: List<PayMethod> = emptyList(),
 ) {
-    /** Methods the pay sheet offers. Absent/empty (older server) or nothing recognisable = all of them. */
+    /** What the business calls [m]; null = it kept the standard name. */
+    fun nameOf(m: PaymentMethod): String? = payMethods.firstOrNull { it.id == m.id }?.name
+    /** True when the cashier must type the transaction id for [m]. */
+    fun asksReference(m: PaymentMethod): Boolean = !m.isCash && payMethods.firstOrNull { it.id == m.id }?.needsRef ?: true
+
+    /** Methods the pay sheet offers. Without [payMethods] (older server): the standard ones in [paymentMethods], and all of them when that is empty too. */
     val enabledMethods: List<PaymentMethod>
-        get() = paymentMethods.mapNotNull { id -> PaymentMethod.entries.firstOrNull { it.id == id } }.distinct().ifEmpty { PaymentMethod.entries }
+        get() = if (payMethods.isNotEmpty()) payMethods.filter { it.on && !it.removed }.map { PaymentMethod(it.id) }.ifEmpty { PaymentMethod.entries }
+        else paymentMethods.mapNotNull { id -> PaymentMethod.entries.firstOrNull { it.id == id } }.distinct().ifEmpty { PaymentMethod.entries }
 }
 
 @Serializable data class Staff(val id: String, val name: String, val username: String, val role: Role, val active: Boolean = true)

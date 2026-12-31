@@ -24,15 +24,17 @@ Layout: `web/` (Next.js: API + back-office) · `android/` (Kotlin app).
 - Prices are **VAT-inclusive**. `vat = floor((2*total*rate + (100+rate)) / (2*(100+rate)))` (round half up, integers only), `net = total - vat`. `rate = business.vatRatePercent` (0 ⇒ vat 0).
 - Test vectors (rate 18): total 11800→vat 1800 · 1000→153 · 5500→839 · 2500→381 · 0→0 · 1→0 · 3→0 · 4→1 (rate 0: always 0).
 - `paid = Σ payments.amount`; `balance = max(0, total - paid)`; `change = max(0, paid - total)`.
-- Payment methods (stable ids): `cash`, `mpesa`, `tigopesa` (label "Tigo Pesa / Mixx by Yas"), `airtelmoney`, `halopesa`, `card`. Mobile money/card `reference` = transaction id typed by the cashier (no provider integration in v1). Non-cash `amount` must be ≤ remaining balance (409 `overpay`); cash may exceed (change).
+- Standard payment methods (stable ids): `cash`, `mpesa`, `tigopesa` (label "Tigo Pesa / Mixx by Yas"), `airtelmoney`, `halopesa`, `card`. Mobile money/card `reference` = transaction id typed by the cashier (no provider integration in v1). Non-cash `amount` must be ≤ remaining balance (409 `overpay`); cash may exceed (change).
 - **Payment channels per business:** `business.paymentMethods` = the enabled methods in display order (default: all six; never empty). Clients offer only these; the server rejects a payment with a disabled method (409 `method_disabled`). Disabling a method never hides it on existing payments. Every paid order shows its mode(s) of payment wherever it is listed (order lists, order detail, receipt, reports).
+- **The business's own methods:** an owner or manager renames any method, adds others (id = a uuid), and chooses per method whether the cashier must type a transaction id (never for cash). `business.payMethods` lists every method with its name and rules; clients show `name`, else the standard name in their language, else the id. Standard methods can be switched off, not removed. A removed one stays in the list with `removed: true`, so past payments keep their name. Only `cash` may exceed the balance. Each added method has its own cash account in the books (§11), opened on the next free code from 1035.
 
 ## 4. Entities
 ```
 Business   { id, code, name, vertical: "restaurant"|"retail", currency:"TZS", timezone:"Africa/Dar_es_Salaam",
              vatRatePercent: int(0..30, default 18), tin?, vrn?, address?, phone?, receiptFooter?,
              modules: ("waiter"|"counter"|"kitchen")[],  // derived from vertical, read-only
-             paymentMethods: PaymentMethod[]             // enabled channels (§3) }
+             paymentMethods: PaymentMethod[]             // enabled channels (§3)
+             payMethods: {id, name?, needsRef, on, removed?}[]   // all of them, with names and rules (§3) }
 Staff      { id, name, username, role: "owner"|"manager"|"accountant"|"cashier"|"waiter"|"kitchen", active }   // pin never returned
 Category   { id, name, sort }
 Product    { id, categoryId, name, price, available, needsPrep }   // needsPrep=false (drinks, packaged) skips kitchen
@@ -63,7 +65,9 @@ Payment    { id, method, amount, reference?, staffId, createdAt }
   Clients apply `upserted` by replacing the entity with `data`, `deleted` by removing it. Events are emitted **in the same transaction** as the mutation; the in-process hub is notified after commit.
 **Catalog** [manager+] (upsert by client id; `DELETE` = archive → `*.deleted` event, never hard-deletes things referenced by orders)
 - `PUT /categories/:id` · `DELETE /categories/:id` · `PUT /products/:id` · `DELETE /products/:id` · `PUT /tables/:id` · `DELETE /tables/:id` · `PUT /staff/:id` (`pin` optional on update, required on create) · `DELETE /staff/:id` (deactivate, revoke sessions; cannot delete self or last owner)
-- `PATCH /business` [owner/manager] `{name?, tin?, vrn?, address?, phone?, receiptFooter?, vatRatePercent?, paymentMethods?: PaymentMethod[] (1..6, unique)}`
+- `PATCH /business` [owner/manager] `{name?, tin?, vrn?, address?, phone?, receiptFooter?, vatRatePercent?, paymentMethods?: PaymentMethod[] (which ones are on; known ids, at least one, unique)}`
+- `PUT /business/payment-methods/:id` [owner/manager] `{name?, needsRef?, on?}` → the business; a standard id, or a uuid to add one (201; `name` required). What is left out stays; `name: null` or `""` puts a standard name back. 409 `name_taken`, `last_method`, `too_many_methods` (30).
+- `DELETE /business/payment-methods/:id` [owner/manager] added ones only (409 `standard_method`)
 **Orders** (all return the full `Order`; every mutation is atomic and emits an `order.upserted` event with the `action`)
 - `POST /orders {id, type, tableId?, customerName?, note?, items:[{id, productId, qty, note?, unitPrice?}]}` → 201 (200 if id exists) [waiter, cashier, manager, owner]. Validates type/table against the vertical; `dine_in` requires `tableId`.
 - An item may carry `unitPrice`, the price the customer was told: 409 `price_changed` when it is no longer the menu price (the web till sends it).
@@ -86,7 +90,7 @@ Payment    { id, method, amount, reference?, staffId, createdAt }
 **Platform admin** (DELVE staff, not tenants; all under `/admin`, cookie `delve_admin` — httpOnly, SameSite=Strict, 12 h, random 32-byte token stored hashed in `admin_sessions`; same-origin check on writes)
 - Enabled only when env `ADMIN_KEY` is set (else 403). `POST /admin/login {key}` (constant-time compare; 20 failures / 15 min → 429) · `POST /admin/logout`.
 - `GET /admin/overview` → `{serverTime, unavailable, totals:{businesses, suspended, staff, online}, businesses:[{id, code, name, vertical, mode, status, suspended, blocked, expiresAt, graceUntil, createdAt, staff, online, lastActivityAt?}]}` (`lastActivityAt` = staff last seen). **Sales are private to the business: no admin endpoint returns orders, totals, takings or order activity.**
-- `GET /admin/businesses/:id` → `{business (overview row + tin?, phone?, address?, vatRatePercent, paymentMethods), staff:[{id, name, username, role, active, lastSeenAt?, online}], payments:[{id, at, amount, paidUntil, note}] (what the business paid DELVE)}`.
+- `GET /admin/businesses/:id` → `{business (overview row + tin?, phone?, address?, vatRatePercent, paymentMethods, payMethods), staff:[{id, name, username, role, active, lastSeenAt?, online}], payments:[{id, at, amount, paidUntil, note}] (what the business paid DELVE)}`.
 - `POST /admin/businesses` = same body/result as `POST /businesses` without the provision key · `PATCH /admin/businesses/:id {suspended?, expiresAt?, mode?}` · `POST /admin/businesses/:id/payments {id, amount, paidUntil, note?, resume?}` (moves `expiresAt`; idempotent by `id`; `resume` lifts a manual suspension) · `DELETE /admin/businesses/:id/payments/:payment` · `POST /admin/businesses/:id/staff/:staffId/pin {pin}` (support reset; revokes that staff's sessions).
 - **Suspended business:** login → 403 `suspended`; existing sessions are rejected with 403 `suspended` on every route (SSE streams end at the next heartbeat). Data is kept; un-suspending restores access.
 - `online` = staff seen in the last 2 minutes. `staff.lastSeenAt` is touched on authenticated requests and SSE heartbeats, at most once a minute; never exposed to tenants.

@@ -1,7 +1,9 @@
 "use client";
 import { useEffect, useState } from "react";
 import { downloadCsv, eatDate, eatDateToMs } from "@/lib/client";
-import { formatTzs, METHOD_LABEL } from "@/lib/money";
+import { formatTzs } from "@/lib/money";
+import { methodName } from "@/lib/pay-methods";
+import { useStore } from "./store";
 import { useApi } from "./use-api";
 import { Button, Card, cx, Empty, ErrorState, Field, Input, Loading, PageHeader } from "./ui";
 
@@ -24,6 +26,7 @@ function Bar({ label, value, max, text }: { label: string; value: number; max: n
 }
 
 export function ReportsView() {
+  const { business } = useStore();
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const range = (days: number) => { const t = Date.now(); setFrom(eatDate(t - (days - 1) * DAY)); setTo(eatDate(t)); };
@@ -39,7 +42,7 @@ export function ReportsView() {
       ["DELVE POS sales report", `${from} to ${to}`, "Paid orders only; amounts in TZS"], [],
       ["Summary"], ["Orders", data.orders], ["Gross (after discounts)", data.gross], ["VAT", data.vat], ["Net", data.net], ["Discounts", data.discounts], [],
       ["By day"], ["Date", "Orders", "Gross"], ...fillDays(data.byDay, from, to).map((d) => [d.date, d.orders, d.gross]), [],
-      ["By payment method"], ["Method", "Amount", "Share %"], ...methodRows(data).map(([m, v]) => [METHOD_LABEL[m] ?? m, v, pct(v)]), [],
+      ["By payment method"], ["Method", "Amount", "Share %"], ...methodRows(data).map(([m, v]) => [methodName(business, m), v, pct(v)]), [],
       ["Top products"], ["Product", "Qty", "Sales"], ...data.topProducts.map((p) => [p.name, p.qty, p.amount]), [],
       ["By staff"], ["Staff", "Orders", "Gross"], ...data.byStaff.map((x) => [x.name, x.orders, x.gross]),
     ]);
@@ -74,7 +77,7 @@ export function ReportsView() {
               <Card>
                 <h2 className="mb-3 font-semibold">By payment method</h2>
                 <ul className="space-y-3">
-                  {methodRows(data).map(([m, v]) => <Bar key={m} label={METHOD_LABEL[m] ?? m} value={v} max={data.gross} text={`${formatTzs(v)} · ${data.gross ? Math.round((v / data.gross) * 100) : 0}%`} />)}
+                  {methodRows(data).map(([m, v]) => <Bar key={m} label={methodName(business, m)} value={v} max={data.gross} text={`${formatTzs(v)} · ${data.gross ? Math.round((v / data.gross) * 100) : 0}%`} />)}
                 </ul>
                 <p className="mt-3 text-xs text-signal">Change is handed back in cash, so it is taken off the cash figure.</p>
               </Card>

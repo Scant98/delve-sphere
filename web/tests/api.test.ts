@@ -855,6 +855,60 @@ describe("payment channels (business.paymentMethods)", () => {
     ok(await api.patch("/business", A.owner, { paymentMethods: ALL }));
   });
 
+  it("a business renames a method and adds its own: offered, paid with, named on the receipt and in the reports, kept after removal", async () => {
+    const url = (id: string) => `/business/payment-methods/${id}`, find = (b: any, id: string) => b.payMethods.find((m: any) => m.id === id);
+    const lipa = uuid(), day = new Date(Date.now() + 3 * 3600_000).toISOString().slice(0, 10);
+    // who may, and what is refused
+    err(await api.put(url(lipa), A.cashier, { name: "CRDB Lipa" }), 403, "forbidden");
+    err(await api.put(url("bitcoin"), A.owner, { name: "Bitcoin" }), 400, "invalid");
+    err(await api.put(url(lipa), A.owner, { name: "  " }), 422, "invalid");
+    err(await api.put(url(lipa), A.owner, { name: "x".repeat(41) }), 400, "invalid");
+    err(await api.put(url(lipa), A.owner, { name: "m-pesa" }), 409, "name_taken");
+    // add; the same request again changes nothing
+    const since = (await api.get("/snapshot", A.owner)).body.seq;
+    const made = await api.put(url(lipa), A.manager, { name: "CRDB Lipa" });
+    ok(made, 201); assert.deepEqual(find(made.body, lipa), { id: lipa, name: "CRDB Lipa", needsRef: true, on: true });
+    assert.deepEqual(made.body.paymentMethods, [...ALL, lipa]);
+    const again = await api.put(url(lipa), A.manager, { name: "CRDB Lipa" });
+    ok(again); assert.equal(again.body.payMethods.length, 7);
+    const ev = (await api.get(`/events?since=${since}&format=json`, A.cashier)).body.events.find((e: any) => e.type === "business.upserted");
+    assert.equal(find(ev.data, lipa).name, "CRDB Lipa");
+    // rename a standard one, and back; one field at a time leaves the rest alone
+    ok(await api.put(url("tigopesa"), A.owner, { name: "Mixx" }));
+    const plain = await api.put(url("tigopesa"), A.owner, { needsRef: false });
+    ok(plain); assert.deepEqual(find(plain.body, "tigopesa"), { id: "tigopesa", name: "Mixx", needsRef: false, on: true });
+    err(await api.put(url(lipa), A.owner, { name: "MIXX" }), 409, "name_taken");
+    const back = await api.put(url("tigopesa"), A.owner, { name: "", needsRef: true });
+    ok(back); assert.deepEqual(find(back.body, "tigopesa"), { id: "tigopesa", needsRef: true, on: true });
+    const cash = await api.put(url("cash"), A.owner, { needsRef: true });
+    ok(cash); assert.equal(find(cash.body, "cash").needsRef, false);
+    // take money with it: no change is given, and another business does not know it
+    const o = await newOrder(api, A, A.waiter, [item(A, "Soda")]);
+    err(await pay(A.cashier, o.id, { method: lipa, amount: 9000, reference: "C1" }), 409, "overpay");
+    ok(await pay(A.cashier, o.id, { method: lipa, amount: 1500, reference: "C1" }), 201);
+    const ob = await newOrder(api, B, B.waiter, [item(B, "Soda")]);
+    err(await pay(B.cashier, ob.id, { method: lipa, amount: 1500 }), 409, "method_disabled");
+    err(await api.patch("/business", B.owner, { paymentMethods: ["cash", lipa] }), 400, "invalid");
+    // removed: off the till, but its past stays readable
+    ok(await api.del(url(lipa), A.owner)); ok(await api.del(url(lipa), A.owner));
+    const gone = (await api.get("/me", A.owner)).body.business;
+    assert.deepEqual(gone.paymentMethods, ALL); assert.equal(find(gone, lipa).removed, true); assert.equal(find(gone, lipa).name, "CRDB Lipa");
+    err(await api.patch("/business", A.owner, { paymentMethods: ["cash", lipa] }), 400, "invalid");
+    const o2 = await newOrder(api, A, A.waiter, [item(A, "Soda")]);
+    err(await pay(A.cashier, o2.id, { method: lipa, amount: 1500 }), 409, "method_disabled");
+    assert.equal((await api.get(`/orders/${o.id}/receipt`, A.owner)).body.payments[0].methodName, "CRDB Lipa");
+    assert.deepEqual((await api.get(`/orders?method=${lipa}`, A.owner)).body.map((x: any) => x.id), [o.id]);
+    assert.equal((await api.get(`/reports/summary?from=${day}&to=${day}`, A.owner)).body.byMethod[lipa], 1500);
+    // its name is free again; standard ones are switched off, not removed; the last one stays on
+    const next = uuid();
+    ok(await api.put(url(next), A.owner, { name: "CRDB Lipa" }), 201); ok(await api.del(url(next), A.owner));
+    err(await api.del(url("card"), A.owner), 409, "standard_method"); err(await api.del(url(uuid()), A.owner), 404, "not_found");
+    ok(await api.patch("/business", A.owner, { paymentMethods: ["cash"] }));
+    err(await api.put(url("cash"), A.owner, { on: false }), 409, "last_method");
+    const all = await api.patch("/business", A.owner, { paymentMethods: ALL });
+    ok(all); assert.deepEqual(all.body.paymentMethods, ALL);
+  });
+
   it("GET /orders?method= lists orders having a payment by that method, per tenant; invalid id → 422", async () => {
     const o = await newOrder(api, A, A.waiter, [item(A, "Soda")]);
     ok(await pay(A.cashier, o.id, { method: "halopesa", amount: 1500, reference: "HP9" }), 201);

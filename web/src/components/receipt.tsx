@@ -1,7 +1,7 @@
 "use client";
 import { use } from "react";
 import { receiptNo, fmtDateTime } from "@/lib/client";
-import { formatTzs, METHOD_LABEL } from "@/lib/money";
+import { formatTzs } from "@/lib/money";
 import type { Receipt } from "@/lib/types";
 import { useApi } from "./use-api";
 import { Button, ErrorState, Loading } from "./ui";
@@ -54,7 +54,7 @@ export function ReceiptView({ params }: { params: Promise<{ orderId: string }> }
         <Row l={`VAT ${r.vatRatePercent}% (incl.)`} r={formatTzs(r.vat)} />
         <Row l="TOTAL" r={formatTzs(r.total)} bold />
         <Rule />
-        {r.payments.map((p) => <Row key={p.id} l={`${METHOD_LABEL[p.method] ?? p.method}${p.reference ? ` ${p.reference}` : ""}`} r={formatTzs(p.amount)} />)}
+        {r.payments.map((p) => <Row key={p.id} l={`${p.methodName}${p.reference ? ` ${p.reference}` : ""}`} r={formatTzs(p.amount)} />)}
         {r.change > 0 && <Row l="Change" r={formatTzs(r.change)} />}
         <Rule />
         {r.business.receiptFooter && <p className="whitespace-pre-line text-center">{r.business.receiptFooter}</p>}

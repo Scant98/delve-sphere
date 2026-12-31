@@ -10,7 +10,7 @@ sealed interface PayCheck {
     data class Invalid(val error: PayError) : PayCheck
 }
 
-/** Pure payment entry rules (SPEC section 3): non-cash <= balance and needs a reference; cash may exceed the balance (change). */
+/** Pure payment entry rules (SPEC section 3): non-cash <= balance and needs a reference unless the business does not ask for one; cash may exceed the balance (change). */
 object PayMath {
     const val MAX_DIGITS = 9
     val QUICK_CASH = listOf(1_000L, 2_000L, 5_000L, 10_000L, 20_000L)
@@ -25,10 +25,10 @@ object PayMath {
 
     fun backspace(text: String): String = text.dropLast(1)
 
-    fun check(method: PaymentMethod, amount: Long, reference: String, balance: Long): PayCheck = when {
+    fun check(method: PaymentMethod, amount: Long, reference: String, balance: Long, needsRef: Boolean = !method.isCash): PayCheck = when {
         amount <= 0 -> PayCheck.Invalid(PayError.AmountRequired)
         !method.isCash && amount > balance -> PayCheck.Invalid(PayError.Overpay)
-        !method.isCash && reference.isBlank() -> PayCheck.Invalid(PayError.ReferenceRequired)
+        needsRef && reference.isBlank() -> PayCheck.Invalid(PayError.ReferenceRequired)
         else -> PayCheck.Valid(amount, change = maxOf(0L, amount - balance), remaining = maxOf(0L, balance - amount))
     }
 

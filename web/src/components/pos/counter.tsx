@@ -10,7 +10,7 @@ import { MethodBadges } from "../order-bits";
 import { useNow } from "../store";
 import { Badge, Button, cx } from "../ui";
 import { Composer, ItemBadge, TotalRows } from "./composer";
-import { Ask, AskText, BIG, Chip, engine, Icon, IconButton, Note, Say, useAge, useKept, usePos, useRun, useT, useTitle } from "./kit";
+import { Ask, AskText, BIG, Chip, engine, Icon, IconButton, Note, Say, useAge, useKept, useMethodName, usePos, useRun, useT, useTitle } from "./kit";
 import { DiscountBox, PayBox, ReceiptBox, share } from "./pay";
 import { AddItems } from "./add-items";
 
@@ -68,7 +68,7 @@ function Row({ o, now, on, onClick }: { o: Order; now: number; on: boolean; onCl
         <span className="min-w-0 space-y-0.5">
           <span className="flex flex-wrap items-center gap-2 text-lg font-semibold">{title(o, who.table(o))}<OrderBadge o={o} /></span>
           <span className="block truncate text-sm text-signal">{[o.number ? t("order_short", o.number) : t("pending_sync"), o.customerName, who.staff(o), live && age(now - o.createdAt)].filter(Boolean).join(" · ")}</span>
-          <MethodBadges order={o} />
+          <MethodBadges order={o} business={usePos().business} />
         </span>
         <span className="text-right"><span className="tnum block text-lg font-semibold whitespace-nowrap">{formatTzs(o.total)}</span>{live && o.paid > 0 && <span className="tnum text-xs text-warn">{t("balance_short", formatTzs(balanceOf(o)))}</span>}</span>
       </button>
@@ -78,7 +78,7 @@ function Row({ o, now, on, onClick }: { o: Order; now: number; on: boolean; onCl
 const OrderBadge = ({ o }: { o: Order }) => { const t = useT(); return <Badge tone={TONE[o.status]}>{t(o.status === "billing" ? "table_billing" : `status_${o.status}`)}</Badge>; };
 
 function Detail({ o, onBack, onPay, paying }: { o: Order; onBack: () => void; onPay: () => void; paying: boolean }) {
-  const t = useT(), v = usePos(), run = useRun(), title = useTitle(), who = useNames(), e = engine(), role = v.me!.role;
+  const t = useT(), v = usePos(), run = useRun(), title = useTitle(), nameOf = useMethodName(), who = useNames(), e = engine(), role = v.me!.role;
   const [ask, setAsk] = useState<"discount" | "void" | null>(null), [item, setItem] = useState<OrderItem | null>(null), [adding, setAdding] = useState(false);
   const live = o.status === "open" || o.status === "billing", clean = live && !o.payments.length;
   return (
@@ -100,7 +100,7 @@ function Detail({ o, onBack, onPay, paying }: { o: Order; onBack: () => void; on
       {live && canPay(role) && <Button className="min-h-12 w-full" onClick={() => setAdding(true)}>{t("action_add_item")}</Button>}
       {adding && <AddItems o={o} onClose={() => setAdding(false)} />}
       <TotalRows o={o} />
-      {o.payments.map((p) => <p key={p.id} className="flex justify-between gap-3 text-sm text-signal"><span>{t(`method_${p.method}`)}{p.reference && ` (${p.reference})`}</span><span className="tnum">{formatTzs(p.amount)}</span></p>)}
+      {o.payments.map((p) => <p key={p.id} className="flex justify-between gap-3 text-sm text-signal"><span>{nameOf(p.method)}{p.reference && ` (${p.reference})`}</span><span className="tnum">{formatTzs(p.amount)}</span></p>)}
       {live && <>
         {o.paid > 0 && <p className="flex justify-between font-semibold text-warn"><span>{t("pay_balance_due")}</span><span className="tnum">{formatTzs(balanceOf(o))}</span></p>}
         {canPay(role) && <Button variant="primary" className={BIG} disabled={o.total <= 0} onClick={onPay}>{t("action_pay", formatTzs(balanceOf(o)))}</Button>}

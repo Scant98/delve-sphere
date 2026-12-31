@@ -6,6 +6,7 @@ import { Rejected } from "@/lib/pos/ops";
 import { hasText, translator, type Lang } from "@/lib/pos/text";
 import { uuid } from "@/lib/client";
 import type { Order } from "@/lib/types";
+import { methodName } from "@/lib/pay-methods";
 import { Button, cx, Modal } from "../ui";
 
 // Each call goes to the real storage. Where it is blocked or full, saving throws and the engine refuses the command: a sale kept only in memory would vanish.
@@ -101,5 +102,7 @@ export function AskText({ title, label, start = "", action, required, max = 200,
 }
 export const INPUT = "w-full min-h-12 rounded-xl border border-line bg-abyss px-3 text-base text-mist placeholder:text-signal/70 focus:border-teal";
 
+/** What this business calls a payment method; the standard names follow the till's language. */
+export const useMethodName = () => { const t = useT(), b = usePos().business; return (id: string) => methodName(b, id, (x) => t(`method_${x}`)); };
 export const useTitle = () => { const t = useT(); return (o: Order, table?: string) => (o.type === "dine_in" ? t("table_title", table ?? "?") : t(o.type === "takeaway" ? "takeaway" : "counter_sale")); };
 export const useAge = () => { const t = useT(); return (ms: number) => { const m = Math.max(0, Math.floor(ms / 60_000)); return m < 1 ? t("elapsed_now") : m < 60 ? t("elapsed_min", m) : t("elapsed_h_min", Math.floor(m / 60), m % 60); }; };

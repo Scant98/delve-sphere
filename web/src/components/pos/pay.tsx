@@ -4,9 +4,10 @@ import { createPortal } from "react-dom";
 import { formatTzs } from "@/lib/money";
 import { balanceOf, canPay, changeOf } from "@/lib/pos/ops";
 import { receiptText } from "@/lib/pos/receipt";
-import { PAYMENT_METHODS, type Order, type PaymentMethod } from "@/lib/types";
+import { offeredMethods } from "@/lib/pay-methods";
+import type { Order } from "@/lib/types";
 import { Badge, Button, cx, Modal } from "../ui";
-import { BIG, Chip, engine, Icon, INPUT, Say, usePos, useRun, useT, useTitle } from "./kit";
+import { BIG, Chip, engine, Icon, INPUT, Say, usePos, useMethodName, useRun, useT, useTitle } from "./kit";
 import { AddItems } from "./add-items";
 
 const QUICK = [1000, 2000, 5000, 10_000, 20_000], KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "00", "0", "⌫"], digits = (s: string) => s.replace(/\D/g, "").replace(/^0+/, "").slice(0, 9);
@@ -53,11 +54,11 @@ export function PayBox({ o, onClose }: { o: Order; onClose: () => void }) {
 }
 
 function PayForm({ o, onClose, onAdd }: { o: Order; onClose: () => void; onAdd: () => void }) {
-  const t = useT(), v = usePos(), run = useRun(), left = balanceOf(o), methods = v.business!.paymentMethods.length ? v.business!.paymentMethods : [...PAYMENT_METHODS];
-  const [chosen, setMethod] = useState<PaymentMethod>(methods[0]), [text, setText] = useState(o.payments.length ? "" : String(left || "")), [ref, setRef] = useState(""), [off, setOff] = useState(false), [fresh, setFresh] = useState(true);
-  const method = methods.includes(chosen) ? chosen : methods[0], cash = method === "cash", amount = Number(text || 0);
+  const t = useT(), v = usePos(), run = useRun(), left = balanceOf(o), methods = offeredMethods(v.business), nameOf = useMethodName();
+  const [chosen, setMethod] = useState(methods[0].id), [text, setText] = useState(o.payments.length ? "" : String(left || "")), [ref, setRef] = useState(""), [off, setOff] = useState(false), [fresh, setFresh] = useState(true);
+  const { id: method, needsRef } = methods.find((m) => m.id === chosen) ?? methods[0], cash = method === "cash", amount = Number(text || 0);
   // After a part payment the amount starts empty: a second tap on the button must never take the rest.
-  const over = !cash && amount > left, ready = amount > 0 && !over && (cash || !!ref.trim());
+  const over = !cash && amount > left, ready = amount > 0 && !over && (!needsRef || !!ref.trim());
   // The first key replaces the suggested amount instead of adding to it.
   const key = (k: string) => { setText(k === "⌫" ? text.slice(0, -1) : ((n) => (n.length > 9 ? text : n))(((fresh ? "" : text) + k).replace(/^0+/, ""))); setFresh(false); };
   return (
@@ -68,16 +69,16 @@ function PayForm({ o, onClose, onAdd }: { o: Order; onClose: () => void; onAdd: 
           {canPay(v.me!.role) && !o.payments.length && o.subtotal > 0 && <Button variant="ghost" className="min-h-12 text-teal-hi" onClick={() => setOff(true)}>{t("action_discount")}{o.discount > 0 && ` −${formatTzs(o.discount)}`}</Button>}
           {canPay(v.me!.role) && <Button variant="ghost" className="min-h-12 text-teal-hi" onClick={onAdd}>{t("action_add_item")}</Button>}</div>
       </div>
-      {o.payments.map((p) => <p key={p.id} className="text-sm text-signal">✓ {t(`method_${p.method}`)}{p.reference && ` (${p.reference})`} · {formatTzs(p.amount)}</p>)}
-      <div role="group" aria-label={t("pay_method")} className="flex flex-wrap gap-2">{methods.map((m) => <Chip key={m} on={m === method} onClick={() => { setMethod(m); if (m !== "cash" && amount > left) { setText(String(left)); setFresh(true); } }}>{t(`method_${m}`)}</Chip>)}</div>
-      {!cash && <label className="block space-y-1.5"><span className="text-sm font-medium">{t("pay_reference")}</span><input value={ref} onChange={(e) => setRef(e.target.value)} maxLength={60} autoCapitalize="characters" autoComplete="off" className={INPUT} /><span className="block text-xs text-signal">{t("pay_reference_required")}</span></label>}
+      {o.payments.map((p) => <p key={p.id} className="text-sm text-signal">✓ {nameOf(p.method)}{p.reference && ` (${p.reference})`} · {formatTzs(p.amount)}</p>)}
+      <div role="group" aria-label={t("pay_method")} className="flex flex-wrap gap-2">{methods.map(({ id: m }) => <Chip key={m} on={m === method} onClick={() => { setMethod(m); if (m !== "cash" && amount > left) { setText(String(left)); setFresh(true); } }}>{nameOf(m)}</Chip>)}</div>
+      {needsRef && <label className="block space-y-1.5"><span className="text-sm font-medium">{t("pay_reference")}</span><input value={ref} onChange={(e) => setRef(e.target.value)} maxLength={60} autoCapitalize="characters" autoComplete="off" className={INPUT} /><span className="block text-xs text-signal">{t("pay_reference_required")}</span></label>}
       <div><p className="text-sm text-signal">{t(cash ? "pay_cash_received" : "pay_amount")}</p><p className="tnum text-4xl font-semibold" aria-live="polite">{formatTzs(amount)}</p></div>
       {cash && <div className="grid grid-cols-3 gap-2">{[left, ...QUICK].map((n, i) => <Button key={i} className="tnum min-h-12" onClick={() => { setText(String(n)); setFresh(true); }}>{i ? n.toLocaleString("en-US") : t("pay_exact")}</Button>)}</div>}
       <div className="grid grid-cols-3 gap-2">{KEYS.map((k) => <button key={k} type="button" onClick={() => key(k)} aria-label={k === "⌫" ? t("pin_delete") : k} className="min-h-13 touch-manipulation rounded-xl border border-line bg-raised text-xl font-medium active:bg-teal/30">{k}</button>)}</div>
       <div className="sticky bottom-0 -mx-5 -mb-5 space-y-2 border-t border-line bg-surface p-5 pt-3">
         <p className={cx("min-h-7 font-semibold", over ? "text-crit" : amount < left ? "text-warn" : "text-teal-hi", cash && amount > left && "text-xl")}>
           {!amount ? t("pay_err_amount") : over ? t("pay_err_overpay") : amount > left ? t("pay_change", formatTzs(amount - left)) : amount < left ? t("pay_remaining_after", formatTzs(left - amount)) : t("pay_settles")}</p>
-        <Button variant="primary" className={BIG} disabled={!ready} onClick={() => run(() => engine().pay(o.id, method, amount, ref))}>{t("pay_confirm")} {ready && formatTzs(amount)}</Button>
+        <Button variant="primary" className={BIG} disabled={!ready} onClick={() => run(() => engine().pay(o.id, method, amount, needsRef ? ref : ""))}>{t("pay_confirm")} {ready && formatTzs(amount)}</Button>
         <Button variant="ghost" className="min-h-11 w-full" onClick={onClose}>{t("action_close")}</Button>
       </div>
       {off && <DiscountBox o={o} onClose={() => setOff(false)} />}

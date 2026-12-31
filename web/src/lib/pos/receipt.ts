@@ -1,6 +1,7 @@
 // Receipt and day summary as plain text, 32 characters wide, like the Android app: one text to show, share and print. Works offline.
 import { formatTzs } from "../money.ts";
 import { PAYMENT_METHODS, type Business, type Order } from "../types.ts";
+import { methodName } from "../pay-methods.ts";
 import { active, balanceOf, changeOf } from "./ops.ts";
 import type { T } from "./text.ts";
 
@@ -30,7 +31,7 @@ export function receiptText(b: Business, o: Order, table: string | undefined, st
   l.push(cols(t("total"), formatTzs(o.total)));
   if (rate > 0) l.push(cols(t("vat_incl", rate), formatTzs(o.vat)));
   l.push(RULE);
-  for (const p of o.payments) l.push(cols(t(`method_${p.method}`) + (p.reference ? ` (${p.reference})` : ""), formatTzs(p.amount)));
+  for (const p of o.payments) l.push(cols(methodName(b, p.method, (x) => t(`method_${x}`)) + (p.reference ? ` (${p.reference})` : ""), formatTzs(p.amount)));
   if (o.paid > 0) l.push(cols(t("receipt_paid"), formatTzs(o.paid)));
   if (changeOf(o)) l.push(cols(t("receipt_change"), formatTzs(changeOf(o))));
   if (balanceOf(o)) l.push(cols(t("receipt_balance"), formatTzs(balanceOf(o))));
@@ -42,15 +43,15 @@ export function receiptText(b: Business, o: Order, table: string | undefined, st
 
 /** Takings per method with the change taken off cash, as in the reports, so they add up to the gross. */
 export function takings(paid: Order[]) {
-  const by = Object.fromEntries(PAYMENT_METHODS.map((m) => [m, 0]));
-  for (const o of paid) { for (const p of o.payments) by[p.method] += p.amount; by.cash -= changeOf(o); }
-  return PAYMENT_METHODS.filter((m) => by[m]).map((m) => [m, by[m]] as const);
+  const by: Record<string, number> = Object.fromEntries(PAYMENT_METHODS.map((m) => [m, 0]));   // the standard ones first, then the added ones as they come
+  for (const o of paid) { for (const p of o.payments) by[p.method] = (by[p.method] ?? 0) + p.amount; by.cash -= changeOf(o); }
+  return Object.entries(by).filter(([, n]) => n);
 }
 export function dayText(b: Business, today: Order[], now: number, t: T): string {
   const paid = today.filter((o) => o.status === "paid"), sum = (k: "total" | "vat" | "discount") => paid.reduce((n, o) => n + o[k], 0), by = takings(paid);
   return [b.name.toUpperCase(), t("summary_heading"), `${t("summary_date")}: ${eat(now).slice(0, 10)}`, RULE,
     cols(t("summary_paid_orders"), String(paid.length)), cols(t("summary_gross"), formatTzs(sum("total"))),
     ...(sum("vat") > 0 ? [cols(t("vat_incl", b.vatRatePercent), formatTzs(sum("vat")))] : []), cols(t("summary_discounts"), formatTzs(sum("discount"))),
-    RULE, t("summary_by_method"), ...(by.length ? by.map(([m, n]) => cols(t(`method_${m}`), formatTzs(n))) : [cols("-", formatTzs(0))]),
+    RULE, t("summary_by_method"), ...(by.length ? by.map(([m, n]) => cols(methodName(b, m, (x) => t(`method_${x}`)), formatTzs(n))) : [cols("-", formatTzs(0))]),
     RULE, `${t("summary_generated")}: ${eat(now)} EAT`].join("\n");
 }

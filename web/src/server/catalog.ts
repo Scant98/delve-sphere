@@ -1,10 +1,13 @@
 import { z } from "zod";
-import { PAYMENT_METHODS, type Role } from "../lib/types.ts";
+import { PAYMENT_METHODS, type PayMethod, type Role } from "../lib/types.ts";
+import { METHOD_LABEL } from "../lib/money.ts";
+import { isStandard } from "../lib/pay-methods.ts";
 import { all, bool, emit, get, run } from "./db.ts";
-import { conflict, forbidden, notFound, unprocessable, id, text, optText } from "./http.ts";
+import { bad, conflict, forbidden, notFound, unprocessable, id, text, optText } from "./http.ts";
 import { revokeSessions, pinSchema, type BizRow, type StaffRow } from "./auth.ts";
 import { VERTICALS, roleAllowed } from "./verticals.ts";
-import { toBusiness, toCategory, toProduct, toStaff, toTable } from "./views.ts";
+import { readMethods, toBusiness, toCategory, toProduct, toStaff, toTable } from "./views.ts";
+import { methodAccount, renameMethodAccount, account } from "./books/chart.ts";
 
 type R = Record<string, unknown>;
 const b01 = (v: boolean) => (v ? 1 : 0);
@@ -19,12 +22,13 @@ export const staffBody = z.object({
   name: text(60), username: z.string().trim().toLowerCase().regex(/^[a-z0-9._-]{3,32}$/, "username: 3-32 chars a-z 0-9 . _ -"),
   role: z.enum(["owner", "manager", "accountant", "cashier", "waiter", "kitchen"]), pin: pinSchema.optional(), active: z.boolean().default(true),
 });
+const MAX_METHODS = 30;
 const clearable = (max: number) => z.string().trim().max(max).nullish().transform((v) => (v === undefined ? undefined : v || null));
 export const businessBody = z.object({
   name: text(100).optional(), tin: clearable(40), vrn: clearable(40), address: clearable(200), phone: clearable(40),
   receiptFooter: clearable(300), vatRatePercent: z.number().int().min(0).max(30).optional(),
-  paymentMethods: z.array(z.enum(PAYMENT_METHODS)).min(1).max(PAYMENT_METHODS.length).refine((a) => new Set(a).size === a.length, "duplicate methods")
-    .transform((a) => JSON.stringify(PAYMENT_METHODS.filter((m) => a.includes(m)))).optional(),
+  // Which methods are on. Names and rules, and adding one: putMethod.
+  paymentMethods: z.array(z.union([z.enum(PAYMENT_METHODS), id])).min(1).max(MAX_METHODS).refine((a) => new Set(a).size === a.length, "duplicate methods").optional(),
   kitchenScreen: z.boolean().optional().transform((v) => (v === undefined ? undefined : b01(v))),   // owner only: checked in the route
 });
 
@@ -125,9 +129,52 @@ export function deleteStaff(biz: BizRow, actor: StaffRow, sid: string) {
 }
 
 export function patchBusiness(biz: BizRow, b: Partial<z.infer<typeof businessBody>>) {
-  const cols = Object.entries(b).filter(([, v]) => v !== undefined);
+  const { paymentMethods: on, ...rest } = b, cols = Object.entries(rest).filter(([, v]) => v !== undefined);
   if (cols.length) run(`UPDATE businesses SET ${cols.map(([k]) => `${k} = ?`).join(", ")} WHERE id = ?`, ...cols.map(([, v]) => v as string | number | null), biz.id);
+  if (on) {
+    const list = methodsOf(biz);
+    if (on.some((x) => !list.some((m) => m.id === x && !m.removed))) throw bad("paymentMethods: unknown payment method");
+    saveMethods(biz, list.map((m) => ({ ...m, on: on.includes(m.id) })));
+  }
+  return emitBusiness(biz);
+}
+function emitBusiness(biz: BizRow) {
   const v = toBusiness(get("SELECT * FROM businesses WHERE id = ?", biz.id)!);
   emit(biz.id, "business", biz.id, v);
   return v;
+}
+
+// ---- payment methods (SPEC §3) ----
+const methodsOf = (biz: BizRow) => readMethods(get("SELECT paymentMethods FROM businesses WHERE id = ?", biz.id)!.paymentMethods);
+const nameOf = (m: PayMethod) => m.name ?? METHOD_LABEL[m.id];
+function saveMethods(biz: BizRow, list: PayMethod[]) {
+  if (!list.some((m) => m.on)) throw conflict("last_method", "At least one payment method must stay on");
+  run("UPDATE businesses SET paymentMethods = ? WHERE id = ?", JSON.stringify(list), biz.id);
+}
+
+/** name: null or empty puts a standard method back to its standard name. */
+export const methodBody = z.object({ name: z.string().trim().max(40).nullish(), needsRef: z.boolean().optional(), on: z.boolean().optional() });
+/** Changes one method, or adds one under a new uuid. What is left out stays as it is. */
+export function putMethod(biz: BizRow, mid: string, b: z.infer<typeof methodBody>) {
+  const list = methodsOf(biz), was = list.find((m) => m.id === mid), created = !was || !!was.removed;
+  const name = b.name === undefined ? was?.name : b.name || undefined;
+  if (!name && !isStandard(mid)) throw unprocessable("Give the payment method a name");
+  const next: PayMethod = { id: mid, needsRef: mid !== "cash" && (b.needsRef ?? was?.needsRef ?? true), on: b.on ?? (created || was!.on) };
+  if (name && name !== METHOD_LABEL[mid]) next.name = name;
+  const others = list.filter((m) => m.id !== mid && !m.removed);
+  if (others.some((m) => nameOf(m).toLowerCase() === nameOf(next).toLowerCase())) throw conflict("name_taken", "Another payment method already has this name");
+  if (created && others.length >= MAX_METHODS) throw conflict("too_many_methods", `A business can have ${MAX_METHODS} payment methods`);
+  saveMethods(biz, was ? list.map((m) => (m.id === mid ? next : m)) : [...list, next]);
+  // Books already set up: the account is there before the first payment, so money can be counted and moved in it.
+  if (!isStandard(mid) && account(biz.id, "1010")) { methodAccount(biz.id, mid); if (was) renameMethodAccount(biz.id, mid, nameOf(was), nameOf(next)); }
+  return { view: emitBusiness(biz), created };
+}
+/** Off the till and out of the settings; past payments keep its name, and its account stays in the books. */
+export function deleteMethod(biz: BizRow, mid: string) {
+  if (isStandard(mid)) throw conflict("standard_method", "A standard payment method can be switched off, not removed");
+  const list = methodsOf(biz), was = list.find((m) => m.id === mid);
+  if (!was) throw notFound("Payment method");
+  if (was.removed) return;
+  saveMethods(biz, list.map((m) => (m.id === mid ? { ...m, on: false, removed: true } : m)));
+  emitBusiness(biz);
 }

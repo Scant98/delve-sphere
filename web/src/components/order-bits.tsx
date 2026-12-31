@@ -1,5 +1,5 @@
-import type { Order, OrderStatus, OrderType } from "@/lib/types";
-import { METHOD_LABEL, METHOD_SHORT } from "@/lib/money";
+import type { Business, Order, OrderStatus, OrderType } from "@/lib/types";
+import { methodName, methodShort } from "@/lib/pay-methods";
 import { Badge } from "./ui";
 
 export const TYPE_LABEL: Record<OrderType, string> = { dine_in: "Dine-in", takeaway: "Takeaway", counter: "Counter" };
@@ -17,13 +17,13 @@ export const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" :
 /** Distinct payment methods of an order, in the order they were first used. */
 export const methodsOf = (o: Pick<Order, "payments">) => [...new Set(o.payments.map((p) => p.method))];
 /** Mode(s) of payment as compact badges; renders nothing for an unpaid order. */
-export function MethodBadges({ order }: { order: Pick<Order, "payments"> }) {
+export function MethodBadges({ order, business }: { order: Pick<Order, "payments">; business: Business | null }) {
   const ms = methodsOf(order);
   if (!ms.length) return null;
   return (
     <span className="inline-flex flex-wrap gap-1">
       <span className="sr-only">Paid by</span>
-      {ms.map((m) => <span key={m} title={METHOD_LABEL[m] ?? m}><Badge tone={m === "cash" ? "neutral" : "teal"}>{METHOD_SHORT[m] ?? m}</Badge></span>)}
+      {ms.map((m) => <span key={m} title={methodName(business, m)}><Badge tone={m === "cash" ? "neutral" : "teal"}>{methodShort(business, m)}</Badge></span>)}
     </span>
   );
 }

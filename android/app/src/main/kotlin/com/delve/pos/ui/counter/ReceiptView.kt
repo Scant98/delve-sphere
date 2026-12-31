@@ -45,29 +45,30 @@ import com.delve.pos.domain.methodsUsed
 import com.delve.pos.ui.common.Pill
 import com.delve.pos.ui.theme.accentButtonColors
 
-@Composable
-fun paymentMethodLabel(m: PaymentMethod): String = stringResource(m.labelRes())
+/** What the business calls [m]. A standard method it has not renamed follows the device language ([text] reads the resource). */
+inline fun Business.methodLabel(m: PaymentMethod, text: (Int) -> String): String = nameOf(m) ?: m.labelRes()?.let { text(it) } ?: m.id
 
-fun PaymentMethod.labelRes() = when (this) {
+fun PaymentMethod.labelRes(): Int? = when (this) {
     PaymentMethod.Cash -> R.string.method_cash; PaymentMethod.MPesa -> R.string.method_mpesa; PaymentMethod.TigoPesa -> R.string.method_tigopesa
     PaymentMethod.AirtelMoney -> R.string.method_airtelmoney; PaymentMethod.HaloPesa -> R.string.method_halopesa; PaymentMethod.Card -> R.string.method_card
+    else -> null
 }
 
 /** Mode(s) of payment of [order] as compact chips ("Paid by" + one chip per method; several on split payments). Nothing when unpaid. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun MethodChips(order: Order, modifier: Modifier = Modifier, showLabel: Boolean = true) {
+fun MethodChips(business: Business, order: Order, modifier: Modifier = Modifier, showLabel: Boolean = true) {
     val methods = order.methodsUsed
     if (methods.isEmpty()) return
     val c = MaterialTheme.colorScheme
     val paidBy = stringResource(R.string.paid_by)
-    val spoken = "$paidBy ${methods.map { paymentMethodLabel(it) }.joinToString(", ")}"
+    val spoken = "$paidBy ${methods.map { m -> business.methodLabel(m) { stringResource(it) } }.joinToString(", ")}"
     FlowRow(
         modifier.clearAndSetSemantics { contentDescription = spoken },
         horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp), itemVerticalAlignment = Alignment.CenterVertically,
     ) {
         if (showLabel) Text(paidBy, style = MaterialTheme.typography.labelMedium, color = c.onSurfaceVariant)
-        methods.forEach { Pill(paymentMethodLabel(it), c.surfaceContainerHighest, c.onSurface, outlined = false) }
+        methods.forEach { m -> Pill(business.methodLabel(m) { stringResource(it) }, c.surfaceContainerHighest, c.onSurface, outlined = false) }
     }
 }
 
@@ -87,7 +88,7 @@ fun rememberReceiptText(business: Business, order: Order, tableName: String?, st
                 vrn = g(R.string.receipt_vrn), tel = g(R.string.receipt_tel), total = g(R.string.total).uppercase(),
                 vat = { rate -> res.getString(R.string.vat_incl, rate) }, paid = g(R.string.receipt_paid), change = g(R.string.receipt_change),
                 balance = g(R.string.receipt_balance), noteLabel = g(R.string.note_label), notFiscal = g(R.string.receipt_not_fiscal),
-                method = { m -> res.getString(m.labelRes()) },
+                method = { m -> business.methodLabel(m, g) },
                 subtotal = g(R.string.subtotal), discount = g(R.string.discount),
             ),
         )
@@ -105,7 +106,7 @@ fun ReceiptCard(business: Business, order: Order, tableName: String?, staffName:
             stringResource(R.string.receipt_no_label, ReceiptText.receiptNumber(order.receiptNo) ?: stringResource(R.string.receipt_pending)),
             style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary,
         )
-        MethodChips(order)
+        MethodChips(business, order)
         // Paper: black on white in every theme (SPEC section 9).
         Card(
             Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color.White, contentColor = Color.Black), shape = MaterialTheme.shapes.medium,

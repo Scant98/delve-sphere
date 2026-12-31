@@ -15,7 +15,7 @@ export function CustomItem({ onSave, onClose }: { onSave: (name: string, price: 
         <p className="text-sm text-signal">{t("custom_hint")}</p>
         <label className="block space-y-1.5">
           <span className="text-sm font-medium">{t("custom_name")}</span>
-          <input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} autoFocus autoComplete="off" className={INPUT} />
+          <input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} autoComplete="off" className={INPUT} />
         </label>
         <label className="block space-y-1.5">
           <span className="text-sm font-medium">{t("custom_price")}</span>

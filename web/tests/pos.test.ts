@@ -8,8 +8,10 @@ import { PosEngine, type View } from "../src/lib/pos/engine.ts";
 import { Rejected, onBoard } from "../src/lib/pos/ops.ts";
 import { dayText, receiptText, takings } from "../src/lib/pos/receipt.ts";
 import { translator } from "../src/lib/pos/text.ts";
+import { offeredMethods } from "../src/lib/pay-methods.ts";
 import appText from "../src/lib/pos/app-text.json" with { type: "json" };
 
+const ok = (r: { status: number; body: any }, status = 200) => assert.equal(r.status, status, JSON.stringify(r.body));
 let srv: Server, api: Api, A: Tenant, B: Tenant;
 before(async () => { srv = await startServer("a"); api = client(srv); [A, B] = [await tenant(api, "restaurant", "Till A"), await tenant(api, "retail", "Till B")]; }, { timeout: 300_000 });
 after(() => cleanup(srv));
@@ -76,6 +78,28 @@ describe("web till: with a connection", () => {
     assert.equal(takings([paid]).reduce((n, [, x]) => n + x, 0), paid.total);
     assert.ok(!/undefined|%\d/.test(dayText(c.engine.view().business!, [paid], Date.now(), translator("en"))));
     for (const d of [w, k, c]) { assert.deepEqual(d.engine.view().failed, []); d.engine.stop(); }
+  });
+  it("a method the business added is offered, paid with and printed by its name; a removed one is refused", async () => {
+    const lipa = uuid(), url = `/business/payment-methods/${lipa}`, c = await signedIn(A, "cashier"), t = translator("sw");
+    ok(await api.put(url, A.owner, { name: "CRDB Lipa", needsRef: false }), 201);
+    ok(await api.put("/business/payment-methods/mpesa", A.owner, { name: "Lipa kwa M-Pesa" }));
+    const b = (await until(c.engine, (v) => v.business!.payMethods!.some((m) => m.id === lipa) && v.business!.payMethods!.some((m) => m.name === "Lipa kwa M-Pesa"), "both changes")).business!;
+    assert.deepEqual(offeredMethods(b).at(-1), { id: lipa, name: "CRDB Lipa", needsRef: false, on: true });
+    const id = c.engine.create({ type: "counter", items: [line(A, "Soda", 2)] });
+    refused(() => c.engine.pay(id, lipa, 9000), "overpay");
+    c.engine.pay(id, "mpesa", 1000, "QX2"); c.engine.pay(id, lipa, 2000);
+    const o = (await until(c.engine, (v) => v.pending === 0 && v.orders.find((x) => x.id === id)?.receiptNo, "receipt")).orders.find((x) => x.id === id)!;
+    const text = receiptText(b, o, undefined, "c", t), day = dayText(b, [o], Date.now(), t);
+    assert.match(text, /Lipa kwa M-Pesa \(QX2\)/); assert.match(text, /CRDB Lipa +TZS 2,000/); assert.match(day, /CRDB Lipa +TZS 2,000/);
+    assert.deepEqual(takings([o]), [["mpesa", 1000], [lipa, 2000]]);
+    ok(await api.del(url, A.owner)); ok(await api.put("/business/payment-methods/mpesa", A.owner, { name: null }));
+    const after = (await until(c.engine, (v) => !v.business!.paymentMethods.includes(lipa), "the removal")).business!;
+    assert.match(receiptText(after, o, undefined, "c", t), /CRDB Lipa/);
+    const next = c.engine.create({ type: "counter", items: [line(A, "Soda")] });
+    refused(() => c.engine.pay(next, lipa, 1500), "method_disabled");
+    // a till whose cache is from before the update still knows the standard methods
+    assert.deepEqual(offeredMethods({ paymentMethods: ["cash", "card"] }).map((m) => m.id), ["cash", "card"]);
+    assert.deepEqual(c.engine.view().failed, []); c.engine.stop();
   });
   it("food paid for first is still cooked, and a voided order is not", async () => {
     const [c, k, m] = await Promise.all(["cashier", "kitchen", "manager"].map((r) => signedIn(A, r)));

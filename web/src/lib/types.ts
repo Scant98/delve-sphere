@@ -7,8 +7,17 @@ export const BACK_OFFICE: Role[] = ["owner", "manager", "accountant"];
 export type OrderType = "dine_in" | "takeaway" | "counter";
 export type OrderStatus = "open" | "billing" | "paid" | "void";
 export type ItemStatus = "draft" | "new" | "preparing" | "ready" | "served";
+/** The standard methods every business starts with. A business can rename them, switch them off and add its own (SPEC §3). */
 export const PAYMENT_METHODS = ["cash", "mpesa", "tigopesa", "airtelmoney", "halopesa", "card"] as const;
-export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
+/** A standard id, or the uuid of a method the business added. */
+export type PaymentMethod = string;
+export interface PayMethod {
+  id: PaymentMethod;
+  name?: string;       // what the business calls it; absent = the standard name, in the reader's language
+  needsRef: boolean;   // the till asks for a transaction id; never for cash
+  on: boolean;         // offered at the till
+  removed?: boolean;   // gone from the settings, kept so that past payments keep their name
+}
 
 export interface Business {
   id: string; code: string; name: string; vertical: Vertical; currency: "TZS";
@@ -16,6 +25,7 @@ export interface Business {
   tin?: string; vrn?: string; address?: string; phone?: string; receiptFooter?: string;
   modules: Module[];
   paymentMethods: PaymentMethod[];   // enabled channels, display order; never empty
+  payMethods?: PayMethod[];          // every method with its name and rules, removed ones too; absent in a cache from before 0.5
   kitchenScreen: boolean;            // false: the kitchen bell replaces the kitchen screen; the waiter marks food served (owner only)
 }
 export interface Staff { id: string; name: string; username: string; role: Role; active: boolean }
@@ -39,7 +49,7 @@ export interface Receipt {
   receiptNo: number; number: number; issuedAt: number; tableName?: string; staffName: string;
   lines: { name: string; qty: number; unitPrice: number; lineTotal: number }[];
   subtotal: number; discount: number; discountReason?: string;
-  total: number; vat: number; net: number; vatRatePercent: number; payments: Payment[]; change: number;
+  total: number; vat: number; net: number; vatRatePercent: number; payments: (Payment & { methodName: string })[]; change: number;
 }
 export type Entity = "order" | "product" | "category" | "table" | "staff" | "business";
 export type OrderAction =

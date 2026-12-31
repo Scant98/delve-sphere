@@ -1,9 +1,9 @@
 // Platform admin (SPEC §5): DELVE staff watching every tenant. Separate credential, cookie and session table from tenants.
 import { randomBytes } from "node:crypto";
 import { z } from "zod";
-import { PAYMENT_METHODS, type PaymentMethod } from "../lib/types.ts";
 import { audit, byId, customers, failureKey, inCustomer, lifecycle, registry } from "./platform.ts";
 import { all, get, run, tx, wake } from "./db.ts";
+import { enabledMethods, readMethods } from "./views.ts";
 import { hashPin, pinSchema, revokeSessions, safeEqual, sha256 } from "./auth.ts";
 import { checkOrigin, ApiError, conflict, forbidden, notFound, route, type Ctx } from "./http.ts";
 
@@ -97,11 +97,9 @@ export function overview(now = Date.now()) {
 export function businessDetail(id: string, now = Date.now()) {
   const r = account(id);
   if (!r) throw notFound("Business");
-  let methods: PaymentMethod[] = [...PAYMENT_METHODS];
-  try { if (r.paymentMethods) methods = JSON.parse(r.paymentMethods as string); } catch { /* keep default */ }
   return {
     serverTime: now, activationPending: !!get("SELECT 1 FROM activation LIMIT 1"),
-    business: { ...row(r, now), tin: opt<string>(r.tin), phone: opt<string>(r.phone), address: opt<string>(r.address), vatRatePercent: r.vatRatePercent as number, paymentMethods: methods },
+    business: { ...row(r, now), tin: opt<string>(r.tin), phone: opt<string>(r.phone), address: opt<string>(r.address), vatRatePercent: r.vatRatePercent as number, paymentMethods: enabledMethods(r.paymentMethods), payMethods: readMethods(r.paymentMethods) },
     staff: all<R>("SELECT id, name, username, role, active, lastSeenAt FROM staff WHERE businessId = ? ORDER BY active DESC, name COLLATE NOCASE", id).map((s) => ({
       id: s.id as string, name: s.name as string, username: s.username as string, role: s.role as string, active: !!s.active,
       lastSeenAt: opt<number>(s.lastSeenAt), online: !!s.active && ((s.lastSeenAt as number | null) ?? 0) > now - ONLINE_MS,

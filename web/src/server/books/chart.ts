@@ -1,9 +1,9 @@
 import { z } from "zod";
 import { LINES, type Account, type AccountType, type Line } from "../../lib/books.ts";
-import type { PaymentMethod } from "../../lib/types.ts";
 import { all, bool, get, run } from "../db.ts";
 import { conflict, notFound, text, unprocessable } from "../http.ts";
 import type { BizRow } from "../auth.ts";
+import { readMethods } from "../views.ts";
 
 /** Accounts the code posts to by number. */
 export const A = {
@@ -13,7 +13,7 @@ export const A = {
   STOCK_CHANGE: "5090", WAGES: "6000", NSSF_COST: "6020", WCF_COST: "6022", SDL_COST: "6024", CASH_SHORT: "6195", BANK_CHARGES: "6300",
   DEPRECIATION: "6400", INCOME_TAX: "7000",
 } as const;
-export const METHOD_ACCOUNT: Record<PaymentMethod, string> = {
+const METHOD_ACCOUNT: Record<string, string> = {
   cash: A.CASH, mpesa: "1031", tigopesa: "1032", airtelmoney: "1033", halopesa: "1034", card: A.CARD,
 };
 
@@ -64,6 +64,21 @@ export const accounts = (businessId: string) => all<AccountRow>("SELECT * FROM a
 export const account = (businessId: string, code: string) => get<AccountRow>("SELECT * FROM accounts WHERE businessId = ? AND code = ?", businessId, code);
 export const toAccount = (a: AccountRow, signed = 0): Account =>
   ({ code: a.code, name: a.name, type: a.type, line: a.line, contra: bool(a.contra), system: bool(a.system), active: bool(a.active), balance: natural(a.type, signed) });
+
+/** Where money paid by a method lands. One the business added has its own account, opened here on the next free code after the mobile money ones. */
+export function methodAccount(businessId: string, method: string): string {
+  const own = METHOD_ACCOUNT[method] ?? get<{ code: string }>("SELECT code FROM accounts WHERE businessId = ? AND method = ?", businessId, method)?.code;
+  if (own) return own;
+  const used = new Set(accounts(businessId).map((a) => a.code));
+  let n = 1035;
+  while (used.has(String(n))) n++;
+  const name = readMethods(get("SELECT paymentMethods FROM businesses WHERE id = ?", businessId)?.paymentMethods).find((m) => m.id === method)?.name ?? "Other payments";
+  run("INSERT INTO accounts (businessId, code, name, type, line, system, method) VALUES (?,?,?,'ASSET','CASH',1,?)", businessId, String(n), name, method);
+  return String(n);
+}
+/** The account follows the method's name, unless the books gave it a name of its own. */
+export const renameMethodAccount = (businessId: string, method: string, from: string, to: string) =>
+  run("UPDATE accounts SET name = ? WHERE businessId = ? AND method = ? AND name = ?", to, businessId, method, from);
 
 /** An active bank / cash / mobile money account, or 422. */
 export function moneyAccount(businessId: string, code: string): AccountRow {

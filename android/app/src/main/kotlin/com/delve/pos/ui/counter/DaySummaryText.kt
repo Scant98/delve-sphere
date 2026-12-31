@@ -29,14 +29,14 @@ object DaySummaryText {
 
     /**
      * Takings per method over paid orders, same rule as the server reports: every payment counts for its method and the change
-     * handed back (always cash) is netted off cash, so the sum equals the gross. Methods in their stable order, zero rows dropped.
+     * handed back (always cash) is netted off cash, so the sum equals the gross. Standard methods in their stable order, then the added ones; zero rows dropped.
      */
     fun takingsByMethod(paid: List<Order>): Map<PaymentMethod, Long> {
-        val by = HashMap<PaymentMethod, Long>()
+        val by = LinkedHashMap<PaymentMethod, Long>()
         paid.forEach { o -> o.payments.forEach { p -> by[p.method] = (by[p.method] ?: 0L) + p.amount } }
         val change = paid.sumOf { it.change }
         if (change > 0) by[PaymentMethod.Cash] = (by[PaymentMethod.Cash] ?: 0L) - change
-        return PaymentMethod.entries.filter { (by[it] ?: 0L) != 0L }.associateWith { by.getValue(it) }
+        return (PaymentMethod.entries + by.keys).distinct().filter { (by[it] ?: 0L) != 0L }.associateWith { by.getValue(it) }
     }
 
     fun build(business: Business, today: List<Order>, now: Long, s: SummaryStrings): String {

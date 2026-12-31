@@ -1,6 +1,6 @@
 // What a business's account looks like to DELVE staff: is the system on, and until when is it paid.
 import { eatDate, eatDateToMs, fmtTime } from "@/lib/client";
-import type { PaymentMethod, Vertical } from "@/lib/types";
+import type { PaymentMethod, PayMethod, Vertical } from "@/lib/types";
 
 const DAY = 86_400_000;
 const SOON = 7 * DAY;
@@ -16,7 +16,7 @@ export interface Payment { id: string; at: number; amount: number; paidUntil: nu
 export interface Detail {
   serverTime: number;
   activationPending: boolean; staff: StaffRow[]; payments: Payment[];
-  business: Business & { tin?: string; phone?: string; address?: string; vatRatePercent: number; paymentMethods: PaymentMethod[] };
+  business: Business & { tin?: string; phone?: string; address?: string; vatRatePercent: number; paymentMethods: PaymentMethod[]; payMethods: PayMethod[] };
 }
 export interface Handoff { appUrl: string; serverUrl: string; businessCode: string; username: string; credential: string; expiresAt: number }
 

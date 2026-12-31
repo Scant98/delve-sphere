@@ -6,6 +6,7 @@ import { payeOn, payslip } from "../src/lib/payroll.ts";
 import { createOrder, addPayment } from "../src/server/orders.ts";
 import { summary } from "../src/server/reports.ts";
 import { putAccount } from "../src/server/books/chart.ts";
+import { deleteMethod, putMethod } from "../src/server/catalog.ts";
 
 const NOW = at("2026-11-20");
 describe("posting rules", () => {
@@ -69,6 +70,22 @@ describe("sales post themselves", () => {
     assertBalanced(k);
     const e = get<{ id: string }>("SELECT id FROM entries WHERE businessId = ? AND source = 'sales'", k.biz.id)!;
     fails("not_reversible", () => tx(() => ledger.reverse(k.biz, k.staff, e.id, { id: uuid(), reason: "x" }, NOW)));
+  });
+  it("a payment method the business added has its own account, which follows its name until the books rename it", async () => {
+    const k = await kit(), early = uuid(), late = uuid(), codeOf = (m: string) => get<{ code: string; name: string }>("SELECT code, name FROM accounts WHERE businessId = ? AND method = ?", k.biz.id, m);
+    tx(() => putMethod(k.biz, early, { name: "CRDB Lipa" }));
+    sell(k, "2026-11-10", 1, [{ method: early, amount: k.products[0].price }]);              // sold before the books start here
+    assert.equal(codeOf(early), undefined);
+    setup(k, "2026-11-01", [], at("2026-11-12"));
+    assert.deepEqual({ ...codeOf(early) }, { code: "1035", name: "CRDB Lipa" }); assert.equal(bal(k, "1035"), k.products[0].price);
+    tx(() => putMethod(k.biz, late, { name: "Selcom" }));                                      // books running: the account is ready at once
+    assert.equal(codeOf(late)!.code, "1036");
+    tx(() => putMethod(k.biz, late, { name: "Selcom Pay" })); assert.equal(codeOf(late)!.name, "Selcom Pay");
+    run("UPDATE accounts SET name = 'Selcom float' WHERE businessId = ? AND code = '1036'", k.biz.id);
+    tx(() => putMethod(k.biz, late, { name: "Selcom" })); assert.equal(codeOf(late)!.name, "Selcom float");
+    tx(() => deleteMethod(k.biz, early));                                                      // removed: the day still posts to the same account
+    tx(() => ledger.syncSalesDay(k.biz.id, "2026-11-10")); assert.equal(bal(k, "1035"), k.products[0].price);
+    assertBalanced(k);
   });
   it("part-payment across midnight sits in 2050 until the order closes", async () => {
     const k = await kit(); setup(k, "2026-11-01", [], at("2026-11-01"));

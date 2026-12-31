@@ -1,8 +1,9 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { PAYMENT_METHODS, type Order, type OrderStatus, type PaymentMethod } from "@/lib/types";
+import type { Order, OrderStatus } from "@/lib/types";
+import { allMethods, methodName } from "@/lib/pay-methods";
 import { api, asList, downloadCsv, eatStamp, errMsg, fmtDateTime, receiptNo } from "@/lib/client";
-import { formatTzs, METHOD_LABEL } from "@/lib/money";
+import { formatTzs } from "@/lib/money";
 import { itemCount, MethodBadges, plural, StatusBadge, TYPE_LABEL } from "./order-bits";
 import { orderTableName, staffName, useStore } from "./store";
 import { useApi } from "./use-api";
@@ -11,7 +12,7 @@ import { Button, Empty, ErrorState, Field, Input, Loading, Modal, Notice, PageHe
 export function OrdersView() {
   const s = useStore();
   const [status, setStatus] = useState<"" | OrderStatus>("");
-  const [method, setMethod] = useState<"" | PaymentMethod>("");
+  const [method, setMethod] = useState("");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [openId, setOpenId] = useState<string | null>(null);
@@ -35,13 +36,13 @@ export function OrdersView() {
 
   function exportCsv() {
     if (!orders?.length) return;
-    const methods = (o: Order) => [...new Set(o.payments.map((p) => METHOD_LABEL[p.method] ?? p.method))].join(" + ");
-    downloadCsv(`orders${from ? `-from-${from}` : ""}${to ? `-to-${to}` : ""}${method ? `-${method}` : ""}.csv`, [
+    const methods = (o: Order) => [...new Set(o.payments.map((p) => methodName(s.business, p.method)))].join(" + ");
+    downloadCsv(`orders${from ? `-from-${from}` : ""}${to ? `-to-${to}` : ""}${method ? `-${methodName(s.business, method).toLowerCase().replace(/[^a-z0-9]+/g, "-")}` : ""}.csv`, [
       ["Order", "Receipt", "Created", "Closed", "Status", "Type", "Table", "Staff", "Customer", "Items", "Subtotal (TZS)", "Discount (TZS)", "Discount reason", "Total (TZS)", "VAT (TZS)", "Paid (TZS)", "Change (TZS)", "Payment methods", "Payment details"],
       ...orders.map((o) => [
         o.number, o.receiptNo ? receiptNo(o.receiptNo) : "", eatStamp(o.createdAt), o.closedAt ? eatStamp(o.closedAt) : "", o.status, TYPE_LABEL[o.type],
         orderTableName(s.tables, o) ?? "", staffName(s.staff, o.staffId), o.customerName ?? "", itemCount(o), o.subtotal, o.discount, o.discountReason ?? "", o.total, o.vat, o.paid, Math.max(0, o.paid - o.total), methods(o),
-        o.payments.map((p) => `${METHOD_LABEL[p.method] ?? p.method} ${p.amount}${p.reference ? ` ref ${p.reference}` : ""}`).join("; "),
+        o.payments.map((p) => `${methodName(s.business, p.method)} ${p.amount}${p.reference ? ` ref ${p.reference}` : ""}`).join("; "),
       ]),
     ]);
   }
@@ -58,9 +59,9 @@ export function OrdersView() {
           </Select>
         )}</Field>
         <Field label="Paid by">{(id) => (
-          <Select id={id} value={method} onChange={(e) => setMethod(e.target.value as "" | PaymentMethod)}>
+          <Select id={id} value={method} onChange={(e) => setMethod(e.target.value)}>
             <option value="">Any method</option>
-            {PAYMENT_METHODS.map((m) => <option key={m} value={m}>{METHOD_LABEL[m]}</option>)}
+            {allMethods(s.business).map((m) => <option key={m.id} value={m.id}>{methodName(s.business, m.id)}{m.removed && " (removed)"}</option>)}
           </Select>
         )}</Field>
         <Field label="From">{(id) => <Input id={id} type="date" value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)} />}</Field>
@@ -78,7 +79,7 @@ export function OrdersView() {
                 <span className="truncate text-sm text-signal">{orderTableName(s.tables, o) ?? TYPE_LABEL[o.type]} · {staffName(s.staff, o.staffId)}</span>
                 <span className="tnum text-right font-semibold">{formatTzs(o.total)}</span>
                 <span className="col-span-2 text-xs text-signal">{fmtDateTime(o.createdAt)} · {plural(itemCount(o), "item")}{o.receiptNo ? ` · ${receiptNo(o.receiptNo)}` : ""}</span>
-                <span className="flex flex-wrap items-center justify-end gap-1"><MethodBadges order={o} /><StatusBadge status={o.status} /></span>
+                <span className="flex flex-wrap items-center justify-end gap-1"><MethodBadges order={o} business={s.business} /><StatusBadge status={o.status} /></span>
               </button>
             </li>
           ))}
@@ -91,10 +92,11 @@ export function OrdersView() {
 }
 
 function Timeline({ o }: { o: Order }) {
+  const { business } = useStore();
   const sent = o.items.map((i) => i.sentAt).filter((x): x is number => !!x);
   const ev: [number, string][] = [[o.createdAt, "Order created"]];
   if (sent.length) ev.push([Math.min(...sent), "Sent to kitchen"]);
-  o.payments.forEach((p) => ev.push([p.createdAt, `Payment ${formatTzs(p.amount)} (${METHOD_LABEL[p.method] ?? p.method})`]));
+  o.payments.forEach((p) => ev.push([p.createdAt, `Payment ${formatTzs(p.amount)} (${methodName(business, p.method)})`]));
   if (o.status === "paid" && o.closedAt) ev.push([o.closedAt, `Paid in full — ${receiptNo(o.receiptNo)}`]);
   if (o.status === "void") ev.push([o.closedAt ?? o.updatedAt, `Voided${o.voidReason ? `: ${o.voidReason}` : ""}`]);
   if (o.status === "billing") ev.push([o.updatedAt, "Bill requested"]);
@@ -131,7 +133,7 @@ function OrderDetail({ order: o, onClose, onChanged }: { order: Order; onClose: 
     <Modal title={`Order #${o.number}`} onClose={onClose} wide>
       <div className="space-y-5">
         <div className="flex flex-wrap items-center gap-2 text-sm text-signal">
-          <StatusBadge status={o.status} /><MethodBadges order={o} />
+          <StatusBadge status={o.status} /><MethodBadges order={o} business={s.business} />
           <span>{orderTableName(s.tables, o) ?? TYPE_LABEL[o.type]}</span>·<span>{staffName(s.staff, o.staffId)}</span>
           {o.customerName && <><span>·</span><span>{o.customerName}</span></>}
         </div>
@@ -169,7 +171,7 @@ function OrderDetail({ order: o, onClose, onChanged }: { order: Order; onClose: 
             <ul className="divide-y divide-line rounded-xl border border-line text-sm">
               {o.payments.map((p) => (
                 <li key={p.id} className="flex items-center justify-between gap-3 px-3 py-2">
-                  <span><span className="font-medium">{METHOD_LABEL[p.method] ?? p.method}</span>{p.reference && <span className="ml-2 text-xs text-signal">ref {p.reference}</span>}<span className="block text-xs text-signal">{fmtDateTime(p.createdAt)} · {staffName(s.staff, p.staffId)}</span></span>
+                  <span><span className="font-medium">{methodName(s.business, p.method)}</span>{p.reference && <span className="ml-2 text-xs text-signal">ref {p.reference}</span>}<span className="block text-xs text-signal">{fmtDateTime(p.createdAt)} · {staffName(s.staff, p.staffId)}</span></span>
                   <span className="tnum">{formatTzs(p.amount)}</span>
                 </li>
               ))}

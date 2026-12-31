@@ -1,9 +1,10 @@
 import { z } from "zod";
-import { PAYMENT_METHODS, type Order, type OrderAction, type OrderItem, type OrderStatus, type Payment, type PaymentMethod, type Receipt, type Role } from "../lib/types.ts";
+import { PAYMENT_METHODS, type Order, type OrderAction, type OrderItem, type OrderStatus, type Payment, type Receipt, type Role } from "../lib/types.ts";
 import { vatOf } from "../lib/money.ts";
 import { all, bool, emit, get, run } from "./db.ts";
 import { conflict, forbidden, notFound, unprocessable, id, money, optText, text } from "./http.ts";
-import { enabledMethods, opt } from "./views.ts";
+import { enabledMethods, opt, readMethods } from "./views.ts";
+import { methodName } from "../lib/pay-methods.ts";
 import { VERTICALS } from "./verticals.ts";
 import { eatDate } from "./time.ts";
 import { postSales } from "./books/sales.ts";
@@ -28,7 +29,7 @@ export const patchItemBody = z.object({ qty: z.number().int().min(1).max(999).op
   .refine((b) => b.qty !== undefined || b.note !== undefined || b.voided !== undefined, "nothing to change");
 export const statusBody = z.object({ status: z.enum(["preparing", "ready", "served"]) });
 export const paymentBody = z.object({
-  id, method: z.enum(PAYMENT_METHODS),
+  id, method: z.union([z.enum(PAYMENT_METHODS), id]),
   amount: money.min(1), reference: optText(100),
 });
 export const voidBody = z.object({ reason: optText(200) });
@@ -272,7 +273,7 @@ export function listOrders(biz: BizRow, staff: StaffRow, q: URLSearchParams, par
   if (q.get("to")) { where.push("o.createdAt < ?"); p.push(parseTime(q.get("to")!, true)); }
   const method = q.get("method");
   if (method) {
-    if (!PAYMENT_METHODS.includes(method as PaymentMethod)) throw unprocessable("invalid method filter");
+    if (!readMethods(biz.paymentMethods).some((m) => m.id === method)) throw unprocessable("invalid method filter");
     where.push("EXISTS (SELECT 1 FROM payments p WHERE p.orderId = o.id AND p.method = ?)"); p.push(method);
   }
   if (staff.role === "waiter") { where.push("o.staffId = ?"); p.push(staff.id); }
@@ -287,12 +288,13 @@ export function receipt(biz: BizRow, orderId: string): Receipt {
   const row = get<R>("SELECT vatRate FROM orders WHERE id = ?", orderId)!;
   const table = o.tableId ? get<{ name: string }>("SELECT name FROM dining_tables WHERE id = ?", o.tableId) : undefined;
   const who = get<{ name: string }>("SELECT name FROM staff WHERE id = ?", o.staffId);
+  const names = { paymentMethods: [], payMethods: readMethods(biz.paymentMethods) };
   return {
     business: { name: biz.name, tin: opt(biz.tin), vrn: opt(biz.vrn), address: opt(biz.address), phone: opt(biz.phone), receiptFooter: opt(biz.receiptFooter) },
     receiptNo: o.receiptNo!, number: o.number, issuedAt: o.closedAt!, tableName: table?.name, staffName: who?.name ?? "",   // set whenever status is paid
     lines: o.items.filter((i) => !i.voided).map((i) => ({ name: i.name, qty: i.qty, unitPrice: i.unitPrice, lineTotal: i.qty * i.unitPrice })),
     subtotal: o.subtotal, discount: o.discount, discountReason: o.discountReason,
     total: o.total, vat: o.vat, net: o.total - o.vat, vatRatePercent: row.vatRate as number,
-    payments: o.payments, change: Math.max(0, o.paid - o.total),
+    payments: o.payments.map((p) => ({ ...p, methodName: methodName(names, p.method) })), change: Math.max(0, o.paid - o.total),
   };
 }
