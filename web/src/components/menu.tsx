@@ -85,7 +85,7 @@ export function MenuView() {
       {err && !del && <div className="mb-4"><Notice tone="crit">{err}</Notice></div>}
       {cats.length === 0 ? <Empty>{t(boss ? "mn_none" : "mn_none_view")}</Empty> : (
         <div className="white rounded-2xl border border-line pb-6">
-          <div style={{ boxShadow: "inset 0 1px 0 #fff, 0 1px 0 var(--color-line), 0 10px 18px -16px rgb(0 24 26 / 0.45)" }} className="fp-glass sticky top-[53px] z-10 rounded-t-2xl md:top-0">
+          <div style={{ boxShadow: "inset 0 1px 0 #fff, 0 10px 18px -16px rgb(0 24 26 / 0.45)" }} className="fp-glass sticky top-[53px] z-10 rounded-t-2xl md:top-0">
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1 p-2">
               <div role="group" aria-label={t("mn_cats")} className="no-scrollbar order-2 flex w-full min-w-0 gap-1 overflow-x-auto lg:order-1 lg:w-auto lg:flex-1">{pill(null, t("mn_all"), s.products.length)}{cats.map((c) => pill(c.id, c.name, inCat(c.id).length))}</div>
               <div className="order-1 flex w-full gap-2 lg:order-2 lg:w-auto">

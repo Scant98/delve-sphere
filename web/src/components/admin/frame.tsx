@@ -1,4 +1,5 @@
 "use client";
+import { Glass } from "../glass";
 // DELVE staff admin: sign-in, the menu, and the frame around every page. Not linked from the site or from a customer's back office.
 import Image from "next/image";
 import Link from "next/link";
@@ -146,6 +147,7 @@ export function AdminFrame({ active, children }: { active: Section; children: Re
           {open && <div id="admin-menu" className="max-h-[calc(100dvh-61px)] space-y-4 overflow-y-auto border-t border-line p-3">{menu}{foot}</div>}
         </header>
         <main className="mx-auto max-w-6xl p-4 md:p-6">{children}</main>
+        <Glass />
       </div>
     </div>
   );

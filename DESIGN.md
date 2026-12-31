@@ -78,3 +78,9 @@ Short colour/opacity transitions in the app (state changes, live indicator pulse
 ## Don't
 
 Side-stripe accent borders, gradient text, decorative glass, hero-metric tiles, identical icon-card grids, uppercase eyebrows over every section, accounting jargon in labels.
+
+## Clear glass, no borders (the app, not the public website)
+
+- One lens (`web/src/components/glass.tsx`) answers every hover and press, and carries a choice from its old place to the new one in about half a second, then settles into a soft pill. The middle stays clear; only the rim bends what is behind it, most while it moves. It never takes a click.
+- Put `<Glass />` once on a new page of the app. Its marker also switches the borderless look on (end of `globals.css`): line colours go transparent, what only a line set apart gets a soft fill, what only a line warned of gets a soft glow. Add `keep-line` where the line itself is the meaning, and `data-no-glass` where the lens must not go.
+- Bending needs Chromium and a device that keeps up; others get the same lens without it. It stands still for people who ask for less motion, lines come back for more contrast, and printed paper keeps its lines.
