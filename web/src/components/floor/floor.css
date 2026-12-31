@@ -1,0 +1,62 @@
+/* Tables page (/tables). The workspace is white in every theme, so the oak and teal furniture always looks the same: it takes the Mist tokens for itself. */
+.floor {
+  color-scheme: light;
+  --color-abyss: #f6f7f6;
+  --color-surface: #ffffff;
+  --color-raised: #f3f5f4;
+  --color-line: #d5dbda;
+  --color-mist: #00181a;
+  --color-signal: #4f5b5a;
+  --color-teal: #007a7d;
+  --color-teal-hi: #00585a;
+  --color-on-accent: #ffffff;
+  --color-warn: #795500;
+  --color-crit: #a23535;
+  background: #fff;
+  color: var(--color-mist);
+}
+/* Dark metallic teal, for the one main action in view */
+.fp-metal {
+  background: linear-gradient(170deg, #1c6467, #0b4043 45%, #0f5154);
+  color: #fff;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.28), inset 0 -1px 0 rgb(0 0 0 / 0.2), 0 1px 2px rgb(0 24 26 / 0.25);
+}
+.fp-metal:hover:not(:disabled) { background: linear-gradient(170deg, #237377, #0f4d50 45%, #136064); }
+
+/* Liquid glass: only for what floats over the floor */
+.fp-glass {
+  background: linear-gradient(155deg, rgb(255 255 255 / 0.9), rgb(255 255 255 / 0.74));
+  -webkit-backdrop-filter: blur(18px) saturate(1.5);
+  backdrop-filter: blur(18px) saturate(1.5);
+  box-shadow: inset 0 1px 0 #fff, inset 0 0 0 1px rgb(255 255 255 / 0.6), 0 0 0 1px rgb(0 24 26 / 0.09), 0 12px 32px -10px rgb(0 24 26 / 0.32);
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .fp-glass { background: #fff; } }
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .fp-glass { background: #fff; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: 0 0 0 1px #6b7877, 0 12px 32px -10px rgb(0 24 26 / 0.32); }
+}
+
+.fp-box { background: #ece7de; touch-action: pan-y; }
+.fp-box.fp-free { touch-action: none; cursor: grab; }
+.fp-world { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.fp-floor {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(115deg, rgb(255 253 247 / 0.5), rgb(255 253 247 / 0) 45%), url(/floor/floor-oak.webp) 0 0 / 300px;
+  box-shadow: inset 0 0 0 6px #fbfaf7, inset 0 0 0 7px rgb(0 24 26 / 0.14), inset 0 12px 22px rgb(60 45 25 / 0.12), 0 14px 40px rgb(60 45 25 / 0.12);
+}
+/* The shadow sits on a wrapper that does not turn, so the light always comes from the same side. */
+.fp-set { position: absolute; translate: -50% -50%; filter: drop-shadow(1px 2px 2px rgb(50 36 18 / 0.36)) drop-shadow(5px 10px 9px rgb(50 36 18 / 0.24)); }
+.fp-set.fp-up { filter: drop-shadow(2px 4px 4px rgb(50 36 18 / 0.3)) drop-shadow(12px 24px 18px rgb(50 36 18 / 0.32)); }
+.fp-set img { display: block; width: 100%; height: 100%; pointer-events: none; user-select: none; }
+.fp-plain { position: absolute; inset: 35px; background: linear-gradient(150deg, #ecd6b8, #dfc19a); box-shadow: inset 0 0 0 2px #c9a678; }
+
+.fp-hit { position: absolute; translate: -50% -50%; display: grid; place-items: center; border-radius: 1rem; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.fp-hit:focus-visible { outline: 3px solid var(--color-teal-hi); outline-offset: 2px; }
+.fp-hit[aria-pressed="true"] { box-shadow: 0 0 0 3px #0b4043, 0 0 0 6px rgb(255 255 255 / 0.85); }
+.fp-hit.fp-bad { box-shadow: 0 0 0 3px var(--color-crit); }
+.fp-hit.fp-move { cursor: grab; touch-action: none; }
+.fp-plate { display: grid; justify-items: center; gap: 1px; padding: 3px 8px 4px; border-radius: 10px; background: rgb(255 255 255 / 0.93); box-shadow: 0 0 0 1px rgb(0 24 26 / 0.1), 0 1px 3px rgb(50 36 18 / 0.28); line-height: 1.2; white-space: nowrap; }
+.fp-dim { opacity: 0.28; }
+.fp-guide { position: absolute; background: #00989b; pointer-events: none; }
+.fp-glide { transition: transform 0.24s cubic-bezier(0.2, 0.8, 0.3, 1); }
+.fp-glide .fp-hit, .fp-hit.fp-glide { transition: left 0.24s cubic-bezier(0.2, 0.8, 0.3, 1), top 0.24s cubic-bezier(0.2, 0.8, 0.3, 1), opacity 0.15s; }

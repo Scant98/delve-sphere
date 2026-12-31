@@ -29,5 +29,8 @@ export const toProduct = (r: R): Product => ({
   id: r.id as string, categoryId: r.categoryId as string, name: r.name as string, price: r.price as number,
   available: bool(r.available), needsPrep: bool(r.needsPrep),
 });
-export const toTable = (r: R): Table => ({ id: r.id as string, name: r.name as string, seats: r.seats as number, zone: opt(r.zone), active: bool(r.active) });
+export const toTable = (r: R): Table => ({
+  id: r.id as string, name: r.name as string, seats: r.seats as number, zone: opt(r.zone), active: bool(r.active),
+  x: opt(r.posX), y: opt(r.posY), rotation: (r.rotation || undefined) as Table["rotation"], shape: opt(r.shape),
+});
 export { opt };
