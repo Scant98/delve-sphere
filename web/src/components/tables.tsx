@@ -1,4 +1,5 @@
 "use client";
+import "./white.css";
 import "./floor/floor.css";
 import { useEffect, useId, useMemo, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
@@ -125,7 +126,7 @@ export function TablesView() {
         </>}
       />
       {list && !draft ? <List tables={tables} boss={boss} now={now} /> : (
-        <div className="floor flex h-[max(30rem,calc(100dvh-8.5rem))] flex-col overflow-hidden rounded-2xl border border-line">
+        <div className="white flex h-[max(30rem,calc(100dvh-8.5rem))] flex-col overflow-hidden rounded-2xl border border-line">
           {draft && (
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-line px-3 py-2 sm:px-4">
               <p className="font-semibold">{t("fp_editing")}</p>
@@ -214,7 +215,7 @@ function List({ tables, boss, now }: { tables: Placed[]; boss: boolean; now: Ret
     <>
       {boss && <div className="mb-3 flex justify-end"><Button variant="primary" className="fp-metal" onClick={() => setEdit({ seats: 4 })}>{t("fp_add")}</Button></div>}
       {tables.length === 0 ? <Empty>{t("fp_none")}</Empty> : (
-        <div className="floor overflow-x-auto rounded-2xl border border-line">
+        <div className="white overflow-x-auto rounded-2xl border border-line">
           <table className="w-full text-left text-sm">
             <thead className="border-b border-line text-signal"><tr><th scope="col" className={TH}>{t("fp_col_name")}</th><th scope="col" className={TH}>{t("fp_area")}</th><th scope="col" className={TH}>{t("fp_seats")}</th><th scope="col" className={TH}>{t("fp_col_status")}</th>{boss && <th scope="col" className={TH}><span className="sr-only">{t("fp_col_actions")}</span></th>}</tr></thead>
             <tbody className="divide-y divide-line">

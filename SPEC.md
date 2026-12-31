@@ -35,7 +35,7 @@ Business   { id, code, name, vertical: "restaurant"|"retail", currency:"TZS", ti
              paymentMethods: PaymentMethod[]             // enabled channels (§3) }
 Staff      { id, name, username, role: "owner"|"manager"|"accountant"|"cashier"|"waiter"|"kitchen", active }   // pin never returned
 Category   { id, name, sort }
-Product    { id, categoryId, name, price, available, needsPrep }   // needsPrep=false (drinks, packaged) skips kitchen
+Product    { id, categoryId, name, price, available, needsPrep, picture? }   // picture = version of the business's own photograph; needsPrep=false (drinks, packaged) skips kitchen
 Table      { id, name, seats, zone? , active,                       // only for verticals that have "waiter"
              x?, y?,                 // floor plan: middle of the table in cm from its zone's top left; absent = never placed
              rotation?: 90|180|270, shape?: "round"|"square"|"rect" }   // absent = not turned / follows the seats
@@ -65,6 +65,7 @@ Payment    { id, method, amount, reference?, staffId, createdAt }
   Clients apply `upserted` by replacing the entity with `data`, `deleted` by removing it. Events are emitted **in the same transaction** as the mutation; the in-process hub is notified after commit.
 **Catalog** [manager+] (upsert by client id; `DELETE` = archive → `*.deleted` event, never hard-deletes things referenced by orders)
 - `PUT /categories/:id` · `DELETE /categories/:id` · `PUT /products/:id` · `DELETE /products/:id` · `PUT /tables/:id` (`x`, `y`, `rotation`, `shape` optional: left out = unchanged, `null` = cleared) · `DELETE /tables/:id` · `PUT /staff/:id` (`pin` optional on update, required on create) · `DELETE /staff/:id` (deactivate, revoke sessions; cannot delete self or last owner)
+- `PUT /products/:id/picture` (body = the image file, JPG/PNG/WebP, at least 240×240, up to 4 MB; the bundled proxy lets 256 KB through, so clients shrink it first) · `DELETE /products/:id/picture` [owner/manager] → `Product` with a new `picture` version, or none; one `product.upserted` event. `GET /products/:id/picture?v=<picture>[&size=small]` [any staff of the business] → WebP, 800 px or 192 px square, cacheable for good when `v` is current. The bytes are never in snapshots or events.
 - `PUT /tables/layout {tables:[{id, name, seats, zone?, x?, y?, rotation?, shape?}], remove?:[id]}` [owner/manager] → `{tables, seq}`: the floor-plan editor's save, all or nothing, one `table.*` event per table. A table with an `open`/`billing` order may be moved or turned; renaming, resizing, changing zone or removing it → 409 `table_busy`.
 - `PATCH /business` [owner/manager] `{name?, tin?, vrn?, address?, phone?, receiptFooter?, vatRatePercent?, paymentMethods?: PaymentMethod[] (1..6, unique)}`
 **Orders** (all return the full `Order`; every mutation is atomic and emits an `order.upserted` event with the `action`)

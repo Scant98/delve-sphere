@@ -27,7 +27,7 @@ export const toStaff = (row: object): Staff => {
 export const toCategory = (r: R): Category => ({ id: r.id as string, name: r.name as string, sort: r.sort as number });
 export const toProduct = (r: R): Product => ({
   id: r.id as string, categoryId: r.categoryId as string, name: r.name as string, price: r.price as number,
-  available: bool(r.available), needsPrep: bool(r.needsPrep),
+  available: bool(r.available), needsPrep: bool(r.needsPrep), picture: opt(r.picture),
 });
 export const toTable = (r: R): Table => ({
   id: r.id as string, name: r.name as string, seats: r.seats as number, zone: opt(r.zone), active: bool(r.active),

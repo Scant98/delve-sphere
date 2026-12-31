@@ -6,6 +6,7 @@ import { onBoard } from "@/lib/pos/ops";
 import { useNewTicketAlert } from "./kitchen-sound";
 import { orderTableName, useNow, useStore } from "./store";
 import { Button, cx, Empty, Loading, Notice, PageHeader } from "./ui";
+import { DishThumb } from "./dish";
 import { TYPE_LABEL } from "./order-bits";
 
 type Col = "new" | "preparing" | "ready";
@@ -77,10 +78,11 @@ export function KitchenView() {
                           <p className="font-semibold">#{t.order.number} · {table ?? TYPE_LABEL[t.order.type]}</p>
                           <span className={cx("tnum text-sm font-medium", late ? "text-crit" : age > 10 * 60_000 && c.id !== "ready" ? "text-warn" : "text-signal")}>{fmtAge(age)}</span>
                         </div>
-                        <ul className="divide-y divide-line">
+                        <ul className="@container divide-y divide-line">
                           {t.items.map((i) => (
                             <li key={i.id} className="flex items-center justify-between gap-3 py-2">
-                              <div className="min-w-0">
+                              <DishThumb line={i} among={t.items} className="hidden size-11 @min-[15rem]:block" />
+                              <div className="min-w-0 flex-1">
                                 <p className="font-medium"><span className="tnum text-teal-hi">{i.qty}×</span> {i.name}</p>
                                 {i.note && <p className="text-sm text-warn">{i.note}</p>}
                               </div>

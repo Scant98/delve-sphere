@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { PAYMENT_METHODS, type Role } from "../lib/types.ts";
 import { all, bool, emit, get, run } from "./db.ts";
@@ -77,6 +78,21 @@ export function putProduct(biz: BizRow, pid: string, b: z.infer<typeof productBo
 function archiveProduct(biz: BizRow, pid: string) {
   run("UPDATE products SET active = 0 WHERE id = ?", pid);
   emit(biz.id, "product", pid, null);
+}
+/** A new photograph, or null to take it away. `picture` in the view is its version, so every screen fetches the new one. */
+export function setPicture(biz: BizRow, pid: string, pic: { data: Uint8Array; small: Uint8Array } | null) {
+  if (!mine("products", pid, biz).active) throw notFound("Product");
+  if (pic) run("INSERT INTO product_pictures (productId, businessId, data, small, createdAt) VALUES (?,?,?,?,?) ON CONFLICT(productId) DO UPDATE SET data = excluded.data, small = excluded.small, createdAt = excluded.createdAt", pid, biz.id, pic.data, pic.small, Date.now());
+  else run("DELETE FROM product_pictures WHERE productId = ?", pid);
+  run("UPDATE products SET picture = ? WHERE id = ?", pic ? randomUUID() : null, pid);
+  const v = toProduct(get("SELECT * FROM products WHERE id = ?", pid)!);
+  emit(biz.id, "product", pid, v);
+  return v;
+}
+export function getPicture(biz: BizRow, pid: string, small: boolean) {
+  const r = get<{ data: Uint8Array; picture: string }>(`SELECT x.${small ? "small" : "data"} AS data, p.picture FROM products p JOIN product_pictures x ON x.productId = p.id WHERE p.id = ? AND p.businessId = ?`, pid, biz.id);
+  if (!r) throw notFound("Picture");
+  return r;
 }
 export function deleteProduct(biz: BizRow, pid: string) { mine("products", pid, biz); archiveProduct(biz, pid); }
 

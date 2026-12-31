@@ -12,6 +12,7 @@ import { ThemePicker } from "../theme";
 import { Button, cx, Loading, Modal, Notice } from "../ui";
 import { Counter } from "./counter";
 import { Kitchen } from "./kitchen";
+import { Dishes } from "../dish";
 import { Ask, BIG, CLAIM, engine, followLink, forgetScreens, IconButton, INPUT, keep, kept, Say, screensOf, setLang, useKept, useLang, usePos, useT, windowId } from "./kit";
 import { Waiter } from "./waiter";
 
@@ -51,7 +52,7 @@ export function PosApp() {
   const say = useCallback((text: string, bad?: boolean) => setSaid((s) => ({ text, bad, n: (s?.n ?? 0) + 1 })), []);
   useEffect(() => { if (!said) return; const id = setTimeout(() => setSaid(null), said.bad ? 6000 : 3000); return () => clearTimeout(id); }, [said]);
   return (
-    <Say.Provider value={say}>
+    <Say.Provider value={say}><Dishes.Provider value={v.products}>
       <div lang={lang} className="pos-app flex h-dvh flex-col bg-abyss pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] text-mist select-none">
         {v.phase === "loading" ? <div className="grid flex-1 place-items-center"><Loading label={t("loading_business")} /></div>
           : v.phase === "signin" ? <SignIn />
@@ -59,7 +60,7 @@ export function PosApp() {
           : <Main key={v.me!.id} />}
         {said && <div key={said.n} role={said.bad ? "alert" : "status"} popover="manual" ref={(e) => e?.showPopover?.()} className={cx("fixed inset-x-4 top-auto bottom-24 m-auto w-fit max-w-md rounded-xl border px-4 py-3 text-center font-medium shadow-xl", said.bad ? "border-crit bg-surface text-crit" : "border-teal bg-surface text-mist")}>{said.text}</div>}
       </div>
-    </Say.Provider>
+    </Dishes.Provider></Say.Provider>
   );
 }
 

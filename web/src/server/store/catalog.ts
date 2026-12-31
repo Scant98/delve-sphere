@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { CATEGORIES, DEFAULT_WHATSAPP, type AdminProduct, type Banner, type BannerSection, type CategorySlug, type Picture, type Product, type StoreSettings } from "../../lib/store.ts";
-import { bad, conflict, money, notFound, unprocessable } from "../http.ts";
+import { conflict, money, notFound, unprocessable } from "../http.ts";
+import { FORMATS, readBytes, unreadable } from "../picture.ts";
 import { all, get, run, tx } from "./db.ts";
 
 interface ProductRow { id: string; model: string; brand: string; category: CategorySlug; description: string; price: number | null; stock: number | null; cost: number | null; supplierNote: string | null; ports: number | null; power: string | null; featured: number; active: number; updatedAt: number }
@@ -133,20 +134,15 @@ export function bulkPrice(b: z.infer<typeof pricingBody>) {
 
 // ---------- admin: pictures ----------
 const MAX_UPLOAD = 12 * 1024 * 1024;
-/** Decodes and re-encodes every upload: nothing but a clean WebP is stored or served, and hidden data (location, camera) is dropped. */
 export async function readPicture(req: Request) {
-  if (Number(req.headers.get("content-length")) > MAX_UPLOAD) throw bad("The picture is too big. Use one under 12 MB.");
-  const chunks: Uint8Array[] = []; let size = 0;
-  for await (const c of (req.body ?? []) as unknown as AsyncIterable<Uint8Array>) { size += c.length; if (size > MAX_UPLOAD) throw bad("The picture is too big. Use one under 12 MB."); chunks.push(c); }
-  if (!size) throw bad("No picture was sent");
-  const sharp = (await import("sharp")).default;
+  const bytes = await readBytes(req, MAX_UPLOAD), sharp = (await import("sharp")).default;
   try {
-    const input = sharp(Buffer.concat(chunks), { limitInputPixels: 60_000_000 });
+    const input = sharp(bytes, { limitInputPixels: 60_000_000 });
     const { format } = await input.metadata();
-    if (!["jpeg", "png", "webp", "avif", "heif", "gif"].includes(format ?? "")) throw new Error("format");
+    if (!FORMATS.includes(format ?? "")) throw new Error("format");
     const { data, info } = await input.rotate().resize(1600, 1600, { fit: "inside", withoutEnlargement: true }).webp({ quality: 86 }).toBuffer({ resolveWithObject: true });
     return { data, width: info.width, height: info.height };
-  } catch { throw unprocessable("This file is not a picture we can read. Use a JPG, PNG or WebP."); }
+  } catch { throw unreadable(); }
 }
 type Upload = Awaited<ReturnType<typeof readPicture>>;
 export function addProductPicture(productId: string, u: Upload, main: boolean) {

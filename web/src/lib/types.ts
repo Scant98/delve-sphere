@@ -19,7 +19,7 @@ export interface Business {
 }
 export interface Staff { id: string; name: string; username: string; role: Role; active: boolean }
 export interface Category { id: string; name: string; sort: number }
-export interface Product { id: string; categoryId: string; name: string; price: number; available: boolean; needsPrep: boolean }
+export interface Product { id: string; categoryId: string; name: string; price: number; available: boolean; needsPrep: boolean; picture?: string }
 export type TableShape = "round" | "square" | "rect";
 export interface Table {
   id: string; name: string; seats: number; zone?: string; active: boolean;
