@@ -386,4 +386,14 @@ CREATE TABLE guest_messages (
 CREATE INDEX guest_messages_thread ON guest_messages(thread, seq);
 CREATE TABLE room_reads (staffId TEXT NOT NULL, businessId TEXT NOT NULL REFERENCES businesses(id) ON DELETE CASCADE, thread TEXT NOT NULL, seq INTEGER NOT NULL, PRIMARY KEY (staffId, thread));
 `,
+  // v16: Service Desk. One guest's problem and who has it. The guest's own words go after 30 days with the conversation; the rest stays for the figures.
+  `
+CREATE TABLE issues (
+  id TEXT PRIMARY KEY, businessId TEXT NOT NULL REFERENCES businesses(id) ON DELETE CASCADE, visitId TEXT REFERENCES guest_visits(id) ON DELETE SET NULL, orderId TEXT REFERENCES orders(id) ON DELETE SET NULL, tableId TEXT,
+  kind TEXT NOT NULL, item TEXT, text TEXT, lang TEXT NOT NULL DEFAULT 'en', status TEXT NOT NULL CHECK (status IN ('open','working','solved','closed')),
+  ownerId TEXT, byStaffId TEXT, createdAt INTEGER NOT NULL, answeredAt INTEGER, solvedAt INTEGER, solvedBy TEXT, happyAt INTEGER, reopened INTEGER NOT NULL DEFAULT 0, reopenedAt INTEGER, fix TEXT, note TEXT
+);
+CREATE INDEX issues_recent ON issues(businessId, createdAt);
+CREATE INDEX issues_visit ON issues(visitId);
+`,
 ];

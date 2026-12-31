@@ -4,9 +4,10 @@ import { useCallback, useContext, useEffect, useRef, useState, type FormEvent } 
 import { fmtTime, uuid } from "@/lib/client";
 import { formatTzs } from "@/lib/money";
 import { hasText } from "@/lib/pos/text";
-import type { ChatThread, ChatView, GuestMessage, Order } from "@/lib/types";
+import type { ChatThread, ChatView, DeskView, GuestMessage, Issue, Order } from "@/lib/types";
 import { useNewTicketAlert } from "../kitchen-sound";
 import { Button, cx, Modal } from "../ui";
+import { IssueCard, IssueRow } from "./desk";
 import { Ask, AskText, engine, Icon, INPUT, Note, Say, usePos, useT } from "./kit";
 import { share } from "./pay";
 
@@ -15,29 +16,31 @@ const useWhy = () => { const t = useT(), say = useContext(Say); return (code: st
 function useName() { const t = useT(); return (x: ChatThread) => x.kind === "staff" ? t(`ch_room_${x.id}`) : x.table ? t("table_title", x.table) : x.name || (x.orderNumber ? t("order_short", x.orderNumber) : t("ch_guest")); }
 export function useMessageText() {
   const t = useT();
-  return (m: GuestMessage) => m.kind === "text" ? m.text : m.kind === "order" ? `${t("ch_m_order")}: ${m.text}` : m.kind === "declined" ? `${t("ch_m_declined")}${m.text ? `: ${m.text}` : ""}` : t(`ch_m_${m.kind}`, m.text);
+  return (m: GuestMessage) => m.kind === "text" ? m.text : m.kind === "order" ? `${t("ch_m_order")}: ${m.text}` : m.kind === "help" ? (([k, ...x]) => `${t("ch_m_help")}: ${t(`hd_k_${k}`)}${x[0] ? `. ${x.join(" ")}` : ""}`)(m.text.split("\n")) : m.kind === "declined" ? `${t("ch_m_declined")}${m.text ? `: ${m.text}` : ""}` : t(`ch_m_${m.kind}`, m.text);
 }
 
 /** The bell: how many messages wait, and the way in. Guests' messages are heard as well. */
 export function Messages({ onOrder, onPay }: { onOrder?: (id: string) => void; onPay?: (id: string) => void }) {
-  const t = useT(), v = usePos(), on = !!v.business?.connect && v.conn === "live", [view, setView] = useState<ChatView | null>(null), [open, setOpen] = useState(false), [at, setAt] = useState<string | null>(null);
-  useEffect(() => { if (!on) return; let off = false; void engine().talk<ChatView>("GET", "/chat").then((r) => { if (r.data && !off) setView(r.data); }); return () => { off = true; }; }, [on, v.chat]);
-  const l = on ? view : null, n = l?.unread ?? 0;
-  useNewTicketAlert(!!l, (l?.threads ?? []).filter((x) => x.unread && x.kind !== "staff" && x.last).map((x) => x.last!.id));
+  const t = useT(), v = usePos(), on = !!v.business?.connect && v.conn === "live", [view, setView] = useState<ChatView | null>(null), [desk, setDesk] = useState<DeskView | null>(null), [round, setRound] = useState(0), seller = v.me!.role !== "kitchen", [open, setOpen] = useState(false), [at, setAt] = useState<string | null>(null);
+  useEffect(() => { if (!on) return; let off = false; void engine().talk<ChatView>("GET", "/chat").then((r) => { if (r.data && !off) setView(r.data); }); if (seller) void engine().talk<DeskView>("GET", "/issues").then((r) => { if (r.data && !off) setDesk(r.data); }); return () => { off = true; }; }, [on, v.chat, seller, round]);
+  const l = on ? view : null, issues = on ? desk : null, urgent = issues?.open.filter((i) => i.status === "open") ?? [], n = (l?.unread ?? 0) + urgent.filter((i) => !l?.threads.some((x) => x.id === i.thread && x.unread)).length;
+  const go = { order: onOrder && ((id: string) => { setOpen(false); setAt(null); onOrder(id); }), pay: onPay && ((id: string) => { setOpen(false); setAt(null); onPay(id); }) }, shown = at?.startsWith("i:") ? [...(issues?.open ?? []), ...(issues?.done ?? [])].find((i) => i.id === at.slice(2)) : undefined;
+  useNewTicketAlert(!!l, (l?.threads ?? []).filter((x) => x.unread && x.kind !== "staff" && x.last).map((x) => x.last!.id).concat(urgent.map((i) => `${i.id}${i.reopened}`)));
   if (!v.business?.connect) return null;
   return (
     <>
       <button type="button" onClick={() => setOpen(true)} aria-label={n ? t("ch_open_n", n) : t("ch_open")} className="relative grid size-12 shrink-0 place-items-center rounded-xl text-signal hover:bg-raised hover:text-mist"><Icon d="chat" />{n > 0 && <span className="tnum absolute top-1 right-0.5 grid h-5 min-w-5 place-items-center rounded-full bg-warn px-1 text-xs font-bold text-abyss">{n > 99 ? "99+" : n}</span>}</button>
       {open && (
         <Modal title={t("ch_title")} onClose={() => { setOpen(false); setAt(null); }}>
-          {!on ? <Note>{t("ch_offline")}</Note> : at ? <Talk key={at} id={at} onBack={() => setAt(null)} go={{ order: onOrder && ((id) => { setOpen(false); setAt(null); onOrder(id); }), pay: onPay && ((id) => { setOpen(false); setAt(null); onPay(id); }) }} /> : !l ? <Note>…</Note> : <List view={l} onPick={setAt} />}
+          {!on ? <Note>{t("ch_offline")}</Note> : at?.startsWith("i:") ? <div className="space-y-2"><Button variant="ghost" className="min-h-12" onClick={() => setAt(null)}>‹ {t("ch_all")}</Button>{shown ? <IssueCard key={`${shown.id}:${shown.reopened}`} i={shown} onChange={() => setRound((x) => x + 1)} onChat={() => setAt(shown.thread!)} onOrder={go.order} onPay={go.pay} /> : <Note>{t("hd_gone")}</Note>}</div>
+            : at ? <Talk key={at} id={at} issue={issues?.open.find((i) => i.thread === at)} onIssue={(i) => setAt(`i:${i.id}`)} onBack={() => setAt(null)} go={go} /> : !l ? <Note>…</Note> : <List view={l} desk={issues} onPick={setAt} />}
         </Modal>
       )}
     </>
   );
 }
 
-function List({ view, onPick }: { view: ChatView; onPick: (id: string) => void }) {
+function List({ view, desk, onPick }: { view: ChatView; desk: DeskView | null; onPick: (id: string) => void }) {
   const t = useT(), name = useName(), said = useMessageText(), guests = view.threads.filter((x) => x.kind !== "staff"), staff = view.threads.filter((x) => x.kind === "staff"), seller = usePos().me!.role !== "kitchen";
   const row = (x: ChatThread) => (
     <li key={x.id}><button type="button" onClick={() => onPick(x.id)} className="flex min-h-16 w-full items-center justify-between gap-3 rounded-xl border border-line bg-raised px-4 py-2 text-left">
@@ -47,6 +50,7 @@ function List({ view, onPick }: { view: ChatView; onPick: (id: string) => void }
   );
   return (
     <div className="space-y-5">
+      {!!desk?.open.length && <section><h3 className="mb-2 font-semibold">{t("hd_title")}</h3><ul className="space-y-2">{desk.open.map((i) => <IssueRow key={i.id} i={i} onClick={() => onPick(`i:${i.id}`)} />)}</ul></section>}
       {seller && <section><h3 className="mb-2 font-semibold">{t("ch_guests")}</h3>{guests.length ? <ul className="space-y-2">{guests.map(row)}</ul> : <p className="text-sm text-signal">{t("ch_no_guests")}</p>}</section>}
       <section><h3 className="mb-2 font-semibold">{t("ch_staff")}</h3><ul className="space-y-2">{staff.map(row)}</ul></section>
     </div>
@@ -66,7 +70,7 @@ export function Bubbles({ list, me }: { list: GuestMessage[]; me: "guest" | "sta
   );
 }
 
-function Talk({ id, onBack, go }: { id: string; onBack: () => void; go: { order?: (id: string) => void; pay?: (id: string) => void } }) {
+function Talk({ id, issue, onIssue, onBack, go }: { id: string; issue?: Issue; onIssue: (i: Issue) => void; onBack: () => void; go: { order?: (id: string) => void; pay?: (id: string) => void } }) {
   const t = useT(), v = usePos(), say = useContext(Say), why = useWhy(), name = useName(), [talk, setTalk] = useState<Open | null>(null), [text, setText] = useState(""), [busy, setBusy] = useState(false), [ask, setAsk] = useState<"accept" | "decline" | "close" | "show" | null>(null);
   const mid = useRef(uuid());   // the same message keeps its id until it was sent
   const take = useCallback((r: { data: Open | null; code: string }) => { if (r.data) setTalk(r.data); return !!r.data; }, []);
@@ -81,6 +85,7 @@ function Talk({ id, onBack, go }: { id: string; onBack: () => void; go: { order?
   return (
     <div className="space-y-3">
       <div className="flex items-center gap-2"><Button variant="ghost" className="min-h-12" onClick={onBack}>‹ {t("ch_all")}</Button><p className="min-w-0 flex-1 truncate text-right font-semibold">{name(x)}</p></div>
+      {issue && <ul><IssueRow i={issue} onClick={() => onIssue(issue)} /></ul>}
       {guest && <div className="flex flex-wrap gap-2">
         {x.orderId && go.order && <Button className="min-h-12" onClick={() => go.order!(x.orderId!)}>{t("ch_open_order")}</Button>}
         {x.orderId && go.pay && (x.orderStatus === "open" || x.orderStatus === "billing") && <Button className="min-h-12" onClick={() => go.pay!(x.orderId!)}>{t("ch_open_bill")}</Button>}

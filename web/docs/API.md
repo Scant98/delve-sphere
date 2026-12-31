@@ -44,6 +44,12 @@ Success statuses: creating calls (`POST /orders`, `/orders/:id/items`, `/orders/
 - Staff: `GET /chat`, `GET /chat/:thread?read=1`, `POST /chat/:thread/messages {id, text}`; for a guest's conversation also `/order {orderId}` (show them a bill), `/accept {draftId, orderId | newId}`, `/decline {draftId, text?}`, `/close`. `team` and `kitchen` are the staff's own rooms.
 - Changes arrive as `chat.upserted` events that carry only the conversation's id.
 
+**Service Desk** (guests' problems; works with Connect):
+- Guest: `POST /guest/help {id, kind, item?, text?, lang?}`, `POST /guest/help/verdict {issueId, ok}`; `GuestView.issue` is the current one.
+- Staff [waiter, cashier, manager, owner]: `GET /issues` → `{open, done}`, `POST /issues {id, orderId, kind, item?, text?}` for something a guest said, `POST /issues/:id/owner {staffId}` (someone else: manager, owner), `POST /issues/:id/solve {fix, note?}`. The first answer in the guest's conversation counts as the answer.
+- `GET /issues/report` [owner, manager] → 30 days: how many, minutes to the answer and to the solution, kinds, dishes, people.
+- Changes arrive as `issue.upserted` events with only the id.
+
 **Kitchen Pulse** (waiting times; `business.pulse {base, per, spread, delays?}` in minutes, absent = off, set by `PATCH /business {pulse}`):
 - The estimate is worked out on each device by `src/lib/pos/pulse.ts`, so it also works without internet. `order.items[].readyAt` is when the kitchen finished a dish.
 - `POST /orders/:id/promise {from, to}` [waiter, cashier, manager, owner]: a person told the guest this time. `order.promise {from, to, at, by, times}`.

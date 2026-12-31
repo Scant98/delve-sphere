@@ -4,6 +4,7 @@ import type { Order, Table } from "@/lib/types";
 import { eatDayStart, fmtAge, fmtTime } from "@/lib/client";
 import { formatTzs, METHOD_LABEL } from "@/lib/money";
 import { itemCount, MethodBadges, plural, StatusBadge, TYPE_LABEL } from "./order-bits";
+import { DeskCard } from "./desk-card";
 import { MoneyCard } from "./money-card";
 import { PulseCard } from "./pulse-card";
 import { orderTableName, staffName, useNow, useStore } from "./store";
@@ -104,6 +105,7 @@ export function LiveView() {
         <Kpi label="Average ticket" value={formatTzs(view.avg)} />
       </div>
 
+      <DeskCard />
       <MoneyCard />
       <PulseCard />
 

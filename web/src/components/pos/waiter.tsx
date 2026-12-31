@@ -14,6 +14,7 @@ import { uuid } from "@/lib/client";
 import { Composer } from "./composer";
 import { Ask, BIG, engine, Icon, IconButton, INPUT, Note, useAge, useKept, usePos, useRun, useT, tag } from "./kit";
 import { GuestLink } from "./chat";
+import { LogProblem } from "./desk";
 import { PulseAlert, PulseLine, Quote } from "./pulse";
 import { TrailSteps } from "./trail";
 
@@ -121,6 +122,7 @@ function OrderPage({ at, setAt, lines, setLines, name, setName, onBack, onDone, 
         {o && at.type === "takeaway" && <GuestLink o={o} />}
         {o?.status === "billing" && <Badge tone="warn">{t("table_billing")}</Badge>}
         {at.type === "dine_in" && o && !closed && <Button variant="ghost" className="min-h-12 text-teal-hi" onClick={onAnother}>{t("action_another_check")}</Button>}
+        {o && <LogProblem o={o} small />}
       </div>
       {o && (v.trails[o.id] || v.waits[o.id]) && <div className="mx-auto w-full max-w-7xl px-3 pb-2"><TrailSteps o={o} /></div>}
       {o && v.business!.pulse && (o.promise || o.items.some((i) => i.sentAt && !i.voided)) && <div className="mx-auto w-full max-w-7xl px-3 pb-2 empty:hidden"><PulseLine key={o.promise?.at} o={o} /></div>}
