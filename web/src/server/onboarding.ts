@@ -41,6 +41,21 @@ export function reissue(req: Request, businessId: string) {
 export const activateBody = z.strictObject({
   businessCode: text(20), username: text(32), credential: text(64), pin: pinSchema,
 });
+export const checkBody = activateBody.omit({ pin: true });
+/** Says whose key this is, without using it up. The same refusal as `activate`, whatever is wrong. */
+export function checkActivation(b: z.infer<typeof checkBody>) {
+  const c = byCode(b.businessCode);
+  const invalid = () => forbidden("Invalid or expired activation details");
+  if (!c) throw invalid();
+  return inCustomer(c, () => {
+    const r = get<{ owner: string; name: string; vertical: "restaurant" | "retail"; expiresAt: number }>(`SELECT s.name AS owner, b.name, b.vertical, a.expiresAt FROM activation a
+      JOIN staff s ON a.staffId=s.id JOIN businesses b ON b.id=s.businessId
+      WHERE s.businessId=? AND s.username=? AND s.active=1 AND s.role='owner' AND a.digest=? AND a.expiresAt>?`, c.id, b.username.toLowerCase(), sha256(b.credential), Date.now());
+    if (!r) throw invalid();
+    if (blocked()) throw paused();
+    return r;
+  });
+}
 export async function activate(b: z.infer<typeof activateBody>) {
   const c = byCode(b.businessCode);
   const invalid = () => forbidden("Invalid or expired activation details");

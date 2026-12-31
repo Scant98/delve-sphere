@@ -47,6 +47,7 @@ cd ../android && export JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64
 **Bank statement** (`/bank`, `SPEC.md` §11): import a CSV statement for a bank or mobile-money account, map its columns once, and DELVE ticks each line off against the books (same amount within 3 days). Lines left over can be ticked by hand, recorded as money in/out, or ignored; re-importing an overlapping statement skips lines already there.
 
 New customer: `npm run provision -- --name "Mgahawa X" --vertical restaurant --owner-name Asha --username asha --pin 123456 --sample` (or the `/provision` page).
+A customer created in the DELVE admin gets a one-time key instead: the owner opens `/signup`, enters the key, chooses a PIN and fills in the business details.
 
 ## Hardware store
 - Shop: `/hardware` (catalogue, cart, customer accounts, invoices, tracking). Staff: `/admin/store`, signed in with `ADMIN_KEY`.

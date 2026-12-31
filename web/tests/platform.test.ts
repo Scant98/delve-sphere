@@ -59,6 +59,8 @@ it("one-time activation can be replaced, cannot cross tenants, and never returns
   assert.equal(handoff.businessCode,business.code);
   const fresh = check(await admin("POST",path+"/handoff"));
   assert.notEqual(fresh.credential,handoff.credential);
+  // Looking a key up says whose it is and leaves it usable; every wrong detail gets the same answer.
+  const look = (credential:string, more = {}) => api.post("/auth/activate/check",undefined,{username:"demoowner",businessCode:business.code,credential,...more});
   const activate = (credential:string, businessCode = business.code) => api.post("/auth/activate",undefined,{username:"demoowner",businessCode,credential,pin:"451261"});
   check(await activate(handoff.credential),403);
   check(await activate(fresh.credential,b.code),403);
@@ -66,6 +68,9 @@ it("one-time activation can be replaced, cannot cross tenants, and never returns
   assert.equal(check(await activate(fresh.credential),403)&&(await activate(fresh.credential)).body.error,"suspended");
   assert.equal((await activate(handoff.credential)).body.error,"forbidden");
   check(await admin("PATCH",path,{suspended:false}));
+  for (let i=0;i<2;i++) { const seen = check(await look(fresh.credential)); assert.deepEqual([seen.owner,seen.name,seen.vertical],["Private Name","Demo","retail"]); assert.ok(!JSON.stringify(seen).includes(business.id)); }
+  const no = await Promise.all([look(handoff.credential),look("x"),look(fresh.credential,{username:"someone"}),look(fresh.credential,{businessCode:b.code}),look(fresh.credential,{businessCode:"NOCODE"})]);
+  no.forEach(x=>assert.deepEqual(check(x,403),no[0].body));
   const replies = await Promise.all([activate(fresh.credential),activate(fresh.credential)]);
   assert.deepEqual(replies.map(r=>r.status).sort(),[200,403]);
   check(await admin("POST",path+"/handoff"),404);
@@ -76,6 +81,7 @@ it("one-time activation can be replaced, cannot cross tenants, and never returns
   const logs = JSON.stringify(check(await admin("GET",path+"/logs")));
   assert.doesNotMatch(logs,/Private Name|demoowner|451261|digest|token|pinHash/);
   assert.ok(!logs.includes(handoff.credential) && !logs.includes(fresh.credential));
+  assert.equal((await look(fresh.credential)).status,403);
   assert.match(logs,/activated/);
 });
 

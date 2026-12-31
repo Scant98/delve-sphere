@@ -1,0 +1,29 @@
+/* Sign in and signup. The forms are opaque and bright; glass is only for what lies over a photograph or the warm wall. Colours: ../white.css */
+.auth { font-family: var(--font-inter), var(--font-sans); --sand: #f3ece1; }
+.auth :is(h1, h2, .hd) { font-family: var(--font-jakarta), var(--font-inter), sans-serif; }
+.auth :is(h1, h2) { letter-spacing: -0.02em; }
+.auth .code { font-family: var(--font-jetbrains), var(--font-mono); font-variant-ligatures: none; }
+.auth input:not([type="checkbox"]):not([type="radio"]) { min-height: 3rem; font-size: 1rem; }
+/* A browser's autofill must stay readable on the white field */
+.auth input:-webkit-autofill { -webkit-text-fill-color: #00181a; box-shadow: inset 0 0 0 40px #eef5f4; }
+
+/* The wall behind the glass while there is no photograph, and behind the setup form: warm light on plaster with a little of DELVE's teal */
+.auth-wall {
+  background:
+    radial-gradient(60% 50% at 18% 12%, rgb(255 255 255 / 0.95), transparent 70%),
+    radial-gradient(55% 45% at 92% 18%, rgb(127 179 184 / 0.5), transparent 70%),
+    radial-gradient(70% 55% at 80% 96%, rgb(214 178 130 / 0.55), transparent 72%),
+    linear-gradient(160deg, #f7f2ea, #e8dfd1);
+}
+.auth-glass {
+  background: linear-gradient(150deg, rgb(255 255 255 / 0.72), rgb(255 255 255 / 0.46));
+  -webkit-backdrop-filter: blur(16px) saturate(1.4);
+  backdrop-filter: blur(16px) saturate(1.4);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.95), inset 0 0 0 1px rgb(255 255 255 / 0.45), 0 0 0 1px rgb(0 24 26 / 0.07), 0 18px 40px -18px rgb(0 24 26 / 0.4);
+}
+/* Over a photograph the words need more behind them */
+.auth-glass-photo { background: linear-gradient(150deg, rgb(255 255 255 / 0.88), rgb(255 255 255 / 0.74)); }
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .auth-glass { background: #fbf8f3; } }
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .auth-glass { background: #fbf8f3; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: 0 0 0 1px #6b7877; }
+}
