@@ -34,7 +34,7 @@ export function ReceiptBox({ o, table, staff }: { o: Order; table?: string; staf
 
 /** Takes payments until nothing is left to pay, then shows the receipt. */
 export function PayBox({ o, onClose }: { o: Order; onClose: () => void }) {
-  const t = useT(), v = usePos(), title = useTitle(), table = v.tables.find((x) => x.id === o.tableId)?.name;
+  const t = useT(), v = usePos(), title = useTitle(), table = v.tables.find((x) => x.id === o.tableId)?.name, [adding, setAdding] = useState(false);
   if (o.status === "paid") return (
     <Modal title={t("pay_success_title")} onClose={onClose}>
       <div className="space-y-3">
@@ -46,12 +46,15 @@ export function PayBox({ o, onClose }: { o: Order; onClose: () => void }) {
     </Modal>
   );
   // A payment or a discount changes what is left, and the form starts again from there.
-  return <Modal title={title(o, table)} onClose={onClose} sticky><PayForm key={`${o.payments.length}:${balanceOf(o)}`} o={o} onClose={onClose} /></Modal>;
+  return <>
+    <Modal title={title(o, table)} onClose={onClose} sticky><PayForm key={`${o.payments.length}:${balanceOf(o)}`} o={o} onClose={onClose} onAdd={() => setAdding(true)} /></Modal>
+    {adding && <AddItems o={o} onClose={() => setAdding(false)} />}
+  </>;
 }
 
-function PayForm({ o, onClose }: { o: Order; onClose: () => void }) {
+function PayForm({ o, onClose, onAdd }: { o: Order; onClose: () => void; onAdd: () => void }) {
   const t = useT(), v = usePos(), run = useRun(), left = balanceOf(o), methods = v.business!.paymentMethods.length ? v.business!.paymentMethods : [...PAYMENT_METHODS];
-  const [chosen, setMethod] = useState<PaymentMethod>(methods[0]), [text, setText] = useState(o.payments.length ? "" : String(left || "")), [ref, setRef] = useState(""), [off, setOff] = useState(false), [adding, setAdding] = useState(false), [fresh, setFresh] = useState(true);
+  const [chosen, setMethod] = useState<PaymentMethod>(methods[0]), [text, setText] = useState(o.payments.length ? "" : String(left || "")), [ref, setRef] = useState(""), [off, setOff] = useState(false), [fresh, setFresh] = useState(true);
   const method = methods.includes(chosen) ? chosen : methods[0], cash = method === "cash", amount = Number(text || 0);
   // After a part payment the amount starts empty: a second tap on the button must never take the rest.
   const over = !cash && amount > left, ready = amount > 0 && !over && (cash || !!ref.trim());
@@ -63,7 +66,7 @@ function PayForm({ o, onClose }: { o: Order; onClose: () => void }) {
         <div><p className="text-sm text-signal">{t("pay_balance_due")}</p><p className="tnum text-3xl font-semibold text-teal-hi">{formatTzs(left)}</p></div>
         <div className="flex flex-col items-end gap-1">{o.number > 0 && <Badge>{t("order_short", o.number)}</Badge>}
           {canPay(v.me!.role) && !o.payments.length && o.subtotal > 0 && <Button variant="ghost" className="min-h-12 text-teal-hi" onClick={() => setOff(true)}>{t("action_discount")}{o.discount > 0 && ` −${formatTzs(o.discount)}`}</Button>}
-          {canPay(v.me!.role) && <Button variant="ghost" className="min-h-12 text-teal-hi" onClick={() => setAdding(true)}>{t("action_add_item")}</Button>}</div>
+          {canPay(v.me!.role) && <Button variant="ghost" className="min-h-12 text-teal-hi" onClick={onAdd}>{t("action_add_item")}</Button>}</div>
       </div>
       {o.payments.map((p) => <p key={p.id} className="text-sm text-signal">✓ {t(`method_${p.method}`)}{p.reference && ` (${p.reference})`} · {formatTzs(p.amount)}</p>)}
       <div role="group" aria-label={t("pay_method")} className="flex flex-wrap gap-2">{methods.map((m) => <Chip key={m} on={m === method} onClick={() => { setMethod(m); if (m !== "cash" && amount > left) { setText(String(left)); setFresh(true); } }}>{t(`method_${m}`)}</Chip>)}</div>
@@ -78,7 +81,6 @@ function PayForm({ o, onClose }: { o: Order; onClose: () => void }) {
         <Button variant="ghost" className="min-h-11 w-full" onClick={onClose}>{t("action_close")}</Button>
       </div>
       {off && <DiscountBox o={o} onClose={() => setOff(false)} />}
-      {adding && <AddItems o={o} onClose={() => setAdding(false)} />}
     </div>
   );
 }

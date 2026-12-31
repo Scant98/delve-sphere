@@ -12,6 +12,8 @@ import { Ask, BIG, engine, Icon, IconButton, INPUT, Note, useAge, useKept, usePo
 interface At { orderId?: string; tableId?: string; type: OrderType }
 const readyIn = (o: Order) => o.items.filter((i) => !i.voided && i.status === "ready").length;
 const live = (o: Order) => !isClosed(o);
+/** Who opened the table's first open check, so the floor shows whose table it is. */
+const waiterOf = (o: Order, me: { id: string; name: string } | null, staff: { id: string; name: string }[]) => o.staffName ?? (o.staffId === me?.id ? me.name : staff.find((s) => s.id === o.staffId)?.name) ?? null;
 
 /** Tables by zone, and one order at a time. A new order exists only once it is sent, so going back never leaves empty orders. */
 export function Waiter() {
@@ -66,7 +68,8 @@ function Floor({ onTable, onOrder, onTakeaway }: { onTable: (t: Table, open: Ord
         {!tables.length && !loose.length && <Note>{t("floor_no_tables")}</Note>}
         {zones.map((z) => (
           <section key={z}><h2 className="mb-2 font-medium text-signal">{z || t("zone_other")}</h2>
-            <ul className={grid}>{tables.filter((x) => (x.zone || "") === z).map((x) => { const l = open.filter((o) => o.tableId === x.id); return card(x.id, x.name, x.seats ? t("seats", x.seats) : null, l, () => onTable(x, l)); })}</ul></section>
+            <ul className={grid}>{tables.filter((x) => (x.zone || "") === z).map((x) => { const l = open.filter((o) => o.tableId === x.id); const first = [...l].sort((a, b) => a.createdAt - b.createdAt)[0], waiter = first ? waiterOf(first, v.me, v.staff) : null;
+            return card(x.id, x.name, [x.seats ? t("seats", x.seats) : null, waiter].filter(Boolean).join(" · ") || null, l, () => onTable(x, l)); })}</ul></section>
         ))}
         {loose.length > 0 && <section><h2 className="mb-2 font-medium text-signal">{t("zone_takeaway")}</h2><ul className={grid}>{loose.map((o) => card(o.id, t("order_short", o.number || "–"), o.customerName ?? null, [o], () => onOrder(o)))}</ul></section>}
       </div>
