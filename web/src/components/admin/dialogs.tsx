@@ -63,7 +63,7 @@ function RecordPayment({ b, now, turnOn, onClose, onDone }: { b: Business; now: 
         <div className="space-y-2">
           <Field label="Paid until" error={errors.date} hint="The system works to the end of this day, plus one more day.">{(i, d) => <Input id={i} aria-describedby={d} type="date" min={today} max="2099-12-31" value={date} onChange={(e) => setDate(e.target.value)} />}</Field>
           <div className="grid grid-cols-4 gap-2" role="group" aria-label="Paid for">
-            {[1, 3, 6, 12].map((n) => { const to = addMonths(start, n); return <button key={n} type="button" aria-pressed={date === to} onClick={() => setDate(to)} className={cx("min-h-11 rounded-xl border text-sm", date === to ? "border-teal bg-teal/15 text-teal-hi" : "border-line text-signal hover:border-teal hover:text-mist")}>{n === 12 ? "1 year" : `${n} month${n > 1 ? "s" : ""}`}</button>; })}
+            {[1, 3, 6, 12].map((n) => { const to = addMonths(start, n); return <button key={n} type="button" aria-pressed={date === to} onClick={() => setDate(to)} className={cx("min-h-11 rounded-xl text-sm transition-colors", date === to ? "bg-tint font-semibold text-teal-hi" : "bg-raised hover:bg-tint")}>{n === 12 ? "1 year" : `${n} month${n > 1 ? "s" : ""}`}</button>; })}
           </div>
         </div>
         <Field label="Reference or note (optional)" hint="For example the M-Pesa reference.">{(i, d) => <Input id={i} aria-describedby={d} value={note} onChange={(e) => setNote(e.target.value)} maxLength={200} />}</Field>
@@ -147,7 +147,7 @@ export function HandoffView({ data, actions }: { data: Handoff; actions: React.R
   return (
     <div className="space-y-4">
       <p className="text-sm text-signal">Give these to the owner privately. They open the activation page and choose a PIN. The key works once, until {eatStamp(data.expiresAt)}, and is not shown again.</p>
-      <dl className="space-y-3 rounded-xl border border-line p-4 select-text">
+      <dl className="space-y-3 rounded-xl bg-raised p-4 select-text">
         {[["Activation page", data.appUrl], ["Business code", data.businessCode], ["Username", data.username], ["Activation key", data.credential], ["Server address for Android", data.serverUrl]].map(([label, value]) => (
           <div key={label}><dt className="text-sm text-signal">{label}</dt><dd className="font-mono break-all select-all" data-testid={label === "Business code" ? "business-code" : undefined}>{value}</dd></div>
         ))}
@@ -229,7 +229,7 @@ export function ActivityLog({ businessId, onClose }: { businessId: string; onClo
         <p className="text-sm text-signal">Messages to the business&rsquo;s other systems: {data.deliveries.failed ? "some failed" : data.deliveries.pending ? "some are waiting" : "no problems"}.</p>
         {([["audit", "Access and account"], ["operations", "Changes by the business"]] as const).map(([k, title]) => (
           <section key={k}>
-            <h3 className="mb-1 font-semibold">{title}</h3>
+            <h3 className="mb-1 font-medium">{title}</h3>
             {!data[k].length && <p className="text-sm text-signal">Nothing recorded yet.</p>}
             <ul className="divide-y divide-line text-sm">{data[k].map((x, i) => <li key={i} className="flex justify-between gap-4 py-2"><span className="first-letter:uppercase">{x.action}</span><span className="tnum shrink-0 text-signal">{eatStamp(x.at)}</span></li>)}</ul>
           </section>

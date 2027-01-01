@@ -41,18 +41,4 @@ object Slips {
         order.note?.takeIf { it.isNotBlank() }?.let { add(Line("${s.note}: $it", bold = true)) }
         total?.let { add(Line(it, bold = true)) }
     }
-
-    /** The receipt text the app already shows, dressed for paper: the name big, the total bold. */
-    fun receipt(text: String, total: String, columns: Int, heading: String? = null): List<Line> = buildList {
-        val lines = text.lines()
-        heading?.let { add(Line("*** $it ***", bold = true, center = true)) }
-        lines.forEachIndexed { n, l ->
-            add(when {
-                n == 0 -> Line(l, bold = true, big = l.length <= columns / 2, center = true)
-                l.startsWith("$total ") -> Line(l, bold = true)
-                n > lines.indexOfLast { it.startsWith("---") } -> Line(l, center = true)
-                else -> Line(l)
-            })
-        }
-    }
 }

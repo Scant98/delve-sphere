@@ -5,8 +5,9 @@ import { LINES, type BooksInfo, type MoneyView } from "@/lib/books";
 import { chunkLines, findHeader, guessMapping, parseCsv, toLines, type BankLine, type BankView as View, type ImportResult, type Mapping } from "@/lib/bank";
 import { formatTzs } from "@/lib/money";
 import { useApi } from "../use-api";
-import { Badge, Button, Card, cx, Empty, ErrorState, Field, Input, Loading, Modal, Notice, PageHeader, Select } from "../ui";
-import { BooksGate, fmtDay, FormShell, num, Stat, Table, Tabs, Td, Th, useSubmit } from "./bits";
+import { Amount, Figures, Status } from "../office-bits";
+import { Button, cx, Empty, ErrorState, Field, Input, Loading, Modal, Notice, PageHeader, Select } from "../ui";
+import { BooksGate, fmtDay, FormShell, num, Sub, Table, Tabs, Td, Th, useSubmit } from "./bits";
 import { CodeSelect, TextField, VatCheck } from "./stock-parts";
 
 type Info = BooksInfo & { from: string };
@@ -48,16 +49,13 @@ function Bank({ info }: { info: Info }) {
 
   return (
     <>
-      <PageHeader title="Bank statement" sub="Tick the statement off against what the books say came in and went out"
-        actions={<Button variant="primary" onClick={() => open({ kind: "import" })}>Import statement</Button>} />
-      <div className="space-y-4">
-        <div className="max-w-sm">
-          <Field label="Account">{(id) => (
-            <Select id={id} value={data.account} onChange={(e) => { setAccount(e.target.value); setFilter(null); setSaved(null); }}>
-              {choices.map((a) => <option key={a.code} value={a.code}>{a.name}</option>)}
-            </Select>
-          )}</Field>
-        </div>
+      <PageHeader title="Bank statement" sub="Tick the statement off against what the books say came in and went out" actions={<>
+        <Select aria-label="Account" className="w-auto! max-w-48" value={data.account} onChange={(e) => { setAccount(e.target.value); setFilter(null); setSaved(null); }}>
+          {choices.map((a) => <option key={a.code} value={a.code}>{a.name}</option>)}
+        </Select>
+        <Button variant="primary" onClick={() => open({ kind: "import" })}>Import statement</Button>
+      </>} />
+      <div className="space-y-5">
         {saved && <Notice tone="teal">{saved}</Notice>}
         {failed && <Notice tone="crit">{failed}</Notice>}
 
@@ -65,49 +63,42 @@ function Bank({ info }: { info: Info }) {
           <Empty>No statement for {name} yet. Download it from the bank or mobile money website as a CSV file, then press Import statement.</Empty>
         ) : (
           <>
-            <div className="grid gap-3 sm:grid-cols-3">
-              <Stat label="Still to tick" value={String(data.counts.unmatched)} tone={data.counts.unmatched ? "warn" : undefined} />
-              <Stat label="The imported lines add up to" value={formatTzs(data.statementBalance)} />
-              <Stat label={`The books say ${name} holds`} value={formatTzs(data.ledgerBalance)} />
-            </div>
-            <p className="text-sm text-signal">
+            <Figures items={[
+              { label: "Still to tick", value: <span className={data.counts.unmatched ? "text-warn" : undefined}>{data.counts.unmatched}</span> },
+              { label: "The imported lines add up to", value: <Amount n={data.statementBalance} /> },
+              { label: `The books say ${name} holds`, value: <Amount n={data.ledgerBalance} /> },
+            ]} />
+            <p className="max-w-3xl text-sm text-signal">
               {data.counts.unmatched === 0 ? "Every line on the statement is ticked or ignored. " : `${data.counts.unmatched} line${data.counts.unmatched === 1 ? "" : "s"} on the statement ${data.counts.unmatched === 1 ? "is" : "are"} not in the books yet: tick each against what was recorded, or record it now. `}
               {data.unmatchedLedger.length > 0 && `${data.unmatchedLedger.length} thing${data.unmatchedLedger.length === 1 ? "" : "s"} recorded in the books over the same days ${data.unmatchedLedger.length === 1 ? "is" : "are"} not on the statement. `}
               The two totals agree only when the statement goes back to the day the books started.
             </p>
 
-            <section aria-label="Statement lines">
+            <section aria-label="Statement lines" className="space-y-4">
               <Tabs tabs={FILTERS} value={shown} onChange={setFilter} />
               {lines.length === 0 ? <Empty>Nothing here.</Empty> : (
-                <Card>
-                  <Table caption="Statement lines" head={<><Th>Date</Th><Th>On the statement</Th><Th right>In (out), TZS</Th><Th><span className="sr-only">Actions</span></Th></>}>
-                    {lines.map((l) => (
-                      <tr key={l.id} className={l.status === "ignored" ? "text-signal" : undefined}>
-                        <Td className="whitespace-nowrap">{fmtDay(l.date)}</Td>
-                        <Td className="min-w-48">
-                          <span className="font-medium">{l.description}</span>
-                          <span className="block text-xs text-signal">
-                            {l.match ? `Ticked against ${l.match.ref}, ${l.match.memo} (${fmtDay(l.match.date)})` : l.status === "ignored" ? "Ignored" : "Not ticked"}{l.ref ? ` · ${l.ref}` : ""}
-                          </span>
-                        </Td>
-                        <Td right>{num(l.amount)}</Td>
-                        <Td>
-                          <div className="flex flex-wrap justify-end gap-1">
-                            {l.status === "unmatched" && <>
-                              <Button small onClick={() => open({ kind: "tick", line: l })}>Tick against…</Button>
-                              <Button small onClick={() => open({ kind: "record", line: l })}>Record it</Button>
-                              <Button small variant="ghost" busy={busy === l.id} onClick={() => act(l, "ignore")}>Ignore</Button>
-                            </>}
-                            {l.status === "matched" && <><Badge tone="teal">Ticked</Badge><Button small variant="ghost" busy={busy === l.id} aria-label={`Untick ${l.description}`} onClick={() => act(l, "unmatch")}>Untick</Button></>}
-                            {l.status === "ignored" && <Button small variant="ghost" busy={busy === l.id} aria-label={`Bring back ${l.description}`} onClick={() => act(l, "restore")}>Bring back</Button>}
-                          </div>
-                        </Td>
-                      </tr>
-                    ))}
-                  </Table>
-                </Card>
+                <ul className="card divide-y divide-line">
+                  {lines.map((l) => (
+                    <li key={l.id} className={cx("grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 px-4 py-2.5 text-sm sm:px-5 lg:grid-cols-[6.5rem_minmax(0,1fr)_auto_19.5rem]", l.status === "ignored" && "text-signal")}>
+                      <span className="col-span-2 text-xs text-signal lg:col-span-1 lg:text-sm">{fmtDay(l.date)}</span>
+                      <p className="min-w-0 break-words"><span className="font-medium">{l.description}</span>
+                        <Sub>{l.match ? `Ticked against ${l.match.ref}, ${l.match.memo} (${fmtDay(l.match.date)})` : l.status === "ignored" ? "Ignored" : "Not ticked"}{l.ref ? ` · ${l.ref}` : ""}</Sub>
+                      </p>
+                      <span className="tnum text-right font-semibold whitespace-nowrap"><span className="sr-only">{l.amount > 0 ? "In" : "Out"}, TZS </span>{num(l.amount)}</span>
+                      <div className="col-span-2 flex flex-wrap items-center gap-2 lg:col-span-1 lg:justify-end lg:gap-1">
+                        {l.status === "unmatched" && <>
+                          <Button small onClick={() => open({ kind: "tick", line: l })}>Tick against…</Button>
+                          <Button small onClick={() => open({ kind: "record", line: l })}>Record it</Button>
+                          <Button small variant="ghost" busy={busy === l.id} onClick={() => act(l, "ignore")}>Ignore</Button>
+                        </>}
+                        {l.status === "matched" && <><Status tone="teal">Ticked</Status><Button small variant="ghost" busy={busy === l.id} aria-label={`Untick ${l.description}`} onClick={() => act(l, "unmatch")}>Untick</Button></>}
+                        {l.status === "ignored" && <Button small variant="ghost" className="max-lg:-ml-3" busy={busy === l.id} aria-label={`Bring back ${l.description}`} onClick={() => act(l, "restore")}>Bring back</Button>}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
               )}
-              {data.lines.length >= 1000 && <p className="mt-2 text-xs text-signal">Showing the newest 1,000 lines.</p>}
+              <p className="text-xs text-signal">Amounts in TZS. In brackets: money that went out.{data.lines.length >= 1000 && " Showing the newest 1,000 lines."}</p>
             </section>
           </>
         )}
@@ -132,10 +123,10 @@ function TickForm({ line, view, onDone, onClose }: { line: BankLine; view: View;
         {same.length === 0 ? (
           <Empty>Nothing in the books for {inOut(line.amount)} that is not ticked already. If it was never recorded, close this and press Record it.</Empty>
         ) : (
-          <ul className="divide-y divide-line rounded-xl border border-line">
+          <ul className="divide-y divide-line">
             {same.map((l) => (
-              <li key={`${l.entryId}:${l.n}`} className="flex items-center justify-between gap-3 p-3">
-                <span className="min-w-0 text-sm"><span className="block truncate font-medium">{l.memo}</span><span className="text-xs text-signal">{fmtDay(l.date)} · {l.ref}</span></span>
+              <li key={`${l.entryId}:${l.n}`} className="flex items-center justify-between gap-3 py-2">
+                <span className="min-w-0 text-sm"><span className="block truncate font-medium">{l.memo}</span><Sub>{fmtDay(l.date)} · {l.ref}</Sub></span>
                 <Button small variant="primary" busy={f.busy} onClick={() => f.submit(`/books/bank/lines/${line.id}`, { action: "match", entryId: l.entryId, n: l.n })}>Tick</Button>
               </li>
             ))}
@@ -236,7 +227,7 @@ function ImportForm({ account, name, onDone, onClose }: { account: string; name:
             ))}
           </div>
           {!ready ? <Notice>Choose the date column, and either the amount or the money in and money out columns.</Notice> : parsed && (
-            <div aria-live="polite" className="space-y-2 rounded-xl border border-line bg-raised p-3 text-sm">
+            <div aria-live="polite" className="space-y-2 rounded-xl bg-raised p-3.5 text-sm">
               <p className={cx("font-semibold", parsed.lines.length === 0 && "text-warn")}>{parsed.lines.length} line{parsed.lines.length === 1 ? "" : "s"} read{parsed.errors.length ? `, ${parsed.errors.length} could not be read` : ""}.</p>
               {parsed.errors.length > 0 && <ul className="space-y-0.5 text-xs text-signal">
                 {parsed.errors.slice(0, 8).map((e) => <li key={e.row}>Row {e.row}: {e.reason}</li>)}

@@ -13,7 +13,7 @@ const WEB = {
     failed_open: "Look", op_create: "New order", op_add: "Items added", op_update: "Item changed", op_send: "Sent to the kitchen", op_bill: "Bill requested", op_pay: "Payment", op_discount: "Discount", op_void: "Order voided", op_status: "Item status",
     err_offline: "Cannot reach the server. Check the internet connection, then try again.",
     err_server: "The server has a problem. Try again in a moment.", access_paused: "This business's DELVE service is paused. Contact DELVE to turn it on again. Sales already recorded on this device are kept.",
-    no_modules: "This account is for the back office: books, reports and attendance.", need_code: "New here? Your manager gives you the business code, your username and your PIN.",
+    no_modules: "This account is for the back office: books, reports and attendance.",
   },
   sw: {
     menu: "Menyu", language: "Lugha", print: "Chapisha", print_asking: "Inatuma…", print_here: "Chapisha kutoka kifaa hiki", print_silent: "Kifaa cha Android kilicho karibu na printa hakijibu. Hakikisha DELVE imefunguliwa humo. Kikirudi ndani ya dakika 10, bado kitachapisha.", print_nobody: "Hakuna kifaa cha Android kilicho tayari kuchapisha kwa ajili ya kifaa hiki. Kwenye kifaa cha Android kilicho karibu na printa: weka DELVE POS mpya kutoka delve.africa/get-app, ingia, gusa alama ya gia, kisha Printa, na uchague printa ya Risiti.", copied: "Imenakiliwa. Unaweza kuibandika popote.", back_office: "Ofisi ya nyuma", my_work: "Kazi yangu: zamu, malipo na likizo",
@@ -25,7 +25,7 @@ const WEB = {
     failed_open: "Angalia", op_create: "Oda mpya", op_add: "Bidhaa zimeongezwa", op_update: "Bidhaa imebadilishwa", op_send: "Imetumwa jikoni", op_bill: "Bili imeombwa", op_pay: "Malipo", op_discount: "Punguzo", op_void: "Oda imefutwa", op_status: "Hali ya bidhaa",
     err_offline: "Seva haipatikani. Angalia intaneti, kisha ujaribu tena.",
     err_server: "Seva ina hitilafu. Jaribu tena baada ya muda mfupi.", access_paused: "Huduma ya DELVE kwa biashara hii imesitishwa. Wasiliana na DELVE ili iwashwe tena. Mauzo yaliyorekodiwa kwenye kifaa hiki yamehifadhiwa.",
-    no_modules: "Akaunti hii ni ya ofisi ya nyuma: hesabu, ripoti na mahudhurio.", need_code: "Mgeni hapa? Meneja wako anakupa msimbo wa biashara, jina la mtumiaji na PIN.",
+    no_modules: "Akaunti hii ni ya ofisi ya nyuma: hesabu, ripoti na mahudhurio.",
   },
 };
 const ALL: Record<Lang, Record<string, string>> = { en: { ...app.en, ...WEB.en }, sw: { ...app.sw, ...WEB.sw } };

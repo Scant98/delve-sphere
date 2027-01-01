@@ -9,6 +9,7 @@ import com.delve.pos.data.sync.OutboxEntry
 import com.delve.pos.data.sync.OutboxFlusher
 import com.delve.pos.data.sync.SyncEngine
 import com.delve.pos.domain.ChangeEvent
+import com.delve.pos.domain.Mate
 import com.delve.pos.domain.Order
 import com.delve.pos.domain.PosJson
 import com.delve.pos.domain.Snapshot
@@ -39,6 +40,7 @@ class SyncEngineTest {
     private val job = Job()
     private val unauthorized = AtomicInteger()
     private val requests = CopyOnWriteArrayList<String>()
+    private val teams = CopyOnWriteArrayList<List<Mate>>()
     /** Scripted responses for /events, consumed one per connection (last one repeats as "server down" 503). */
     private val streams = ArrayDeque<MockResponse>()
     @Volatile private var snapshotSeq = 40L
@@ -65,7 +67,7 @@ class SyncEngineTest {
         val api = ApiClient(OkHttpClient(), baseUrl = { server.url("/").toString() }, token = { "tok" })
         val applier = ChangeApplier(store)
         engine = SyncEngine(api, store, applier, OutboxFlusher(api, store, applier), CoroutineScope(job + Dispatchers.IO),
-            onUnauthorized = { unauthorized.incrementAndGet() }, initialBackoffMs = 20, maxBackoffMs = 80)
+            onUnauthorized = { unauthorized.incrementAndGet() }, initialBackoffMs = 20, maxBackoffMs = 80, onSnapshot = { teams += it.team })
     }
 
     @After fun tearDown() { engine.stop(); job.cancel(); server.shutdown() }
@@ -91,6 +93,7 @@ class SyncEngineTest {
         assertEquals("/api/v1/snapshot", requests.first())
         assertEquals("/api/v1/events?since=40", eventRequests().first())
         assertEquals(listOf("i1", "i42"), store.orders["o1"]!!.order.items.map { it.id }) // last event wins
+        assertEquals(1, teams.size) // the names for the sign-in page are handed over once per snapshot
     }
 
     @Test fun `reconnect resumes from the last applied seq without a new snapshot`() {

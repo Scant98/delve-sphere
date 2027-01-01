@@ -2,8 +2,10 @@
 import { useState, type FormEvent } from "react";
 import type { Role, Staff } from "@/lib/types";
 import { api, errMsg, uuid } from "@/lib/client";
+import { Status } from "./office-bits";
+import { Avatar } from "./sign-in";
 import { useStore } from "./store";
-import { Badge, Button, Confirm, Empty, Field, Input, Modal, Notice, PageHeader, Select, Toggle } from "./ui";
+import { Badge, Button, Confirm, cx, Empty, Field, Input, Modal, Notice, PageHeader, Select, Toggle } from "./ui";
 
 const ROLES: Role[] = ["owner", "manager", "accountant", "cashier", "waiter", "kitchen"];
 const FLOOR: Role[] = ["cashier", "waiter", "kitchen"];
@@ -31,18 +33,21 @@ export function StaffView() {
     <>
       <PageHeader title="Staff" sub={`${s.staff.filter((x) => x.active).length} active`} actions={<Button variant="primary" onClick={() => setEdit({ active: true })}>Add staff</Button>} />
       {s.staff.length === 0 ? <Empty>No staff yet.</Empty> : (
-        <ul className="space-y-2">
+        <ul className="card divide-y divide-line px-4 sm:px-5">
           {s.staff.map((m) => (
-            <li key={m.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-surface px-4 py-3">
-              <div className="min-w-0">
-                <p className={`truncate font-medium ${m.active ? "" : "text-signal"}`}>{m.name}{m.id === s.me?.id && <span className="ml-2 text-xs text-signal">(you)</span>}</p>
-                <p className="text-sm text-signal">@{m.username}</p>
-              </div>
-              <div className="flex items-center gap-2">
+            <li key={m.id} className="flex flex-wrap items-center gap-x-4 py-3">
+              <div className="flex min-w-0 flex-1 basis-60 items-center gap-3">
+                <Avatar name={m.name} className={cx("size-11", !m.active && "opacity-50")} />
+                <div className="min-w-0 flex-1">
+                  <p className={cx("break-words font-medium", !m.active && "text-signal")}>{m.name}{m.id === s.me?.id && <span className="ml-1 text-sm font-normal text-signal"> (you)</span>}</p>
+                  <p className="truncate text-sm text-signal">@{m.username}</p>
+                </div>
+                {!m.active && <Status tone="neutral">Inactive</Status>}
                 <Badge tone={m.role === "owner" || m.role === "manager" || m.role === "accountant" ? "teal" : "neutral"}>{label(m.role)}</Badge>
-                {!m.active && <Badge tone="warn">Inactive</Badge>}
+              </div>
+              <div className="-mb-2 ml-11 flex sm:-mr-3 sm:mb-0 sm:ml-0 sm:w-44 sm:justify-end">
                 {(canManage(m) || m.id === s.me?.id) && <Button small variant="ghost" onClick={() => setEdit(m)}>Edit</Button>}
-                {m.active && m.id !== s.me?.id && canManage(m) && <Button small variant="ghost" onClick={() => setDel(m)}>Deactivate</Button>}
+                {m.active && m.id !== s.me?.id && canManage(m) && <Button small variant="ghost" className="text-signal" onClick={() => setDel(m)}>Deactivate</Button>}
               </div>
             </li>
           ))}
@@ -90,7 +95,7 @@ function StaffForm({ initial, roles, isSelf, onClose }: { initial: Partial<Staff
         <Field label={creating ? "PIN (4–8 digits)" : "New PIN (leave blank to keep current)"} error={errors.pin} hint="Existing PINs are never shown.">
           {(id, d) => <Input id={id} aria-describedby={d} type="password" inputMode="numeric" autoComplete="new-password" value={pin} maxLength={8} onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))} />}
         </Field>
-        {!creating && !isSelf && <label className="flex items-center justify-between gap-3 text-sm"><span>Active</span><Toggle label="Active" checked={active} onChange={setActive} /></label>}
+        {!creating && !isSelf && <label className="flex items-center justify-between gap-3"><span>Active</span><Toggle label="Active" checked={active} onChange={setActive} /></label>}
         <div className="flex gap-2"><Button type="submit" variant="primary" busy={busy}>Save</Button><Button onClick={onClose}>Cancel</Button></div>
       </form>
     </Modal>

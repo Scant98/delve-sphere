@@ -6,11 +6,13 @@ import type { BooksInfo, StatementsResponse } from "@/lib/books";
 import { formatTzs } from "@/lib/money";
 import { useStore } from "../store";
 import { useApi } from "../use-api";
-import { Button, cx, ErrorState, Field, Loading, Notice, PageHeader, Select } from "../ui";
+import { Amount, Figures } from "../office-bits";
+import { Button, cx, ErrorState, Loading, Notice, PageHeader, Select } from "../ui";
 import { BooksGate, DateField, fmtDay, fmtMonth, Tabs } from "./bits";
 import { buildSheet, exportSheets, faults, rangeLabel, SHEETS, SheetView, type SheetKey } from "./statement-tables";
 
 const TABS = [...SHEETS, ["all", "All"]] as const;
+const PERIODS = [["month", "Month"], ["quarter", "Quarter"], ["year", "Financial year"], ["custom", "Chosen dates"]] as const;
 const KINDS = { month: 1, quarter: 3, year: 12 } as const;
 type Kind = keyof typeof KINDS | "custom";
 const DAY = /^\d{4}-(0[1-9]|1[0-2])-\d{2}$/;
@@ -75,34 +77,29 @@ function Inner({ info, reloadInfo }: { info: BooksInfo & { from: string }; reloa
             <Button disabled={!data || stale} onClick={() => data && exportSheets(sheets, business, `${tab === "all" ? "statements" : tab}-${data.range.from}_${data.range.to}.csv`)}>Export CSV</Button>
             <Button disabled={!data || stale} onClick={() => window.print()}>{tab === "all" ? "Print full pack" : "Print"}</Button>
           </>} />
-        <div className="mb-5 grid grid-cols-2 items-end gap-3 lg:flex lg:flex-wrap">
-          <Field label="Period">{(id) => (
-            <Select id={id} value={kind} onChange={(e) => set({ kind: e.target.value })}>
-              <option value="month">Month</option><option value="quarter">Quarter</option><option value="year">Financial year</option><option value="custom">Chosen dates</option>
-            </Select>
-          )}</Field>
-          <Field label="Compare with">{(id) => (
-            <Select id={id} value={compare} onChange={(e) => set({ compare: e.target.value })}>
-              <option value="none">Nothing</option><option value="previous">Period before</option><option value="year">Last year</option>
-            </Select>
-          )}</Field>
-          {kind === "custom" ? <>
+        <div className="mb-5 flex flex-wrap items-end gap-3">
+          <Tabs label="Period" tabs={PERIODS} value={kind} onChange={(k) => set({ kind: k })} />
+          {kind === "custom" ? <div className="grid w-full grid-cols-2 gap-3 sm:w-auto">
             <DateField label="From" value={from} min={info.from} max={to || today} onChange={(v) => set({ from: v, to })} />
             <DateField label="To" value={to} min={from || info.from} max={today} onChange={(v) => set({ from, to: v })} />
-          </> : (
-            <div className="col-span-2 flex items-center gap-2" role="group" aria-label="Change period">
-              <Button aria-label="Earlier period" disabled={start <= firstMonth} onClick={() => set({ at: addMonths(start, -1) })}>‹</Button>
-              <p aria-live="polite" className="min-w-0 flex-1 text-center text-sm font-medium lg:min-w-64">{label}</p>
-              <Button aria-label="Later period" disabled={addMonths(start, len) > thisMonth} onClick={() => set({ at: addMonths(start, len) })}>›</Button>
+          </div> : (
+            <div className="flex w-full items-center rounded-xl bg-raised sm:w-auto" role="group" aria-label="Change period">
+              <Button variant="ghost" className="text-xl" aria-label="Earlier period" disabled={start <= firstMonth} onClick={() => set({ at: addMonths(start, -1) })}>‹</Button>
+              <p aria-live="polite" className="min-w-36 flex-1 text-center text-[0.9375rem] font-medium">{label}</p>
+              <Button variant="ghost" className="text-xl" aria-label="Later period" disabled={addMonths(start, len) > thisMonth} onClick={() => set({ at: addMonths(start, len) })}>›</Button>
             </div>
           )}
+          <label className="flex w-full items-center gap-3 text-sm whitespace-nowrap text-signal sm:w-auto">Compare with
+            <Select value={compare} onChange={(e) => set({ compare: e.target.value })}>
+              <option value="none">Nothing</option><option value="previous">Period before</option><option value="year">Last year</option>
+            </Select>
+          </label>
         </div>
-        <Tabs tabs={TABS} value={tab} onChange={(t) => set({ tab: t })} />
       </div>
 
       {!valid ? <Notice>Choose a start date on or before the end date. The books start on {fmtDay(info.from)}.</Notice>
         : error && !data ? <ErrorState message={error} onRetry={reload} /> : !data ? <Loading /> : (
-          <div aria-busy={loading} className={cx("space-y-4 transition-opacity", stale && "opacity-60")}>
+          <div aria-busy={loading} className={cx("space-y-5 transition-opacity", stale && "opacity-60")}>
             {error && <div className="no-print"><Notice>{error} Showing the last figures loaded.</Notice></div>}
             {wrong.length > 0 && (
               <Notice tone="crit">
@@ -120,7 +117,10 @@ function Inner({ info, reloadInfo }: { info: BooksInfo & { from: string }; reloa
                 {data.compare && data.range.to > today && <p>This period is only to date; {rangeLabel(data.compare, today)} is shown whole.</p>}
               </Notice></div>
             )}
-            {sheets.map((s) => <SheetView key={s.key} sheet={s} business={business} provisional={provisional} range={{ from: data.range.from, to: data.range.to > today ? today : data.range.to }} />)}
+            <div className="items-start gap-5 space-y-5 lg:grid lg:grid-cols-[13rem_minmax(0,1fr)] lg:space-y-0 print:block">
+              <SheetNav value={tab} onChange={(t) => set({ tab: t })} />
+              <div className="space-y-5">{sheets.map((s) => <SheetView key={s.key} sheet={s} business={business} provisional={provisional} range={{ from: data.range.from, to: data.range.to > today ? today : data.range.to }} />)}</div>
+            </div>
             <footer className="statement-sign hidden print:block">
               <p className="text-xs">Prepared {fmtDay(today)} from the ledger. Every figure is the sum of posted entries.</p>
               <div className="mt-12 grid grid-cols-2 gap-10 text-sm">
@@ -133,26 +133,32 @@ function Inner({ info, reloadInfo }: { info: BooksInfo & { from: string }; reloa
   );
 }
 
+/** Beside the statement on a wide screen, above it on a narrow one. */
+function SheetNav({ value, onChange }: { value: (typeof TABS)[number][0]; onChange: (t: (typeof TABS)[number][0]) => void }) {
+  return <>
+    <div className="no-print lg:hidden"><Tabs label="Statement" tabs={TABS} value={value} onChange={onChange} /></div>
+    <div role="group" aria-label="Statement" className="no-print card sticky top-20 grid gap-0.5 p-2 max-lg:hidden">
+      {TABS.map(([k, name]) => <button key={k} type="button" aria-pressed={k === value} onClick={() => onChange(k)} className={cx("min-h-11 rounded-xl px-3 text-left text-[0.9375rem] transition-colors", k === value ? "bg-tint font-semibold text-teal-hi" : "hover:bg-raised")}>{name}</button>)}
+    </div>
+  </>;
+}
+
 /** The few figures an owner asks for first. */
 function Summary({ r: { current: c, prior: p } }: { r: StatementsResponse }) {
   const pct = (n: number | null) => (n === null ? "–" : `${n}%`);
   const wc = (s: typeof c) => s.balance.totalCurrentAssets - s.balance.currentLiabilities.total;
-  const items: [string, string, string | undefined, boolean][] = [
-    [c.income.netProfit < 0 ? "Loss" : "Net profit", formatTzs(c.income.netProfit), p && formatTzs(p.income.netProfit), c.income.netProfit < 0],
-    ["Gross margin", pct(c.ratios.grossMargin), p && pct(p.ratios.grossMargin), false],
-    ["Staff costs to revenue", pct(c.ratios.staffToRevenue), p && pct(p.ratios.staffToRevenue), false],
-    ["Cash at the end", formatTzs(c.cash.closing), p && formatTzs(p.cash.closing), c.cash.closing < 0],
-    ["Working capital", formatTzs(wc(c)), p && formatTzs(wc(p)), wc(c) < 0],
-    ["Current ratio", c.ratios.currentRatio?.toFixed(2) ?? "–", p && (p.ratios.currentRatio?.toFixed(2) ?? "–"), false],
-  ];
+  const tzs = (label: string, n: number, was: number | undefined) => ({ label, value: <Amount n={n} className={n < 0 ? "text-crit" : undefined} />, sub: was !== undefined && `was ${formatTzs(was)}` });
+  const ratio = (label: string, value: string, was: string | undefined) => ({ label, value, sub: was !== undefined && `was ${was}` });
   return (
-    <dl className="no-print grid grid-cols-2 gap-x-6 gap-y-3 border-y border-line py-3 sm:grid-cols-3 lg:grid-cols-6">
-      {items.map(([label, value, was, bad]) => (
-        <div key={label}>
-          <dt className="text-xs text-signal">{label}</dt>
-          <dd className={cx("tnum font-semibold", bad && "text-crit")}>{value}{was !== undefined && <span className="block text-xs font-normal text-signal">was {was}</span>}</dd>
-        </div>
-      ))}
-    </dl>
+    <div className="no-print lg:*:*:basis-[30%]">
+      <Figures items={[
+        tzs(c.income.netProfit < 0 ? "Loss" : "Net profit", c.income.netProfit, p?.income.netProfit),
+        ratio("Gross margin", pct(c.ratios.grossMargin), p && pct(p.ratios.grossMargin)),
+        ratio("Staff costs to revenue", pct(c.ratios.staffToRevenue), p && pct(p.ratios.staffToRevenue)),
+        tzs("Cash at the end", c.cash.closing, p?.cash.closing),
+        tzs("Working capital", wc(c), p && wc(p)),
+        ratio("Current ratio", c.ratios.currentRatio?.toFixed(2) ?? "–", p && (p.ratios.currentRatio?.toFixed(2) ?? "–")),
+      ]} />
+    </div>
   );
 }

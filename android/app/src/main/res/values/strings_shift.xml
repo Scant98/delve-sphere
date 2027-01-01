@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The cashier's sections, the day report and closing a shift (SPEC sections 9 and 15) -->
+    <string name="tab_report">Report</string>
+    <string name="tab_shift">Close shift</string>
+    <string name="group_billing">Asked for the bill</string>
+    <string name="group_open">Not asked yet</string>
+    <string name="report_previous">Day before</string>
+    <string name="report_next">Day after</string>
+    <string name="report_sales">Sales</string>
+    <string name="report_average">Average bill</string>
+    <string name="report_open">Not paid yet</string>
+    <string name="report_cancelled">Cancelled</string>
+    <string name="report_money">Money received</string>
+    <string name="report_money_hint">Change given back is already taken off the cash.</string>
+    <string name="report_unfinished">Also taken on bills that are not finished yet: %1$s</string>
+    <string name="report_items">Items sold</string>
+    <string name="report_staff">Sales by person</string>
+    <string name="report_closes">Shifts closed</string>
+    <string name="report_none">No sales on this day.</string>
+    <string name="needs_internet">This page needs the internet. Check the connection, then try again.</string>
+    <string name="shift_since">Since %1$s</string>
+    <string name="shift_my_sales">My sales</string>
+    <string name="shift_nothing">No sales since your last closing.</string>
+    <string name="shift_waiter_hint">When all your tables are paid, send your sales to the cashier. The cashier confirms them and your shift is closed.</string>
+    <string name="shift_open_title">Finish these first</string>
+    <string name="shift_open_hint">Each one must be paid at the cashier, or cancelled by a manager.</string>
+    <string name="action_shift_send">Send to the cashier</string>
+    <string name="shift_waiting">Waiting for the cashier to confirm</string>
+    <string name="shift_confirmed">%1$s confirmed your shift at %2$s.</string>
+    <string name="shift_returned">%1$s sent your shift back.</string>
+    <string name="shift_unsent">Some work on this device is not recorded at the server yet. Close the shift after that.</string>
+    <string name="shift_waiters">Waiters who finished</string>
+    <string name="shift_waiters_hint">Check that you have the money of their bills, then confirm.</string>
+    <string name="action_shift_confirm">Confirm</string>
+    <string name="action_shift_return">Send back</string>
+    <string name="shift_return_reason">What is wrong?</string>
+    <string name="shift_count_title">Count the money</string>
+    <string name="shift_count_hint">Count what you have and write it beside what the system says.</string>
+    <string name="shift_float">Cash in the drawer when you started</string>
+    <string name="shift_system">System says</string>
+    <string name="shift_counted">You counted</string>
+    <string name="shift_with_float">%1$s from the start and %2$s from sales</string>
+    <string name="shift_exact">Correct</string>
+    <string name="shift_short">%1$s missing</string>
+    <string name="shift_over">%1$s too much</string>
+    <string name="shift_left">Cash you leave in the drawer for the next cashier</string>
+    <string name="shift_left_error">You counted less cash than this.</string>
+    <string name="shift_take_out">Cash you take out of the drawer</string>
+    <string name="shift_note">Note, for example why money is missing (optional)</string>
+    <string name="action_shift_close">Close my shift</string>
+    <string name="shift_close_text">The count is saved and cannot be changed. The next cashier starts from zero.</string>
+    <string name="shift_closed">Your shift is closed</string>
+    <string name="shift_closed_text">Sign out now, so that the next person can sign in.</string>
+    <string name="shift_err_changed">The figures have just changed. Look at them again, then close.</string>
+    <string name="shift_err_bills_open">You still have tables to finish.</string>
+    <string name="shift_err_waiters_waiting">Confirm the waiters first, or send them back.</string>
+    <string name="shift_err_already_answered">Another cashier has already answered this.</string>
+    <string name="shift_err_generic">That did not work. Try again.</string>
+    <plurals name="bills_n">
+        <item quantity="one">%1$d bill</item>
+        <item quantity="other">%1$d bills</item>
+    </plurals>
+</resources>

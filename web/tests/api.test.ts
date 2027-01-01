@@ -330,7 +330,7 @@ describe("restaurant flow, money and VAT", () => {
 
     const r = (await api.get(`/orders/${o.id}/receipt`, t.waiter)).body;
     assert.equal(r.business.name, "Alpha Grill"); assert.equal(r.receiptNo, prev + 1); assert.equal(r.number, done.number);
-    assert.equal(r.staffName, "waiter"); assert.equal(typeof r.tableName, "string"); assert.equal(r.issuedAt, done.closedAt);
+    assert.equal(r.staffName, "waiter"); assert.equal(r.type, "dine_in"); assert.equal(typeof r.tableName, "string"); assert.equal(r.customerName, done.customerName); assert.equal(r.issuedAt, done.closedAt);
     assert.equal(r.total, 18500); assert.equal(r.vat + r.net, 18500); assert.equal(r.change, 0); assert.equal(r.payments.length, 2);
     assert.deepEqual(r.lines.map((l: any) => [l.name, l.qty, l.unitPrice, l.lineTotal]),
       [["Chips Kuku", 1, 8000, 8000], ["Soda", 2, 1500, 3000], ["Pilau", 1, 6000, 6000], ["Chai ya Maziwa", 1, 1500, 1500]]);   // voided Maji not on the receipt

@@ -4,10 +4,11 @@ import type { Order, OrderStatus } from "@/lib/types";
 import { allMethods, methodName } from "@/lib/pay-methods";
 import { api, asList, downloadCsv, eatStamp, errMsg, fmtDateTime, receiptNo } from "@/lib/client";
 import { formatTzs } from "@/lib/money";
-import { itemCount, MethodBadges, plural, StatusBadge, TYPE_LABEL } from "./order-bits";
+import { Amount, LINK_MAIN } from "./office-bits";
+import { itemCount, MethodBadges, OrderLine, OrderState, plural, TYPE_LABEL } from "./order-bits";
 import { orderTableName, staffName, useStore } from "./store";
 import { useApi } from "./use-api";
-import { Button, Empty, ErrorState, Field, Input, Loading, Modal, Notice, PageHeader, Select, Textarea } from "./ui";
+import { Button, cx, ErrorState, Field, Input, Loading, Modal, Notice, PageHeader, Select, Textarea } from "./ui";
 
 export function OrdersView() {
   const s = useStore();
@@ -52,39 +53,38 @@ export function OrdersView() {
   return (
     <>
       <PageHeader title="Orders" sub="History, newest first (latest 100)" actions={<><Button onClick={exportCsv} disabled={!orders?.length}>Export CSV</Button><Button onClick={reload}>Refresh</Button></>} />
-      <div className="mb-4 grid grid-cols-2 gap-3 *:min-w-0 lg:grid-cols-4">
-        <Field label="Status">{(id) => (
-          <Select id={id} value={status} onChange={(e) => setStatus(e.target.value as "" | OrderStatus)}>
-            <option value="">All</option><option value="open">Open</option><option value="billing">Billing</option><option value="paid">Paid</option><option value="void">Void</option>
-          </Select>
-        )}</Field>
-        <Field label="Paid by">{(id) => (
-          <Select id={id} value={method} onChange={(e) => setMethod(e.target.value)}>
-            <option value="">Any method</option>
-            {allMethods(s.business).map((m) => <option key={m.id} value={m.id}>{methodName(s.business, m.id)}{m.removed && " (removed)"}</option>)}
-          </Select>
-        )}</Field>
-        <Field label="From">{(id) => <Input id={id} type="date" value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)} />}</Field>
-        <Field label="To">{(id) => <Input id={id} type="date" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} />}</Field>
-      </div>
+      <section className="card" aria-label="Orders">
+        <div className="grid grid-cols-2 gap-3 border-b border-line p-4 *:min-w-0 sm:p-5 lg:grid-cols-4">
+          <Field label="Status">{(id) => (
+            <Select id={id} value={status} onChange={(e) => setStatus(e.target.value as "" | OrderStatus)}>
+              <option value="">All</option><option value="open">Open</option><option value="billing">Billing</option><option value="paid">Paid</option><option value="void">Void</option>
+            </Select>
+          )}</Field>
+          <Field label="Paid by">{(id) => (
+            <Select id={id} value={method} onChange={(e) => setMethod(e.target.value)}>
+              <option value="">Any method</option>
+              {allMethods(s.business).map((m) => <option key={m.id} value={m.id}>{methodName(s.business, m.id)}{m.removed && " (removed)"}</option>)}
+            </Select>
+          )}</Field>
+          <Field label="From">{(id) => <Input id={id} type="date" value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)} />}</Field>
+          <Field label="To">{(id) => <Input id={id} type="date" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} />}</Field>
+        </div>
 
-      {error && !orders ? <ErrorState message={error} onRetry={reload} /> : !orders ? <Loading /> : orders.length === 0 ? (
-        <Empty>No orders match these filters.</Empty>
-      ) : (
-        <ul className="space-y-2">
-          {orders.map((o) => (
-            <li key={o.id}>
-              <button type="button" onClick={() => setOpenId(o.id)} className="grid w-full grid-cols-[auto_1fr_auto] items-center gap-x-3 gap-y-1 rounded-2xl border border-line bg-surface px-4 py-3 text-left hover:border-teal">
-                <span className="tnum font-semibold">#{o.number}</span>
-                <span className="truncate text-sm text-signal">{orderTableName(s.tables, o) ?? TYPE_LABEL[o.type]} · {staffName(s.staff, o.staffId)}</span>
-                <span className="tnum text-right font-semibold">{formatTzs(o.total)}</span>
-                <span className="col-span-2 text-xs text-signal">{fmtDateTime(o.createdAt)} · {plural(itemCount(o), "item")}{o.receiptNo ? ` · ${receiptNo(o.receiptNo)}` : ""}</span>
-                <span className="flex flex-wrap items-center justify-end gap-1"><MethodBadges order={o} business={s.business} /><StatusBadge status={o.status} /></span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
+        {error && !orders ? <div className="p-4"><ErrorState message={error} onRetry={reload} /></div> : !orders ? <Loading /> : orders.length === 0 ? (
+          <p className="px-4 py-12 text-center text-signal">No orders match these filters.</p>
+        ) : (
+          <ul className="divide-y divide-line">
+            {orders.map((o) => (
+              <li key={o.id} className="last:*:rounded-b-2xl">
+                <button type="button" onClick={() => setOpenId(o.id)} className="w-full px-4 py-3 text-left transition-colors hover:bg-raised sm:px-5">
+                  <OrderLine wide o={o} business={s.business} place={`${orderTableName(s.tables, o) ?? TYPE_LABEL[o.type]} · ${staffName(s.staff, o.staffId)}`}
+                    details={[fmtDateTime(o.createdAt), plural(itemCount(o), "item"), ...(o.receiptNo ? [receiptNo(o.receiptNo)] : [])]} />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
       {loading && orders && <p className="mt-3 text-center text-xs text-signal" aria-live="polite">Updating…</p>}
       {open && <OrderDetail order={open} onClose={() => setOpenId(null)} onChanged={reload} />}
     </>
@@ -102,10 +102,10 @@ function Timeline({ o }: { o: Order }) {
   if (o.status === "billing") ev.push([o.updatedAt, "Bill requested"]);
   ev.sort((a, b) => a[0] - b[0]);
   return (
-    <ol className="space-y-1.5 border-l border-line pl-4 text-sm">
+    <ol className="ml-1 space-y-2.5 border-l border-line pl-5 text-sm">
       {ev.map(([t, label], i) => (
         <li key={i} className="relative">
-          <span className="absolute -left-[21px] top-1.5 size-2 rounded-full bg-teal" />
+          <span className="absolute top-1.5 -left-[24.5px] size-2 rounded-full bg-teal" />
           <span className="tnum text-signal">{fmtDateTime(t)}</span> · {label}
         </li>
       ))}
@@ -120,6 +120,9 @@ function OrderDetail({ order: o, onClose, onChanged }: { order: Order; onClose: 
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const canVoid = (o.status === "open" || o.status === "billing") && o.payments.length === 0;
+  // The form opens at the end of a long dialog: bring its buttons into view.
+  const form = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (voiding) form.current?.scrollIntoView({ block: "nearest" }); }, [voiding]);
 
   async function doVoid() {
     setBusy(true); setErr(null);
@@ -131,70 +134,72 @@ function OrderDetail({ order: o, onClose, onChanged }: { order: Order; onClose: 
 
   return (
     <Modal title={`Order #${o.number}`} onClose={onClose} wide>
-      <div className="space-y-5">
-        <div className="flex flex-wrap items-center gap-2 text-sm text-signal">
-          <StatusBadge status={o.status} /><MethodBadges order={o} business={s.business} />
-          <span>{orderTableName(s.tables, o) ?? TYPE_LABEL[o.type]}</span>·<span>{staffName(s.staff, o.staffId)}</span>
-          {o.customerName && <><span>·</span><span>{o.customerName}</span></>}
-        </div>
-        {o.note && <p className="text-sm text-warn">Note: {o.note}</p>}
-
+      <div className="space-y-6">
         <div>
-          <h3 className="mb-2 text-sm font-semibold">Items</h3>
-          <ul className="divide-y divide-line rounded-xl border border-line">
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+            <Amount n={o.total} className="text-3xl font-semibold tracking-tight" />
+            <span className="flex flex-wrap items-center gap-2.5"><MethodBadges order={o} business={s.business} /><OrderState status={o.status} /></span>
+          </div>
+          <p className="mt-1 break-words text-signal">{[orderTableName(s.tables, o) ?? TYPE_LABEL[o.type], staffName(s.staff, o.staffId), o.customerName].filter(Boolean).join(" · ")}</p>
+          {o.note && <p className="mt-1 break-words text-warn">Note: {o.note}</p>}
+        </div>
+
+        <section aria-labelledby="d-items">
+          <h3 id="d-items" className="font-medium">Items</h3>
+          <ul className="divide-y divide-line border-b border-line">
             {o.items.map((i) => (
-              <li key={i.id} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
-                <span className={i.voided ? "text-signal line-through" : ""}>
-                  <span className="tnum">{i.qty}×</span> {i.name}
-                  {i.note && <span className="block text-xs text-warn">{i.note}</span>}
-                  <span className="ml-2 text-xs text-signal">{i.voided ? "voided" : i.status}</span>
+              <li key={i.id} className={cx("flex items-start justify-between gap-4 py-2.5", i.voided && "text-signal")}>
+                <span className="min-w-0 break-words">
+                  <span className={cx(i.voided && "line-through")}><span className="tnum font-medium">{i.qty} ×</span> {i.name}</span>{" "}
+                  <span className="ml-1 text-sm text-signal">{i.voided ? "voided" : i.status}</span>
+                  {i.note && <span className="block text-sm text-warn">{i.note}</span>}
                 </span>
-                <span className={`tnum ${i.voided ? "text-signal line-through" : ""}`}>{formatTzs(i.unitPrice * i.qty)}</span>
+                <span className={cx("tnum whitespace-nowrap", i.voided && "line-through")}>{formatTzs(i.unitPrice * i.qty)}</span>
               </li>
             ))}
           </ul>
-          <dl className="tnum mt-3 space-y-1 text-sm">
+          <dl className="tnum mt-3 space-y-1.5 *:flex *:justify-between *:gap-4 [&_dd]:shrink-0">
             {o.discount > 0 && <>
-              <div className="flex justify-between"><dt className="text-signal">Subtotal</dt><dd>{formatTzs(o.subtotal)}</dd></div>
-              <div className="flex justify-between gap-3"><dt className="text-warn">Discount{o.discountReason ? ` · ${o.discountReason}` : ""}</dt><dd className="shrink-0 text-warn">−{formatTzs(o.discount)}</dd></div>
+              <div><dt className="text-signal">Subtotal</dt><dd>{formatTzs(o.subtotal)}</dd></div>
+              <div className="text-warn"><dt>Discount{o.discountReason ? ` · ${o.discountReason}` : ""}</dt><dd>−{formatTzs(o.discount)}</dd></div>
             </>}
-            <div className="flex justify-between"><dt className="text-signal">Net</dt><dd>{formatTzs(o.total - o.vat)}</dd></div>
-            <div className="flex justify-between"><dt className="text-signal">VAT{s.business ? ` (${s.business.vatRatePercent}%)` : ""}</dt><dd>{formatTzs(o.vat)}</dd></div>
-            <div className="flex justify-between text-base font-semibold"><dt>Total</dt><dd>{formatTzs(o.total)}</dd></div>
-            {o.paid > o.total && <div className="flex justify-between"><dt className="text-signal">Change given</dt><dd>{formatTzs(o.paid - o.total)}</dd></div>}
+            <div><dt className="text-signal">Net</dt><dd>{formatTzs(o.total - o.vat)}</dd></div>
+            <div><dt className="text-signal">VAT{s.business ? ` (${s.business.vatRatePercent}%)` : ""}</dt><dd>{formatTzs(o.vat)}</dd></div>
+            <div className="text-lg font-semibold"><dt>Total</dt><dd>{formatTzs(o.total)}</dd></div>
+            {o.paid > o.total && <div><dt className="text-signal">Change given</dt><dd>{formatTzs(o.paid - o.total)}</dd></div>}
           </dl>
-        </div>
+        </section>
 
-        <div>
-          <h3 className="mb-2 text-sm font-semibold">Payments</h3>
-          {o.payments.length === 0 ? <p className="text-sm text-signal">No payments yet.</p> : (
-            <ul className="divide-y divide-line rounded-xl border border-line text-sm">
+        <section aria-labelledby="d-paid">
+          <h3 id="d-paid" className="font-medium">Payments</h3>
+          {o.payments.length === 0 ? <p className="mt-1 text-signal">No payments yet.</p> : (
+            <ul className="divide-y divide-line">
               {o.payments.map((p) => (
-                <li key={p.id} className="flex items-center justify-between gap-3 px-3 py-2">
-                  <span><span className="font-medium">{methodName(s.business, p.method)}</span>{p.reference && <span className="ml-2 text-xs text-signal">ref {p.reference}</span>}<span className="block text-xs text-signal">{fmtDateTime(p.createdAt)} · {staffName(s.staff, p.staffId)}</span></span>
-                  <span className="tnum">{formatTzs(p.amount)}</span>
+                <li key={p.id} className="flex items-start justify-between gap-4 py-2.5">
+                  <span className="min-w-0 break-words">{methodName(s.business, p.method)}{p.reference && <span className="ml-1 text-sm text-signal"> ref {p.reference}</span>}<span className="block text-sm text-signal">{fmtDateTime(p.createdAt)} · {staffName(s.staff, p.staffId)}</span></span>
+                  <span className="tnum whitespace-nowrap">{formatTzs(p.amount)}</span>
                 </li>
               ))}
             </ul>
           )}
-        </div>
+        </section>
 
-        <div>
-          <h3 className="mb-2 text-sm font-semibold">Timeline</h3>
+        <section aria-labelledby="d-time">
+          <h3 id="d-time" className="mb-3 font-medium">Timeline</h3>
           <Timeline o={o} />
-        </div>
+        </section>
 
         {err && <Notice tone="crit">{err}</Notice>}
         {voiding ? (
-          <div className="space-y-3 rounded-xl border border-crit/40 p-3">
+          <div ref={form} className="space-y-3 rounded-2xl bg-crit/10 p-4">
             <Field label="Reason for voiding (optional)">{(id) => <Textarea id={id} rows={2} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={200} />}</Field>
             <div className="flex gap-2"><Button variant="danger" busy={busy} onClick={doVoid}>Void order</Button><Button onClick={() => setVoiding(false)}>Cancel</Button></div>
           </div>
         ) : (
           <div className="flex flex-wrap gap-2">
-            {o.status === "paid" && <a href={`/receipt/${o.id}`} target="_blank" rel="noopener" className="inline-flex min-h-11 items-center rounded-xl bg-teal px-4 text-sm font-semibold text-on-accent hover:bg-teal-hi">Receipt</a>}
-            {canVoid && <Button variant="danger" onClick={() => setVoiding(true)}>Void…</Button>}
-            {(o.status === "open" || o.status === "billing") && !canVoid && <p className="text-sm text-signal">Orders with payments cannot be voided.</p>}
+            {o.status === "paid" && <a href={`/receipt/${o.id}`} target="_blank" rel="noopener" className={LINK_MAIN}>Receipt</a>}
+            {canVoid && <Button variant="ghost" className="text-crit" onClick={() => setVoiding(true)}>Void…</Button>}
+            {(o.status === "open" || o.status === "billing") && !canVoid && <p className="text-signal">Orders with payments cannot be voided.</p>}
           </div>
         )}
       </div>

@@ -1,11 +1,10 @@
 package com.delve.pos.ui.print
 
-import androidx.core.content.ContextCompat
-import android.os.BatteryManager
-import android.content.IntentFilter
-import android.content.Intent
 import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.os.BatteryManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -28,14 +27,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -43,6 +37,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -59,6 +54,9 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
+import androidx.core.content.ContextCompat
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.delve.pos.R
 import com.delve.pos.data.PosRepository
@@ -68,6 +66,7 @@ import com.delve.pos.domain.ItemStatus
 import com.delve.pos.domain.Order
 import com.delve.pos.domain.Vertical
 import com.delve.pos.print.BlePrinterLink
+import com.delve.pos.print.EscPos
 import com.delve.pos.print.FoundPrinter
 import com.delve.pos.print.PrintCenter
 import com.delve.pos.print.PrintFailure
@@ -78,9 +77,15 @@ import com.delve.pos.print.PrintSettings
 import com.delve.pos.print.PrintTexts
 import com.delve.pos.print.Printer
 import com.delve.pos.print.SlipStrings
-import com.delve.pos.ui.common.TouchTarget
+import com.delve.pos.ui.common.BusyButton
+import com.delve.pos.ui.common.ChoiceChip
+import com.delve.pos.ui.common.PosCard
+import com.delve.pos.ui.common.SecondaryButton
+import com.delve.pos.ui.common.StatusDot
 import com.delve.pos.ui.counter.ReceiptText
 import com.delve.pos.ui.counter.receiptStrings
+import com.delve.pos.ui.theme.LocalPalette
+import com.delve.pos.ui.theme.accentFill
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.launch
 
@@ -110,7 +115,7 @@ class AndroidPrintTexts(private val context: Context) : PrintTexts {
     override val copy get() = g(R.string.slip_copy)
     override val testTitle get() = g(R.string.print_test_title)
     override fun receipt(business: Business, order: Order, table: String?, staff: String?, columns: Int) =
-        ReceiptText.build(business, order, table, staff, receiptStrings(business, context.resources), columns)
+        ReceiptText.lines(ReceiptText.model(business, order, table, staff, receiptStrings(business, context.resources)), columns, EscPos::plain)
     override fun title(role: PrintRole, slip: Boolean, order: Order, table: String?) =
         listOfNotNull(g(if (slip && role == PrintRole.Receipt) R.string.receipt_order else role.labelRes()), table, if (order.number > 0) "#${order.number}" else null).joinToString(" · ")
     override fun test(role: PrintRole, printer: Printer) = "DELVE\n" + g(R.string.print_test_body, g(role.labelRes()), printer.label)
@@ -159,13 +164,13 @@ fun PrintOrderButton(order: Order) {
     val scope = rememberCoroutineScope()
     var sent by remember(order.id, order.updatedAt) { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
-    OutlinedButton(
+    SecondaryButton(
+        stringResource(R.string.action_print_order), modifier = Modifier.fillMaxWidth(), enabled = !busy,
         onClick = {
             if (settings.printers.isEmpty()) openPrinters()
             else { busy = true; scope.launch { try { if (printing.printOrder(order.id)) sent = true } finally { busy = false } } }
         },
-        enabled = !busy, modifier = Modifier.fillMaxWidth().heightIn(min = TouchTarget), shape = MaterialTheme.shapes.medium,
-    ) { Text(stringResource(R.string.action_print_order), style = MaterialTheme.typography.titleMedium) }
+    )
     if (sent) Text(stringResource(R.string.print_sent), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
@@ -179,10 +184,10 @@ fun PrintReceiptButton(business: Business, order: Order, tableName: String?, sta
     var sent by remember(order.id) { mutableStateOf(false) }
     // With automatic receipts on, this one is already on its way: another is a second copy.
     val again = sent || settings.autoReceipts
-    OutlinedButton(
+    SecondaryButton(
+        stringResource(if (again) R.string.action_print_again else R.string.action_print_receipt), modifier = Modifier.fillMaxWidth(),
         onClick = { scope.launch { if (printing.printReceipt(business, order, tableName, staffName)) sent = true else openPrinters() } },
-        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp), shape = MaterialTheme.shapes.medium,
-    ) { Text(stringResource(if (again) R.string.action_print_again else R.string.action_print_receipt), style = MaterialTheme.typography.titleMedium) }
+    )
     if (sent) Text(stringResource(R.string.print_sent), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
@@ -196,6 +201,10 @@ fun PrintersScreen(repo: PosRepository, onDismiss: () -> Unit) {
     val scope = rememberCoroutineScope()
     var choosing by remember { mutableStateOf<PrintRole?>(null) }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        // A dialog is a window of its own: without this the system buttons are white on the light page.
+        val view = LocalView.current
+        val dark = LocalPalette.current.dark
+        SideEffect { (view.parent as? DialogWindowProvider)?.window?.let { WindowCompat.getInsetsController(it, view).run { isAppearanceLightStatusBars = !dark; isAppearanceLightNavigationBars = !dark } } }
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             PrintersContent(
                 // Automatic printing belongs to one business: signed in to another, it is off.
@@ -226,67 +235,66 @@ fun PrintersContent(
     val t = MaterialTheme.typography
     Column(Modifier.safeDrawingPadding().fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
         Row(Modifier.widthIn(max = 640.dp).fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.print_title), Modifier.weight(1f), style = t.headlineSmall)
+            Text(stringResource(R.string.print_title), Modifier.weight(1f), style = t.headlineMedium)
             IconButton(onClick = onDismiss) { Icon(Icons.Filled.Close, stringResource(R.string.action_close)) }
         }
         Column(Modifier.widthIn(max = 640.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(stringResource(R.string.print_intro), color = c.onSurfaceVariant)
-            if (jobs.isNotEmpty()) Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = c.surfaceContainer)) {
-                Column(Modifier.padding(start = 16.dp, top = 12.dp, end = 4.dp, bottom = 8.dp)) {
+            if (jobs.isNotEmpty()) PosCard(Modifier.fillMaxWidth(), padding = 16.dp) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(R.string.print_waiting), Modifier.weight(1f), style = t.titleLarge)
+                    SecondaryButton(stringResource(R.string.print_retry), onRetry)
+                }
+                jobs.forEach { j ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(stringResource(R.string.print_waiting), Modifier.weight(1f), style = t.titleMedium)
-                        TextButton(onClick = onRetry) { Text(stringResource(R.string.print_retry)) }
-                    }
-                    jobs.forEach { j ->
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
-                                Text(j.title)
-                                j.error?.let { Text(stringResource(problemRes(it)), style = t.bodySmall, color = c.error) }
-                            }
-                            IconButton(onClick = { onRemoveJob(j.id) }) { Icon(Icons.Filled.Close, stringResource(R.string.action_remove) + " " + j.title) }
+                        Column(Modifier.weight(1f)) {
+                            Text(j.title, style = t.bodyLarge)
+                            j.error?.let { Text(stringResource(problemRes(it)), style = t.bodySmall, color = c.error) }
                         }
+                        IconButton(onClick = { onRemoveJob(j.id) }) { Icon(Icons.Filled.Close, stringResource(R.string.action_remove) + " " + j.title, tint = c.onSurfaceVariant) }
                     }
                 }
             }
             (if (kitchen) PrintRole.entries else listOf(PrintRole.Receipt)).forEach { role ->
                 val p = settings.printers[role]
-                Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = c.surfaceContainer)) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                PosCard(Modifier.fillMaxWidth(), padding = 16.dp, arrangement = Arrangement.spacedBy(8.dp)) {
+                    Column {
                         Text(stringResource(role.labelRes()), style = t.titleLarge)
                         Text(stringResource(role.descRes()), style = t.bodyMedium, color = c.onSurfaceVariant)
-                        Text(p?.label ?: stringResource(R.string.print_none), style = t.titleMedium, color = if (p == null) c.onSurfaceVariant else c.primary)
-                        if (p != null) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            FilterChip(p.columns == Printer.WIDE, { onColumns(role, Printer.WIDE) }, { Text(stringResource(R.string.print_paper_80)) })
-                            FilterChip(p.columns == Printer.NARROW, { onColumns(role, Printer.NARROW) }, { Text(stringResource(R.string.print_paper_58)) })
-                        }
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedButton(onClick = { onChoose(role) }, modifier = Modifier.heightIn(min = TouchTarget)) { Text(stringResource(if (p == null) R.string.print_choose else R.string.print_change)) }
-                            if (p != null) {
-                                OutlinedButton(onClick = { onTest(role) }, modifier = Modifier.heightIn(min = TouchTarget)) { Text(stringResource(R.string.print_test)) }
-                                TextButton(onClick = { onRemove(role) }, modifier = Modifier.heightIn(min = TouchTarget)) { Text(stringResource(R.string.action_remove)) }
-                            }
+                    }
+                    if (p == null) StatusDot(stringResource(R.string.print_none), c.outline) else StatusDot(p.label, c.accentFill, color = c.onSurface)
+                    if (p != null) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ChoiceChip(stringResource(R.string.print_paper_80), p.columns == Printer.WIDE, { onColumns(role, Printer.WIDE) })
+                        ChoiceChip(stringResource(R.string.print_paper_58), p.columns == Printer.NARROW, { onColumns(role, Printer.NARROW) })
+                    }
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (p == null) BusyButton(stringResource(R.string.print_choose), { onChoose(role) })
+                        else {
+                            SecondaryButton(stringResource(R.string.print_change), { onChoose(role) })
+                            SecondaryButton(stringResource(R.string.print_test), { onTest(role) })
+                            SecondaryButton(stringResource(R.string.action_remove), { onRemove(role) }, danger = true)
                         }
                     }
                 }
             }
-            HorizontalDivider(color = c.outlineVariant)
             val any = settings.printers.isNotEmpty()
-            if (kitchen) {
+            if (kitchen) PosCard(Modifier.fillMaxWidth(), padding = 16.dp) {
                 Text(stringResource(R.string.print_own_title), style = t.titleLarge)
                 SwitchRow(stringResource(R.string.print_own_slips), settings.ownSlips || settings.autoSlips, !settings.autoSlips && (settings.ownSlips || any)) { onAuto(false, settings.autoReceipts, it) }
-                HorizontalDivider(color = c.outlineVariant)
             }
-            Text(stringResource(R.string.print_auto_title), style = t.titleLarge)
-            Text(stringResource(R.string.print_auto_warning), color = c.onSurfaceVariant)
-            if (kitchen) SwitchRow(stringResource(R.string.print_auto_slips), settings.autoSlips, settings.autoSlips || any) { onAuto(it, settings.autoReceipts, false) }
-            SwitchRow(stringResource(R.string.print_auto_receipts), settings.autoReceipts, settings.autoReceipts || PrintRole.Receipt in settings.printers) { onAuto(settings.autoSlips, it, settings.ownSlips) }
-            SwitchRow(stringResource(R.string.print_for_others), settings.helps, settings.helps || any, onForOthers)
-            Text(stringResource(R.string.print_for_others_desc), color = c.onSurfaceVariant)
-            if (kitchen && PrintRole.Bar in settings.printers) {
+            PosCard(Modifier.fillMaxWidth(), padding = 16.dp) {
+                Text(stringResource(R.string.print_auto_title), style = t.titleLarge)
+                Text(stringResource(R.string.print_auto_warning), Modifier.padding(vertical = 4.dp), style = t.bodyMedium, color = c.onSurfaceVariant)
+                if (kitchen) SwitchRow(stringResource(R.string.print_auto_slips), settings.autoSlips, settings.autoSlips || any) { onAuto(it, settings.autoReceipts, false) }
+                SwitchRow(stringResource(R.string.print_auto_receipts), settings.autoReceipts, settings.autoReceipts || PrintRole.Receipt in settings.printers) { onAuto(settings.autoSlips, it, settings.ownSlips) }
+                SwitchRow(stringResource(R.string.print_for_others), settings.helps, settings.helps || any, onForOthers)
+                Text(stringResource(R.string.print_for_others_desc), style = t.bodyMedium, color = c.onSurfaceVariant)
+            }
+            if (kitchen && PrintRole.Bar in settings.printers) PosCard(Modifier.fillMaxWidth(), padding = 16.dp) {
                 Text(stringResource(R.string.print_bar_categories), style = t.titleLarge)
-                Text(stringResource(R.string.print_bar_categories_desc), color = c.onSurfaceVariant)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    categories.forEach { k -> FilterChip(k.id in bar, { onBar(if (k.id in bar) bar - k.id else bar + k.id) }, { Text(k.name) }) }
+                Text(stringResource(R.string.print_bar_categories_desc), Modifier.padding(bottom = 10.dp), style = t.bodyMedium, color = c.onSurfaceVariant)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    categories.forEach { k -> ChoiceChip(k.name, k.id in bar, { onBar(if (k.id in bar) bar - k.id else bar + k.id) }) }
                 }
             }
         }
@@ -296,7 +304,7 @@ fun PrintersContent(
 @Composable
 private fun SwitchRow(text: String, on: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).toggleable(on, enabled = enabled, role = Role.Switch, onValueChange = onChange), verticalAlignment = Alignment.CenterVertically) {
-        Text(text, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+        Text(text, Modifier.weight(1f).padding(end = 12.dp), style = MaterialTheme.typography.bodyLarge)
         Switch(on, null, enabled = enabled)
     }
 }
@@ -333,10 +341,11 @@ private fun ScanDialog(printing: PrintCenter, onDismiss: () -> Unit, onPick: (Fo
             }
         },
         confirmButton = {
-            if (problem != null) TextButton(onClick = { if (BlePrinterLink.allowed(context)) round++ else ask.launch(BlePrinterLink.permissions.toTypedArray()) }) {
-                Text(stringResource(if (problem == PrintProblem.Permission) R.string.print_allow else R.string.print_retry))
-            }
+            if (problem != null) BusyButton(
+                stringResource(if (problem == PrintProblem.Permission) R.string.print_allow else R.string.print_retry),
+                { if (BlePrinterLink.allowed(context)) round++ else ask.launch(BlePrinterLink.permissions.toTypedArray()) },
+            )
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
+        dismissButton = { SecondaryButton(stringResource(R.string.action_cancel), onDismiss, Modifier.heightIn(min = 54.dp)) },
     )
 }

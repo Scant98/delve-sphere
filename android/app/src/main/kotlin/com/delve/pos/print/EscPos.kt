@@ -15,7 +15,7 @@ object EscPos {
         for (l in lines) {
             cmd(ESC, 'a'.code, if (l.center) 1 else 0)
             cmd(ESC, 'E'.code, if (l.bold) 1 else 0)
-            cmd(GS, '!'.code, if (l.big) 0x11 else 0)
+            cmd(GS, '!'.code, if (l.big) 0x11 else if (l.tall) 0x01 else 0)
             wrap(plain(l.text), if (l.big) columns / 2 else columns).forEach { out.write(it.toByteArray(Charsets.US_ASCII)); cmd('\n'.code) }
         }
         cmd(ESC, 'E'.code, 0, GS, '!'.code, 0)

@@ -2,66 +2,47 @@
 import { useMemo } from "react";
 import type { Order, Table } from "@/lib/types";
 import { eatDayStart, fmtAge, fmtTime } from "@/lib/client";
-import { formatTzs } from "@/lib/money";
 import { methodName } from "@/lib/pay-methods";
-import { itemCount, MethodBadges, plural, StatusBadge, TYPE_LABEL } from "./order-bits";
+import { Amount, Figures, Status } from "./office-bits";
+import { itemCount, OrderLine, plural, TYPE_LABEL } from "./order-bits";
 import { orderTableName, staffName, useNow, useStore } from "./store";
-import { Badge, Card, cx, Empty, Loading, PageHeader } from "./ui";
-
-function Kpi({ label, value, sub }: { label: string; value: string; sub?: string }) {
-  return (
-    <Card>
-      <p className="text-sm text-signal">{label}</p>
-      <p className="tnum mt-1 text-2xl font-semibold text-mist">{value}</p>
-      {sub && <p className="mt-0.5 text-xs text-signal">{sub}</p>}
-    </Card>
-  );
-}
+import { Card, cx, Empty, Loading, PageHeader } from "./ui";
 
 type TableState = "free" | "occupied" | "billing";
 function tableState(orders: Order[]): TableState {
   if (orders.some((o) => o.status === "billing")) return "billing";
   return orders.length ? "occupied" : "free";
 }
-const TILE: Record<TableState, string> = {
-  free: "border-line bg-surface text-signal",
-  occupied: "border-teal/50 bg-teal/10 text-mist",
-  billing: "border-warn/60 bg-warn/10 text-mist",
+const STATE: Record<TableState, { label: string; tone: "neutral" | "teal" | "warn"; tile?: string }> = {
+  free: { label: "Free", tone: "neutral" },
+  occupied: { label: "Occupied", tone: "teal", tile: "bg-tint" },
+  billing: { label: "Billing", tone: "warn", tile: "bg-warn/10" },
 };
 
-function Floor({ tables, open }: { tables: Table[]; open: Order[] }) {
+function Floor({ tables, open, now }: { tables: Table[]; open: Order[]; now: number }) {
   const s = useStore();
-  const zones = useMemo(() => {
-    const m = new Map<string, Table[]>();
-    for (const t of tables.filter((t) => t.active)) m.set(t.zone ?? "", [...(m.get(t.zone ?? "") ?? []), t]);
-    return [...m.entries()];
-  }, [tables]);
-  if (!zones.length) return <Empty>No tables yet. Add them under Tables.</Empty>;
+  const zones = new Map<string, Table[]>();
+  for (const t of tables) zones.set(t.zone ?? "", [...(zones.get(t.zone ?? "") ?? []), t]);
+  if (!zones.size) return <Empty>No tables yet. Add them under Tables.</Empty>;
   return (
     <div className="space-y-4">
-      {zones.map(([zone, ts]) => (
+      {[...zones].map(([zone, ts]) => (
         <div key={zone}>
-          {zone && <h3 className="mb-2 text-sm font-medium text-signal">{zone}</h3>}
-          <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+          {zone && <h3 className="mb-2 text-signal">{zone}</h3>}
+          <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
             {ts.map((t) => {
               const os = open.filter((o) => o.tableId === t.id);
-              const st = tableState(os);
-              const total = os.reduce((n, o) => n + o.total, 0);
+              const st = STATE[tableState(os)];
               return (
-                <li key={t.id} className={cx("min-h-28 rounded-2xl border p-3", TILE[st])}>
-                  <div className="flex items-start justify-between gap-2">
-                    <span className="text-lg font-semibold">{t.name}</span>
-                    <Badge tone={st === "free" ? "neutral" : st === "billing" ? "warn" : "teal"}>{st === "free" ? "Free" : st === "billing" ? "Billing" : "Occupied"}</Badge>
+                <li key={t.id} className={cx("card flex min-h-32 flex-col justify-between gap-3 p-3.5", st.tile)}>
+                  <div>
+                    <p className="flex items-baseline justify-between gap-2"><span className="min-w-0 truncate text-lg font-semibold">{t.name}</span>{os.length > 0 && <span className="tnum text-sm whitespace-nowrap">{fmtAge(now - Math.min(...os.map((o) => o.createdAt)))}</span>}</p>
+                    <p className="text-sm text-signal">{t.seats} seats{os.length > 0 && ` · ${staffName(s.staff, os[0].staffId)}`}{os.length > 1 && ` · ${os.length} checks`}</p>
                   </div>
-                  <p className="text-xs text-signal">{t.seats} seats</p>
-                  {st !== "free" && (
-                    <div className="mt-2">
-                      <p className="tnum font-semibold">{formatTzs(total)}</p>
-                      <p className="truncate text-xs text-signal">
-                        {staffName(s.staff, os[0].staffId)}{os.length > 1 ? ` · ${os.length} checks` : ""}
-                      </p>
-                    </div>
-                  )}
+                  <div>
+                    <Status tone={st.tone}>{st.label}</Status>
+                    {os.length > 0 && <p><Amount n={os.reduce((n, o) => n + o.total, 0)} className="font-semibold" /></p>}
+                  </div>
                 </li>
               );
             })}
@@ -92,69 +73,49 @@ export function LiveView() {
   }, [s.orders, now]);
 
   if (!now || !s.business) return <Loading />;
-  const restaurant = s.business.vertical === "restaurant";
+  const tables = s.tables.filter((t) => t.active), busy = tables.filter((t) => view.open.some((o) => o.tableId === t.id)).length;
+  const line = (o: Order, ...details: string[]) => <OrderLine o={o} business={s.business} place={orderTableName(s.tables, o) ?? TYPE_LABEL[o.type]} details={[staffName(s.staff, o.staffId), ...details]} />;
   return (
     <>
       <PageHeader title="Live" sub="Today, Africa/Dar es Salaam time" />
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Kpi label="Gross sales" value={formatTzs(view.gross)} />
-        <Kpi label="Paid orders" value={String(view.n)} />
-        <Kpi label={`VAT (${s.business.vatRatePercent}%)`} value={formatTzs(view.vat)} sub="included in gross" />
-        <Kpi label="Average ticket" value={formatTzs(view.avg)} />
-      </div>
+      <Figures items={[
+        { label: "Gross sales", value: <Amount n={view.gross} /> },
+        { label: "Paid orders", value: view.n },
+        { label: `VAT (${s.business.vatRatePercent}%)`, value: <Amount n={view.vat} />, sub: "included in gross" },
+        { label: "Average ticket", value: <Amount n={view.avg} /> },
+      ]} />
 
-      {restaurant && (
+      {s.business.vertical === "restaurant" && (
         <section className="mt-8" aria-labelledby="floor">
-          <h2 id="floor" className="mb-3 text-lg font-semibold">Floor</h2>
-          <Floor tables={s.tables} open={view.open} />
+          <h2 id="floor" className="mb-3 text-lg font-medium">Floor {tables.length > 0 && <span className="ml-1 text-base font-normal text-signal">{busy} of {tables.length} occupied</span>}</h2>
+          <Floor tables={tables} open={view.open} now={now} />
         </section>
       )}
 
-      <section className="mt-8" aria-labelledby="open-orders">
-        <h2 id="open-orders" className="mb-3 text-lg font-semibold">Open orders <span className="text-signal">({view.open.length})</span></h2>
-        {view.open.length === 0 ? (
-          <Empty>No open orders right now.</Empty>
-        ) : (
-          <ul className="space-y-2">
-            {view.open.map((o) => {
-              const table = orderTableName(s.tables, o);
-              return (
-                <li key={o.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl border border-line bg-surface px-4 py-3">
-                  <span className="tnum order-1 w-14 font-semibold">#{o.number}</span>
-                  <span className="order-2 flex flex-wrap items-center gap-1 sm:order-4"><MethodBadges order={o} business={s.business} /><StatusBadge status={o.status} /></span>
-                  <span className="tnum order-3 ml-auto font-semibold sm:ml-0">{formatTzs(o.total)}</span>
-                  <span className="order-4 basis-full truncate text-sm text-signal sm:order-2 sm:basis-0 sm:flex-1">
-                    {table ?? TYPE_LABEL[o.type]} · {staffName(s.staff, o.staffId)} · {plural(itemCount(o), "item")} · {fmtAge(now - o.createdAt)}
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </section>
+      <div className="mt-8 grid items-start gap-4 *:min-w-0 lg:grid-cols-2">
+        <Card>
+          <h2 className="text-lg font-medium">Open orders <span className="ml-1 text-base font-normal text-signal">{view.open.length}</span></h2>
+          {view.open.length === 0 ? <p className="mt-1 text-signal">No open orders right now.</p> : (
+            <ul className="-mb-3 mt-1 divide-y divide-line">
+              {view.open.map((o) => <li key={o.id} className="py-3">{line(o, plural(itemCount(o), "item"), fmtAge(now - o.createdAt))}</li>)}
+            </ul>
+          )}
+        </Card>
 
-      <section className="mt-8" aria-labelledby="paid-today">
-        <h2 id="paid-today" className="mb-3 text-lg font-semibold">Payments today</h2>
-        {view.recent.length === 0 ? <Empty>No payments yet today.</Empty> : (
-          <>
-            <ul className="mb-3 flex flex-wrap gap-2">
-              {view.byMethod.map(([m, v]) => (
-                <li key={m} className="rounded-xl border border-line bg-surface px-3 py-2 text-sm"><span className="text-signal">{methodName(s.business, m)}</span> <span className="tnum ml-1 font-semibold">{formatTzs(v)}</span></li>
-              ))}
-            </ul>
-            <ul className="space-y-2">
-              {view.recent.map((o) => (
-                <li key={o.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl border border-line bg-surface px-4 py-3">
-                  <span className="tnum w-14 font-semibold">#{o.number}</span>
-                  <span className="min-w-0 flex-1 truncate text-sm text-signal">{orderTableName(s.tables, o) ?? TYPE_LABEL[o.type]} · {staffName(s.staff, o.staffId)} · {fmtTime(o.closedAt ?? o.updatedAt)}</span>
-                  <MethodBadges order={o} business={s.business} />
-                  <span className="tnum font-semibold">{formatTzs(o.total)}</span>
-                </li>
-              ))}
-            </ul>
-          </>
-        )}
-      </section>
+        <Card>
+          <h2 className="text-lg font-medium">Payments today</h2>
+          {view.recent.length === 0 ? <p className="mt-1 text-signal">No payments yet today.</p> : (
+            <>
+              <ul className="mt-3 flex flex-wrap gap-x-6 gap-y-2 rounded-xl bg-raised px-3.5 py-3" aria-label="How people paid">
+                {view.byMethod.map(([m, v]) => <li key={m}><span className="block text-sm text-signal">{methodName(s.business, m)}</span><Amount n={v} className="font-semibold" /></li>)}
+              </ul>
+              <ul className="-mb-3 mt-1 divide-y divide-line">
+                {view.recent.map((o) => <li key={o.id} className="py-3">{line(o, fmtTime(o.closedAt ?? o.updatedAt))}</li>)}
+              </ul>
+            </>
+          )}
+        </Card>
+      </div>
     </>
   );
 }

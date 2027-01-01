@@ -3,8 +3,8 @@ import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import type { Account, BooksInfo, PayrollCharges } from "@/lib/books";
 import { useStore } from "../store";
-import { Button, Card, cx, Field, Input, Notice, Select, Toggle } from "../ui";
-import { DateField, fmtDay, FormShell, MoneyInput, num, parseMoney, useSubmit } from "./bits";
+import { Button, Card, cx, Field, Input, Notice, Select } from "../ui";
+import { DateField, fmtDay, FormShell, MoneyInput, num, parseMoney, SwitchRow, useSubmit } from "./bits";
 
 const MONTHS = Array.from({ length: 12 }, (_, i) => new Date(Date.UTC(2026, i, 1)).toLocaleDateString("en-GB", { month: "long", timeZone: "UTC" }));
 function MonthSelect({ value, onChange, disabled }: { value: number; onChange: (m: number) => void; disabled?: boolean }) {
@@ -80,15 +80,15 @@ export function SetupForm({ info, onDone }: { info: BooksInfo; onDone: () => voi
           {list("Capital", pick((a) => a.type === "EQUITY"), "What the owner has put in, and taken out if you track it. The rest is worked out below.")}
         </Section>
 
-        <div role="status" className="rounded-xl border border-line bg-raised px-3 py-2">
+        <div role="status" className="rounded-xl bg-raised p-3.5">
           <p className="flex flex-wrap justify-between gap-x-4 font-semibold"><span>Retained earnings (balancing figure)</span><span className={cx("tnum", retained < 0 && "text-crit")}>TZS {num(retained)}</span></p>
-          <p className="text-xs text-signal">What you have, less what you owe and the capital: the profit kept in the business so far{retained < 0 ? ". In brackets it is a loss; check nothing is missing" : ""}.</p>
+          <p className="mt-1 text-xs text-signal">What you have, less what you owe and the capital: the profit kept in the business so far{retained < 0 ? ". In brackets it is a loss; check nothing is missing" : ""}.</p>
         </div>
       </FormShell>
     </Card>
   );
 }
-const Section = ({ title, children }: { title: string; children: ReactNode }) => <section className="space-y-5 border-t border-line pt-4"><h2 className="text-lg font-semibold">{title}</h2>{children}</section>;
+const Section = ({ title, children }: { title: string; children: ReactNode }) => <section className="space-y-5 border-t border-line pt-5"><h2 className="text-lg font-medium">{title}</h2>{children}</section>;
 
 // ---------- settings ----------
 const CHARGES: [keyof PayrollCharges, string, string][] = [
@@ -110,20 +110,15 @@ export function BooksSettings({ info, owner, reload }: { info: BooksInfo; owner:
         <Field label="Income tax (% of profit)" hint="Used for the estimate on Tax. 30% for companies in Tanzania.">{(id, d) => <Input id={id} aria-describedby={d} disabled={!owner} required inputMode="numeric" pattern="[0-5]?\d|60" title="A whole number from 0 to 60" maxLength={2} value={tax} onChange={(e) => { setTax(e.target.value.replace(/\D/g, "")); setSaved(false); }} />}</Field>
       </div>
       <fieldset>
-        <legend className="mb-2 text-sm font-medium">Charged on pay</legend>
-        <ul className="grid gap-2 sm:grid-cols-2">
-          {CHARGES.map(([k, label, what]) => (
-            <li key={k} className="flex min-h-14 items-center justify-between gap-3 rounded-xl border border-line px-3 py-2">
-              <span className="text-sm font-medium">{label}<span className="block text-xs font-normal text-signal">{what}</span></span>
-              <Toggle disabled={!owner} checked={payroll[k]} label={label} onChange={(on) => { setPayroll((p) => ({ ...p, [k]: on })); setSaved(false); }} />
-            </li>
-          ))}
+        <legend className="mb-1 text-sm text-signal">Charged on pay</legend>
+        <ul className="grid gap-x-10 sm:grid-cols-2">
+          {CHARGES.map(([k, label, what]) => <li key={k} className="border-t border-line py-2"><SwitchRow label={label} hint={what} disabled={!owner} checked={payroll[k]} onChange={(on) => { setPayroll((p) => ({ ...p, [k]: on })); setSaved(false); }} /></li>)}
         </ul>
       </fieldset>
     </>
   );
   return (
-    <div className="max-w-3xl space-y-4">
+    <div className="max-w-3xl space-y-5">
       <Notice tone={rate > 0 && !business?.vrn ? "warn" : "teal"}>
         {rate > 0 ? `${rate}% VAT is taken out of every sale${business?.vrn ? "." : ", and no VRN is saved."} If the business is not VAT registered, set the VAT rate to 0 in ` : "VAT is off: sales are kept whole. If the business is VAT registered, set the rate in "}
         <Link href="/settings" className="font-medium underline">Settings</Link>.

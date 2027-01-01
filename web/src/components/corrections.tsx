@@ -4,6 +4,7 @@ import { api, ApiRequestError, eatDate, eatDateToMs, errMsg, fmtDateTime, fmtTim
 import { formatTzs } from "@/lib/money";
 import { currentMethods, methodName, netPayments } from "@/lib/pay-methods";
 import type { Business, Correction, CorrectionsDay, Order, Payment } from "@/lib/types";
+import { Amount, TEXT_LINK } from "./office-bits";
 import { TYPE_LABEL } from "./order-bits";
 import { orderTableName, staffName, useStore } from "./store";
 import { Button, Card, cx, Empty, ErrorState, Field, Input, Loading, Modal, Notice, PageHeader, Select } from "./ui";
@@ -45,7 +46,7 @@ function Unlock({ late, onKey }: { late: boolean; onKey: (k: { key: string; end:
       <PageHeader title="Sales correction" sub="Put right a paid bill that was entered wrong." />
       <Card className="max-w-md">
         <form onSubmit={submit} noValidate className="space-y-4">
-          <p className="text-sm text-signal">{late ? "The page locked itself after 20 minutes. Enter your PIN to go on." : "Enter your owner PIN again to open this page. It locks when you leave it."}</p>
+          <p className={late ? "text-warn" : "text-signal"}>{late ? "The page locked itself after 20 minutes. Enter your PIN to go on." : "Enter your owner PIN again to open this page. It locks when you leave it."}</p>
           <Field label="Owner PIN" error={error}>
             {(id, d) => <Input id={id} aria-describedby={d} type="password" inputMode="numeric" autoComplete="off" maxLength={8} value={pin} onChange={(e) => setPin(digits(e.target.value))} />}
           </Field>
@@ -86,19 +87,19 @@ function Desk({ unlockKey, lock }: { unlockKey: string; lock: (ranOut?: boolean)
   return (
     <>
       <PageHeader title="Sales correction" sub="Paid bills, one day at a time. Every correction is kept below with its reason." actions={<Button onClick={() => lock()}>Lock</Button>} />
-      <div className="mb-5 flex flex-wrap items-end gap-2">
-        <Field label="Day">{(id) => <Input id={id} type="date" value={day} max={today} onChange={(e) => go(e.target.value)} />}</Field>
+      <div className="mb-4 grid grid-cols-2 items-end gap-2 sm:flex">
+        <div className="col-span-2 min-w-0"><Field label="Day">{(id) => <Input id={id} type="date" value={day} max={today} onChange={(e) => go(e.target.value)} />}</Field></div>
         <Button disabled={!day} onClick={() => go(eatDate(eatDateToMs(day) - DAY))}>Day before</Button>
         <Button disabled={!day || day >= today} onClick={() => go(eatDate(eatDateToMs(day) + DAY))}>Day after</Button>
       </div>
       {done && <div className="mb-4"><Notice tone="teal">{done}</Notice></div>}
       {res.error && <div className="mb-4"><ErrorState message={res.error} onRetry={reload} /></div>}
       {!data ? !res.error && !!day && <Loading /> : (
-        <div className="space-y-4">
+        <div className="grid items-start gap-4 *:min-w-0 xl:grid-cols-2">
           <Card><Compare key={day} d={data} b={b} pick={(m, amount) => { setMethod(m); setFind(String(amount)); document.getElementById("bills")?.scrollIntoView({ block: "start" }); }} /></Card>
           <Card>
-            <h2 id="bills" className="mb-3 scroll-mt-20 font-semibold">Paid bills of the day</h2>
-            <div className="mb-3 grid gap-3 sm:grid-cols-2">
+            <h2 id="bills" className="mb-3 scroll-mt-20 text-lg font-medium">Paid bills of the day</h2>
+            <div className="mb-3 grid gap-3 *:min-w-0 sm:grid-cols-2">
               <Field label="Paid by">{(id) => (
                 <Select id={id} value={method} onChange={(e) => setMethod(e.target.value)}>
                   <option value="">Every method</option>
@@ -107,22 +108,24 @@ function Desk({ unlockKey, lock }: { unlockKey: string; lock: (ranOut?: boolean)
               <Field label="Amount, bill or receipt number">{(id) => <Input id={id} inputMode="numeric" autoComplete="off" value={find} onChange={(e) => setFind(e.target.value)} placeholder="e.g. 10,000" />}</Field>
             </div>
             {!shown?.length ? <Empty>{data.orders.length ? "No bill fits. Clear the filter to see them all." : "No bills were paid on this day."}</Empty> : (
-              <ul className="divide-y divide-line">
+              <ul className="-mb-2 divide-y divide-line">
                 {shown.map((o) => (
-                  <li key={o.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-3">
-                    <div className="min-w-0 flex-1 basis-48">
-                      <p className="font-medium">#{o.number} · {orderTableName(s.tables, o) ?? TYPE_LABEL[o.type]} <span className="font-normal text-signal">{fmtTime(o.closedAt ?? o.updatedAt)}</span></p>
-                      <p className="break-words text-sm text-signal">{receiptNo(o.receiptNo)} · {o.staffName ?? staffName(s.staff, o.staffId)}</p>
-                      <p className="break-words text-sm">{paidText(b, netPayments(o))}</p>
+                  <li key={o.id} className="flex items-start gap-3 py-3">
+                    <div className="min-w-0 flex-1 break-words">
+                      <p><span className="tnum mr-1 font-semibold">#{o.number}</span> {orderTableName(s.tables, o) ?? TYPE_LABEL[o.type]} <span className="tnum text-signal">{fmtTime(o.closedAt ?? o.updatedAt)}</span></p>
+                      <p>{paidText(b, netPayments(o))}</p>
+                      <p className="text-sm text-signal">{receiptNo(o.receiptNo)} · {o.staffName ?? staffName(s.staff, o.staffId)}</p>
                     </div>
-                    <p className="tnum font-semibold">{formatTzs(o.total)}</p>
-                    <Button small onClick={() => { setOpen(o); setDone(null); }} aria-label={`Correct bill ${o.number}`}>Correct</Button>
+                    <div className="flex shrink-0 flex-col items-end gap-2">
+                      <Amount n={o.total} className="font-semibold" />
+                      <Button small onClick={() => { setOpen(o); setDone(null); }} aria-label={`Correct bill ${o.number}`}>Correct</Button>
+                    </div>
                   </li>
                 ))}
               </ul>
             )}
           </Card>
-          <Card><Log log={data.log} b={b} /></Card>
+          <Card className="xl:col-span-2"><Log log={data.log} b={b} /></Card>
         </div>
       )}
       {open && <Correct o={open} b={b} call={call} onStale={reload} onClose={() => setOpen(null)} onDone={(m) => { setOpen(null); setDone(m); reload(); }} />}
@@ -131,6 +134,12 @@ function Desk({ unlockKey, lock }: { unlockKey: string; lock: (ranOut?: boolean)
 }
 
 const paidText = (b: Business | null, ps: Payment[]) => ps.map((p) => `${methodName(b, p.method)} ${p.amount.toLocaleString("en-US")}${p.reference ? ` (${p.reference})` : ""}`).join(" + ");
+
+// A phone has room for two columns: the system's amount stands under the method, and what it is out by under the box.
+const WIDE = "hidden sm:table-cell";
+const Under = ({ v }: { v: number }) => <span className="tnum block text-sm font-normal whitespace-nowrap text-signal sm:hidden">System {v.toLocaleString("en-US")}</span>;
+const Out = ({ n }: { n: number }) => <span className={cx("font-semibold", n ? "text-warn" : "text-signal")}>{n ? signed(n) : "OK"}</span>;
+const OutUnder = ({ n }: { n: number }) => <span className="mt-1 block text-sm sm:hidden">{n !== 0 && "Out by "}<Out n={n} /></span>;
 
 /** What was really counted, against the system. Nothing typed here is saved: it only shows where to look. */
 function Compare({ d, b, pick }: { d: CorrectionsDay; b: Business | null; pick: (method: string, amount: number) => void }) {
@@ -141,32 +150,34 @@ function Compare({ d, b, pick }: { d: CorrectionsDay; b: Business | null; pick: 
   const cell = "tnum whitespace-nowrap py-2 pl-2 text-right sm:pl-3";
   return (
     <>
-      <h2 className="font-semibold">Compare with what you counted</h2>
-      <p className="mb-2 text-sm text-signal">Type what really came in. This is not saved; it shows which method is out and by how much.</p>
-      <table className="w-full text-left text-sm">
-        <thead className="text-signal"><tr><th scope="col" className="py-2 font-medium">Method</th><th scope="col" className={cx(cell, "font-medium")}>System</th><th scope="col" className={cx(cell, "font-medium")}>Counted</th><th scope="col" className={cx(cell, "font-medium")}>Out by</th></tr></thead>
+      <h2 className="text-lg font-medium">Compare with what you counted</h2>
+      <p className="mb-1 text-sm text-signal">Type what really came in. This is not saved; it shows which method is out and by how much.</p>
+      <table className="w-full text-left">
+        <thead className="border-b border-line text-sm text-signal"><tr><th scope="col" className="py-2 font-medium">Method</th><th scope="col" className={cx(cell, WIDE, "font-medium")}>System</th><th scope="col" className={cx(cell, "font-medium")}>Counted</th><th scope="col" className={cx(cell, WIDE, "font-medium")}>Out by</th></tr></thead>
         <tbody className="divide-y divide-line">
           {rows.map((m) => {
             const v = d.byMethod[m] ?? 0, diff = counted[m] ? v - Number(counted[m]) : 0;
             return (
-              <tr key={m}><th scope="row" className="break-words py-2 font-medium">{methodName(b, m)}</th><td className={cell}>{v.toLocaleString("en-US")}</td>
-                <td className={cell}><Input aria-label={`${methodName(b, m)}: counted`} inputMode="numeric" autoComplete="off" className="ml-auto max-w-32 text-right" value={grouped(counted[m] ?? "")} onChange={(e) => setCounted({ ...counted, [m]: digits(e.target.value) })} /></td>
-                <td className={cx(cell, "font-semibold", diff ? "text-warn" : "text-signal")}>{!counted[m] ? "" : diff ? signed(diff) : "OK"}</td></tr>
+              <tr key={m}><th scope="row" className="break-words py-2 font-medium">{methodName(b, m)}<Under v={v} /></th><td className={cx(cell, WIDE)}>{v.toLocaleString("en-US")}</td>
+                <td className={cell}><Input aria-label={`${methodName(b, m)}: counted`} inputMode="numeric" autoComplete="off" className="ml-auto max-w-36 min-w-32 text-right" value={grouped(counted[m] ?? "")} onChange={(e) => setCounted({ ...counted, [m]: digits(e.target.value) })} />{counted[m] && <OutUnder n={diff} />}</td>
+                <td className={cx(cell, WIDE)}>{counted[m] && <Out n={diff} />}</td></tr>
             );
           })}
         </tbody>
-        <tfoot><tr className="border-t-2 border-line font-semibold"><th scope="row" className="py-2">Total</th><td className={cell}>{d.gross.toLocaleString("en-US")}</td><td className={cell}>{sum ? sum.toLocaleString("en-US") : ""}</td><td className={cx(cell, all && sum !== d.gross && "text-warn")}>{all ? (sum === d.gross ? "OK" : signed(d.gross - sum)) : ""}</td></tr></tfoot>
+        <tfoot><tr className="border-t-2 border-line font-semibold"><th scope="row" className="py-2">Total<Under v={d.gross} /></th><td className={cx(cell, WIDE)}>{d.gross.toLocaleString("en-US")}</td><td className={cell}>{sum ? sum.toLocaleString("en-US") : ""}{all && <OutUnder n={d.gross - sum} />}</td><td className={cx(cell, WIDE)}>{all && <Out n={d.gross - sum} />}</td></tr></tfoot>
       </table>
       {off.filter((x) => x.diff > 0).map(({ m, diff }) => {
         const hits = d.orders.filter((o) => netPayments(o).some((p) => p.method === m && p.amount === diff));
         return (
-          <p key={m} className="mt-3 text-sm">
-            {methodName(b, m)} is {formatTzs(diff)} too high. {hits.length ? <>Bills with exactly that by {methodName(b, m)}: {hits.slice(0, 6).map((o) => `#${o.number}`).join(", ")}{hits.length > 6 ? ` and ${hits.length - 6} more` : ""}. <button type="button" className="min-h-11 text-teal-hi underline" onClick={() => pick(m, diff)}>Show them</button></>
-              : "No single bill has exactly that amount, so more than one is wrong, or only part of one."}
-          </p>
+          <div key={m} className="mt-3 rounded-xl bg-raised px-3.5 py-3">
+            <p className="font-medium">{methodName(b, m)} is {formatTzs(diff)} too high.</p>
+            <p>{hits.length ? `Bills with exactly that by ${methodName(b, m)}: ${hits.slice(0, 6).map((o) => `#${o.number}`).join(", ")}${hits.length > 6 ? ` and ${hits.length - 6} more` : ""}.`
+              : "No single bill has exactly that amount, so more than one is wrong, or only part of one."}</p>
+            {hits.length > 0 && <button type="button" className={`-mb-2 min-h-11 ${TEXT_LINK}`} onClick={() => pick(m, diff)}>Show them</button>}
+          </div>
         );
       })}
-      {all && sum !== d.gross && <p className="mt-3 text-sm text-signal">The totals differ too, so changing the method is not enough: a bill is missing, was entered twice, or never happened.</p>}
+      {all && sum !== d.gross && <p className="mt-3 text-signal">The totals differ too, so changing the method is not enough: a bill is missing, was entered twice, or never happened.</p>}
       {Object.keys(d.unfinished).length > 0 && <p className="mt-3 text-sm text-warn">Also taken on bills that are not finished yet: {Object.entries(d.unfinished).map(([m, v]) => `${methodName(b, m)} ${formatTzs(v)}`).join(", ")}.</p>}
     </>
   );
@@ -212,24 +223,22 @@ function Correct({ o, b, call, onStale, onClose, onDone }: { o: Order; b: Busine
           <Notice>Only for a sale that never happened, such as a test or a bill entered twice. {formatTzs(o.total)} comes off the sales of that day, and the bill stays in the list as void.</Notice>
         ) : (
           <fieldset className="space-y-3">
-            <legend className="mb-2 text-sm font-medium">How was it really paid? Bill: {formatTzs(o.total)}</legend>
+            <legend className="mb-3 font-medium">How was it really paid? <span className="whitespace-nowrap">Bill: {formatTzs(o.total)}</span></legend>
             {rows.map((r, i) => (
-              <div key={r.key} className="space-y-2 rounded-xl border border-line p-3">
-                <div className="grid grid-cols-2 gap-2">
+              <div key={r.key} className="space-y-2 border-b border-line pb-3">
+                <div className={cx("grid gap-2 *:min-w-0", rows.length > 1 ? "grid-cols-[1fr_1fr_auto]" : "grid-cols-2")}>
                   <Select aria-label={`Payment ${i + 1}: method`} value={r.method} onChange={(e) => set(r.key, { method: e.target.value, ...(e.target.value === "cash" ? { reference: "" } : {}) })}>
                     {methods.map((m) => <option key={m} value={m}>{methodName(b, m)}</option>)}
                   </Select>
                   <Input aria-label={`Payment ${i + 1}: amount`} inputMode="numeric" autoComplete="off" className="text-right" value={grouped(r.amount)} onChange={(e) => set(r.key, { amount: digits(e.target.value) })} />
+                  {rows.length > 1 && <Button onClick={() => setRows(rows.filter((x) => x.key !== r.key))} aria-label={`Remove payment ${i + 1}`}>✕</Button>}
                 </div>
-                {(r.method !== "cash" || rows.length > 1) && <div className="flex gap-2">
-                  {r.method !== "cash" && <Input aria-label={`Payment ${i + 1}: transaction ID`} placeholder="Transaction ID (optional)" maxLength={100} autoComplete="off" value={r.reference} onChange={(e) => set(r.key, { reference: e.target.value })} />}
-                  {rows.length > 1 && <Button className="ml-auto shrink-0" onClick={() => setRows(rows.filter((x) => x.key !== r.key))} aria-label={`Remove payment ${i + 1}`}>Remove</Button>}
-                </div>}
+                {r.method !== "cash" && <Input aria-label={`Payment ${i + 1}: transaction ID`} placeholder="Transaction ID (optional)" maxLength={100} autoComplete="off" value={r.reference} onChange={(e) => set(r.key, { reference: e.target.value })} />}
               </div>
             ))}
             <div className="flex flex-wrap items-center justify-between gap-2">
               <Button small disabled={rows.length >= 10} onClick={() => setRows([...rows, { key: uuid(), method: methods.find((m) => !rows.some((r) => r.method === m)) ?? methods[0], amount: left > 0 ? String(left) : "", reference: "" }])}>Add another payment</Button>
-              {left !== 0 && <p role="status" className="tnum text-sm text-warn">{left > 0 ? `${formatTzs(left)} still to place` : `${formatTzs(-left)} too much`}</p>}
+              {left !== 0 && <p role="status" className="tnum font-medium text-warn">{left > 0 ? `${formatTzs(left)} still to place` : `${formatTzs(-left)} too much`}</p>}
             </div>
           </fieldset>
         )}
@@ -248,15 +257,15 @@ function Correct({ o, b, call, onStale, onClose, onDone }: { o: Order; b: Busine
 function Log({ log, b }: { log: Correction[]; b: Business | null }) {
   return (
     <>
-      <h2 className="mb-1 font-semibold">Corrections made</h2>
-      <p className="mb-2 text-sm text-signal">Newest first. They cannot be changed or removed.</p>
+      <h2 className="text-lg font-medium">Corrections made</h2>
+      <p className="mb-1 text-sm text-signal">Newest first. They cannot be changed or removed.</p>
       {!log.length ? <Empty>Nothing has been corrected yet.</Empty> : (
-        <ul className="divide-y divide-line">
+        <ul className="-mb-2 divide-y divide-line">
           {log.map((c) => (
-            <li key={c.id} className="space-y-1 py-3 text-sm">
-              <p className="font-medium">#{c.number} · {c.kind === "cancel" ? "Sale cancelled" : "Payment corrected"} · {formatTzs(c.total)} <span className="font-normal text-signal">({c.day})</span></p>
+            <li key={c.id} className="space-y-0.5 py-3">
+              <p className="font-medium">#{c.number} · {c.kind === "cancel" ? "Sale cancelled" : "Payment corrected"} · {formatTzs(c.total)} <span className="font-normal whitespace-nowrap text-signal">({c.day})</span></p>
               <p className="break-words">{paidText(b, c.before)}{c.change ? `, change ${c.change.toLocaleString("en-US")}` : ""} → {c.kind === "cancel" ? "nothing" : paidText(b, c.after)}</p>
-              <p className="break-words text-signal">{c.reason} · {c.staffName}, {fmtDateTime(c.at)}</p>
+              <p className="break-words text-sm text-signal">{c.reason} · {c.staffName}, {fmtDateTime(c.at)}</p>
             </li>
           ))}
         </ul>

@@ -1,9 +1,9 @@
 "use client";
-import Image from "next/image";
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import type { Business, Vertical } from "@/lib/types";
 import { api, errMsg } from "@/lib/client";
+import { LINK_MAIN } from "./office-bits";
 import { Button, Field, Input, Notice, Select } from "./ui";
 
 export function ProvisionForm() {
@@ -45,22 +45,22 @@ export function ProvisionForm() {
 
   return (
     <main className="grid min-h-dvh place-items-center p-4">
-      <div className="w-full max-w-md space-y-5 rounded-3xl border border-line bg-surface p-6">
-        <div className="text-center">
-          <Image src="/delve-mark.png" alt="DELVE" width={499} height={373} className="mx-auto h-14 w-auto" priority />
-          <h1 className="mt-2 text-xl font-semibold">Provision a business</h1>
-          <p className="text-sm text-signal">DELVE internal. Requires the provision key.</p>
+      <div className="card w-full max-w-md space-y-6 p-5 sm:p-7">
+        <div>
+          <span role="img" aria-label="DELVE" className="brand-logo h-5" />
+          <h1 className="mt-5 text-2xl font-medium tracking-tight">Provision a business</h1>
+          <p className="text-signal">DELVE internal. Requires the provision key.</p>
         </div>
         {created ? (
-          <div className="space-y-4 text-center">
+          <div className="space-y-5">
             <Notice tone="teal">Business created.</Notice>
             <div>
               <p className="text-sm text-signal">Business code</p>
-              <p className="tnum select-all text-4xl font-bold tracking-widest text-teal-hi" data-testid="business-code">{created.code}</p>
+              <p className="tnum text-4xl font-semibold tracking-widest text-teal-hi select-all" data-testid="business-code">{created.code}</p>
             </div>
             <p className="text-sm text-signal">{created.name} · {created.vertical}. The owner signs in with this code, their username and PIN.</p>
-            <div className="flex justify-center gap-2">
-              <Link href="/login" className="inline-flex min-h-11 items-center rounded-xl bg-teal px-4 text-sm font-semibold text-on-accent hover:bg-teal-hi">Go to sign in</Link>
+            <div className="flex flex-wrap gap-2">
+              <Link href="/login" className={LINK_MAIN}>Go to sign in</Link>
               <Button onClick={() => { setCreated(null); setName(""); setOwnerName(""); }}>Create another</Button>
             </div>
           </div>
@@ -74,7 +74,7 @@ export function ProvisionForm() {
             <Field label="Owner username" error={errors.username}>{(id, d) => <Input id={id} aria-describedby={d} value={username} onChange={(e) => setUsername(e.target.value)} autoCapitalize="none" spellCheck={false} />}</Field>
             <Field label="Owner PIN (4–8 digits)" error={errors.pin}>{(id, d) => <Input id={id} aria-describedby={d} type="password" inputMode="numeric" maxLength={8} value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))} autoComplete="new-password" />}</Field>
             <label className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" checked={sample} onChange={(e) => setSample(e.target.checked)} className="size-5 accent-teal" /> Add sample menu{vertical === "restaurant" ? " and tables" : ""}</label>
-            <Button type="submit" variant="primary" busy={busy} className="w-full">Create business</Button>
+            <Button type="submit" variant="primary" busy={busy} className="min-h-14 w-full text-base">Create business</Button>
           </form>
         )}
       </div>

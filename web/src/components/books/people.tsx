@@ -7,14 +7,16 @@ import { formatTzs } from "@/lib/money";
 import { payslip, STATUTORY } from "@/lib/payroll";
 import { useStore } from "../store";
 import { useApi } from "../use-api";
-import { Badge, Button, Card, Confirm, cx, Empty, ErrorState, Field, Input, Loading, Modal, Notice, PageHeader, Select, Toggle } from "../ui";
-import { BooksGate, DateField, fmtDay, fmtMonth, FormShell, MoneyInput, num, parseMoney, Stat, Table, Tabs, Td, Th, useSubmit } from "./bits";
+import { Amount, Figures, LINK_QUIET, Status } from "../office-bits";
+import { Button, Card, Confirm, cx, Empty, ErrorState, Field, Input, Loading, Modal, Notice, PageHeader, Select } from "../ui";
+import { Act, BooksGate, DateField, fmtDay, fmtMonth, FormShell, Head, MoneyInput, num, parseMoney, Row, Sub, SwitchRow, Table, Tabs, Td, Th, useSubmit } from "./bits";
 import { MonthSelect, UndoEntry, type Info } from "./month-end";
 import { Payslips } from "./payslip";
 
 const TABS = [["people", "People"], ["off", "Time off"], ["pay", "Payroll"]] as const;
 const KIND: Record<Absence["kind"], string> = { annual: "Annual leave", sick: "Sick leave", maternity: "Maternity leave", unpaid: "Unpaid leave", other: "Other" };
 const days = (a: string, b: string) => (Date.parse(b) - Date.parse(a)) / 86_400_000 + 1;
+const dates = (a: Absence) => (a.fromDate === a.toDate ? fmtDay(a.fromDate) : `${fmtDay(a.fromDate)} to ${fmtDay(a.toDate)}`);
 const working = (e: Employee, today: string) => !e.leftOn || e.leftOn >= today;
 
 export function PeopleView() {
@@ -33,13 +35,12 @@ function People({ info, reloadBooks }: { info: Info; reloadBooks: () => void }) 
   return (
     <>
       <PageHeader title="People & pay" sub="Amounts in TZS" />
-      <Tabs tabs={TABS} value={tab} onChange={setTab} />
-      {tab === "people" ? <PeopleTab info={info} data={data} reload={reload} />
-        : tab === "off" ? <TimeOff info={info} data={data} by={by} reload={reload} />
-        : <>
-            <div className="mb-4"><MonthSelect info={info} value={month} onChange={setMonth} /></div>
-            <Payroll key={month} month={month} info={info} people={data} by={by} onPrint={setPrinting} reloadBooks={reloadBooks} />
-          </>}
+      <div className="space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-3"><Tabs tabs={TABS} value={tab} onChange={setTab} />{tab === "pay" && <MonthSelect info={info} value={month} onChange={setMonth} />}</div>
+        {tab === "people" ? <PeopleTab info={info} data={data} reload={reload} />
+          : tab === "off" ? <TimeOff info={info} data={data} by={by} reload={reload} />
+          : <Payroll key={month} month={month} info={info} people={data} by={by} onPrint={setPrinting} reloadBooks={reloadBooks} />}
+      </div>
     </>
   );
 }
@@ -49,24 +50,26 @@ function PeopleTab({ info, data, reload }: { info: Info; data: PeopleData; reloa
   const [edit, setEdit] = useState<Employee | "new" | null>(null);
   const { staff } = useStore();
   const login = (e: Employee) => staff.find((x) => x.id === e.staffId);
+  const taken = (e: Employee) => [e.paye && data.payroll.paye && "PAYE", e.nssf && data.payroll.nssf && "NSSF"].filter(Boolean).join(", ");
   const list = [...data.employees].sort((a, b) => Number(working(b, info.today)) - Number(working(a, info.today)) || a.name.localeCompare(b.name));
   const now = list.filter((e) => working(e, info.today) && e.startedOn <= info.today).length;
   return (
     <div className="space-y-5">
-      <div className="grid gap-3 sm:grid-cols-2"><Stat label="Working here" value={String(now)} /><Stat label="Salaries a month" value={formatTzs(data.monthlySalaries)} /></div>
+      <Figures items={[{ label: "Working here", value: now }, { label: "Salaries a month", value: <Amount n={data.monthlySalaries} /> }]} />
       <Card>
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-semibold">People</h2><Button variant="primary" onClick={() => setEdit("new")}>Add person</Button></div>
+        <Head title="People"><Button variant="primary" onClick={() => setEdit("new")}>Add person</Button></Head>
         {list.length === 0 ? <Empty>No one yet. Add the people you pay; they do not need a till login.</Empty> : (
-          <Table caption="People" head={<><Th>Name</Th><Th right>Salary</Th><Th>Started</Th><Th>Left</Th><Th>Deductions</Th><Th>Till login</Th><Th><span className="sr-only">Actions</span></Th></>}>
+          <Table caption="People" head={<><Th>Name</Th><Th right>Salary</Th><Th wide>Started</Th><Th wide>Left</Th><Th wide>Deductions</Th><Th wide>Till login</Th><Th><span className="sr-only">Actions</span></Th></>}>
             {list.map((e) => (
               <tr key={e.id} className={working(e, info.today) ? undefined : "text-signal"}>
-                <Td className="min-w-36"><span className="font-medium">{e.name}</span>{e.job && <span className="block text-xs text-signal">{e.job}</span>}{e.email && <span className="block text-xs text-signal">{e.email}</span>}</Td>
-                <Td right>{num(e.salary)}</Td>
-                <Td className="whitespace-nowrap">{fmtDay(e.startedOn)}</Td>
-                <Td className="whitespace-nowrap">{e.leftOn ? fmtDay(e.leftOn) : "–"}</Td>
-                <Td>{[e.paye && data.payroll.paye && "PAYE", e.nssf && data.payroll.nssf && "NSSF"].filter(Boolean).join(", ") || "None"}</Td>
-                <Td className="whitespace-nowrap">{e.staffId ? (login(e)?.username ?? "Linked") : <span className="text-signal">None</span>}</Td>
-                <Td right><Button small variant="ghost" aria-label={`Edit ${e.name}`} onClick={() => setEdit(e)}>Edit</Button></Td>
+                <Td><span className="font-medium">{e.name}</span>{e.job && <Sub>{e.job}</Sub>}{e.email && <Sub>{e.email}</Sub>}
+                  <Sub narrow>{e.leftOn ? `${fmtDay(e.startedOn)} to ${fmtDay(e.leftOn)}` : `Since ${fmtDay(e.startedOn)}`}{taken(e) && `, ${taken(e)}`}{e.staffId && `, login ${login(e)?.username ?? "linked"}`}</Sub></Td>
+                <Td right strong>{num(e.salary)}</Td>
+                <Td wide className="whitespace-nowrap">{fmtDay(e.startedOn)}</Td>
+                <Td wide className="whitespace-nowrap">{e.leftOn ? fmtDay(e.leftOn) : "–"}</Td>
+                <Td wide>{taken(e) || "None"}</Td>
+                <Td wide className="whitespace-nowrap">{e.staffId ? (login(e)?.username ?? "Linked") : <span className="text-signal">None</span>}</Td>
+                <Act><Button small variant="ghost" aria-label={`Edit ${e.name}`} onClick={() => setEdit(e)}>Edit</Button></Act>
               </tr>
             ))}
           </Table>
@@ -120,10 +123,7 @@ function PersonForm({ info, charges, employees, initial: e, onClose, onDone }: {
           </div>
         </div>
         {([["Take PAYE", paye, setPaye, charges.paye, "PAYE"], ["Take NSSF", nssf, setNssf, charges.nssf, "NSSF"]] as const).map(([label, v, on, allowed, what]) => (
-          <div key={label} className="flex items-center justify-between gap-3 text-sm">
-            <span>{label}{!allowed && <span className="block text-xs text-signal">{what} is switched off for the whole business in Accounts &amp; set-up.</span>}</span>
-            <Toggle label={label} checked={v} onChange={on} />
-          </div>
+          <SwitchRow key={label} label={label} hint={!allowed && `${what} is switched off for the whole business in Accounts & set-up.`} checked={v} onChange={on} />
         ))}
       </FormShell>
     </Modal>
@@ -140,20 +140,19 @@ function TimeOff({ info, data, by, reload }: { info: Info; data: PeopleData; by:
   return (
     <>
       <Card>
-        <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
-          <div className="max-w-xl"><h2 className="text-lg font-semibold">Time off</h2><p className="text-sm text-signal">Unpaid days reduce that month&apos;s pay: salary ÷ days in the month, for each calendar day. Paid time off is only a record. Unpaid days in a month already paid cannot change until that pay run is undone.</p></div>
+        <Head title="Time off" sub="Unpaid days reduce that month's pay: salary ÷ days in the month, for each calendar day. Paid time off is only a record. Unpaid days in a month already paid cannot change until that pay run is undone.">
           <Button variant="primary" disabled={data.employees.length === 0} onClick={() => setEdit("new")}>Add time off</Button>
-        </div>
+        </Head>
         {list.length === 0 ? <Empty>{data.employees.length ? "No time off recorded." : "Add people first."}</Empty> : (
-          <Table caption="Time off" head={<><Th>Person</Th><Th>Kind</Th><Th>Dates</Th><Th right>Days</Th><Th>Pay</Th><Th><span className="sr-only">Actions</span></Th></>}>
+          <Table caption="Time off" head={<><Th>Person</Th><Th wide>Kind</Th><Th wide>Dates</Th><Th right>Days</Th><Th wide>Pay</Th><Th><span className="sr-only">Actions</span></Th></>}>
             {list.map((a) => (
               <tr key={a.id}>
-                <Td className="min-w-32"><span className="font-medium">{name(a)}</span>{a.note && <span className="block text-xs text-signal">{a.note}</span>}</Td>
-                <Td className="whitespace-nowrap">{KIND[a.kind]}</Td>
-                <Td className="whitespace-nowrap">{a.fromDate === a.toDate ? fmtDay(a.fromDate) : `${fmtDay(a.fromDate)} to ${fmtDay(a.toDate)}`}</Td>
+                <Td><span className="font-medium">{name(a)}</span><Sub narrow>{KIND[a.kind]}, {a.paid ? "paid" : "unpaid"}</Sub><Sub narrow>{dates(a)}</Sub>{a.note && <Sub>{a.note}</Sub>}</Td>
+                <Td wide className="whitespace-nowrap">{KIND[a.kind]}</Td>
+                <Td wide className="whitespace-nowrap">{dates(a)}</Td>
                 <Td right>{days(a.fromDate, a.toDate)}</Td>
-                <Td><Badge tone={a.paid ? "neutral" : "warn"}>{a.paid ? "Paid" : "Unpaid"}</Badge></Td>
-                <Td right><Button small variant="ghost" aria-label={`Edit time off for ${name(a)}`} onClick={() => setEdit(a)}>Edit</Button><Button small variant="ghost" aria-label={`Delete time off for ${name(a)}`} onClick={() => { s.setError(null); setDel(a); }}>Delete</Button></Td>
+                <Td wide><Status tone={a.paid ? "neutral" : "warn"}>{a.paid ? "Paid" : "Unpaid"}</Status></Td>
+                <Act><Button small variant="ghost" aria-label={`Edit time off for ${name(a)}`} onClick={() => setEdit(a)}>Edit</Button><Button small variant="ghost" aria-label={`Delete time off for ${name(a)}`} onClick={() => { s.setError(null); setDel(a); }}>Delete</Button></Act>
               </tr>
             ))}
           </Table>
@@ -188,10 +187,7 @@ function AbsenceForm({ info, employees, initial: a, onClose, onDone }: { info: I
           <DateField label="First day" value={fromDate} onChange={(v) => { setFrom(v); if (toDate < v) setTo(v); }} />
           <DateField label="Last day" value={toDate} onChange={setTo} min={fromDate} />
         </div>
-        <div className="flex items-center justify-between gap-3 text-sm">
-          <span>Paid as normal<span className="block text-xs text-signal">{isPaid ? "Pay is not affected." : `${fromDate && toDate >= fromDate ? days(fromDate, toDate) : 0} calendar days come off their pay.`}</span></span>
-          <Toggle label="Paid as normal" checked={isPaid} disabled={kind === "unpaid"} onChange={setPaid} />
-        </div>
+        <SwitchRow label="Paid as normal" hint={isPaid ? "Pay is not affected." : `${fromDate && toDate >= fromDate ? days(fromDate, toDate) : 0} calendar days come off their pay.`} checked={isPaid} disabled={kind === "unpaid"} onChange={setPaid} />
         <Field label="Note">{(id) => <Input id={id} value={note} onChange={(e) => setNote(e.target.value)} maxLength={200} />}</Field>
       </FormShell>
     </Modal>
@@ -247,23 +243,19 @@ function Payroll({ month, info, people, by, onPrint, reloadBooks }: { month: str
   return (
     <div className={cx("space-y-5", loading && "opacity-60")} aria-busy={loading}>
       <Card className="space-y-4">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="max-w-xl">
-            <h2 className="text-lg font-semibold">To pay for {name}</h2>
-            <p className="text-sm text-signal">Nothing is posted until you pay. {c.sdl ? (data.sdlApplies ? `SDL applies: ${data.headcount} people are employed.` : `No SDL: it starts at ${STATUTORY.sdlHeadcount} people, ${data.headcount} employed.`) : "SDL is switched off."}{[!c.paye && " PAYE", !c.nssf && " NSSF", !c.wcf && " WCF"].filter(Boolean).length > 0 && ` Also switched off:${[!c.paye && " PAYE", !c.nssf && " NSSF", !c.wcf && " WCF"].filter(Boolean).join(",")}.`}</p>
-          </div>
+        <Head title={`To pay for ${name}`} sub={<>Nothing is posted until you pay. {c.sdl ? (data.sdlApplies ? `SDL applies: ${data.headcount} people are employed.` : `No SDL: it starts at ${STATUTORY.sdlHeadcount} people, ${data.headcount} employed.`) : "SDL is switched off."}{[!c.paye && " PAYE", !c.nssf && " NSSF", !c.wcf && " WCF"].filter(Boolean).length > 0 && ` Also switched off:${[!c.paye && " PAYE", !c.nssf && " NSSF", !c.wcf && " WCF"].filter(Boolean).join(",")}.`}</>}>
           <Button disabled={due.length + data.paid.length === 0} onClick={csv}>Export CSV</Button>
-        </div>
+        </Head>
         {due.length === 0 ? <Empty>{data.paid.length ? `Everyone is paid for ${name}.` : `No one to pay for ${name}.`}</Empty> : (
           <>
             <Table caption={`Pay due for ${name}`} head={<><Th>Name</Th><Th right>Salary</Th><Th right>Bonus</Th><Th right>Gross</Th><Th right>NSSF</Th><Th right>PAYE</Th><Th right>Advance taken back</Th><Th right>Take home</Th><Th right>Cost to business</Th></>}>
               {due.map((p) => (
                 <tr key={p.employeeId}>
-                  <Td className="min-w-32 font-medium">{p.name}</Td><Td right><Salary p={p} /></Td><Td right>{field(p, "bonus", "Bonus")}</Td><Td right>{num(p.gross)}</Td><Td right>{num(p.nssfEmployee)}</Td><Td right>{num(p.paye)}</Td>
+                  <Td className="min-w-36 font-medium">{p.name}<span className="xl:hidden print:hidden"><Sub>Takes home {num(p.net)}</Sub></span></Td><Td right><Salary p={p} /></Td><Td right>{field(p, "bonus", "Bonus")}</Td><Td right>{num(p.gross)}</Td><Td right>{num(p.nssfEmployee)}</Td><Td right>{num(p.paye)}</Td>
                   <Td right>{field(p, "advance", "Advance taken back")}</Td><Td right strong className={p.net < 0 ? "text-crit" : undefined}>{num(p.net)}</Td><Td right>{num(cost(p))}</Td>
                 </tr>
               ))}
-              <tr>
+              <tr className="bg-raised">
                 <Td strong>Total</Td><Td right strong>{num(sum(due, (p) => p.salary))}</Td><Td right strong>{num(sum(due, (p) => p.bonus))}</Td><Td right strong>{num(sum(due, (p) => p.gross))}</Td><Td right strong>{num(sum(due, (p) => p.nssfEmployee))}</Td><Td right strong>{num(sum(due, (p) => p.paye))}</Td>
                 <Td right strong>{num(advances)}</Td><Td right strong>{num(net)}</Td><Td right strong>{num(sum(due, cost))}</Td>
               </tr>
@@ -283,35 +275,32 @@ function Payroll({ month, info, people, by, onPrint, reloadBooks }: { month: str
 
       {runs.length > 0 && (
         <Card className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-lg font-semibold">Paid for {name}</h2><Button onClick={() => onPrint(data.paid)}>Print payslips</Button></div>
+          <Head title={`Paid for ${name}`}><Button onClick={() => onPrint(data.paid)}>Print payslips</Button></Head>
           {runs.map((r) => (
             <div key={r.runId} className="space-y-1">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-sm text-signal">{r.rows.length} {r.rows.length === 1 ? "person" : "people"}, {formatTzs(sum(r.rows, (p) => p.net))} paid out</p>
                 {!closed && <Button small variant="ghost" aria-label={`Undo this pay run of ${r.rows.length}`} onClick={() => setUndo({ entryId: r.entryId, n: r.rows.length })}>Undo this run</Button>}
               </div>
-              <Table caption={`Paid for ${name}`} head={<><Th>Name</Th><Th right>Salary</Th><Th right>Bonus</Th><Th right>Gross</Th><Th right>NSSF</Th><Th right>PAYE</Th><Th right>Advance taken back</Th><Th right>Take home</Th><Th right>Cost to business</Th><Th><span className="sr-only">Payslip</span></Th></>}>
+              <Table caption={`Paid for ${name}`} head={<><Th>Name</Th><Th right wide>Salary</Th><Th right wide>Bonus</Th><Th right wide>Gross</Th><Th right wide>NSSF</Th><Th right wide>PAYE</Th><Th right wide>Advance taken back</Th><Th right>Take home</Th><Th right wide>Cost to business</Th><Th><span className="sr-only">Payslip</span></Th></>}>
                 {r.rows.map((p) => (
                   <tr key={p.employeeId}>
-                    <Td className="min-w-32 font-medium">{p.name}</Td><Td right><Salary p={p} /></Td><Td right>{num(p.bonus)}</Td><Td right>{num(p.gross)}</Td><Td right>{num(p.nssfEmployee)}</Td><Td right>{num(p.paye)}</Td><Td right>{num(p.advance)}</Td><Td right strong>{num(p.net)}</Td><Td right>{num(cost(p))}</Td>
-                    <Td right><Button small variant="ghost" aria-label={`Payslip for ${p.name}`} onClick={() => onPrint([p])}>Payslip</Button></Td>
+                    <Td className="font-medium">{p.name}<Sub narrow>{[["Gross", p.gross], ["bonus", p.bonus], ["NSSF", p.nssfEmployee], ["PAYE", p.paye], ["advance taken back", p.advance], ["cost", cost(p)]].filter(([, n], i) => n || !i).map(([l, n]) => `${l} ${num(n as number)}`).join(", ")}</Sub></Td><Td right wide><Salary p={p} /></Td><Td right wide>{num(p.bonus)}</Td><Td right wide>{num(p.gross)}</Td><Td right wide>{num(p.nssfEmployee)}</Td><Td right wide>{num(p.paye)}</Td><Td right wide>{num(p.advance)}</Td><Td right strong>{num(p.net)}</Td><Td right wide>{num(cost(p))}</Td>
+                    <Act><Button small variant="ghost" aria-label={`Payslip for ${p.name}`} onClick={() => onPrint([p])}>Payslip</Button></Act>
                   </tr>
                 ))}
               </Table>
             </div>
           ))}
-          <p className="text-sm">Altogether: take home <strong className="tnum">{formatTzs(data.paidTotals.net)}</strong>, cost to the business <strong className="tnum">{formatTzs(data.paidTotals.employerCost)}</strong></p>
+          <p className="border-t border-line pt-4 text-sm">Altogether: take home <strong className="tnum whitespace-nowrap">{formatTzs(data.paidTotals.net)}</strong>, cost to the business <strong className="tnum whitespace-nowrap">{formatTzs(data.paidTotals.employerCost)}</strong></p>
         </Card>
       )}
 
       <Card className="space-y-3">
-        <div><h2 className="text-lg font-semibold">Still to hand over</h2><p className="text-sm text-signal">What the books show owed now, for every month together. Not only {name}.</p></div>
-        <dl className="max-w-xl divide-y divide-line text-sm">
-          {([["PAYE, to the TRA", data.owed.paye], ["SDL, to the TRA", data.owed.sdl], ["NSSF", data.owed.nssf], ["WCF", data.owed.wcf], ["Advances staff still owe the business", data.owed.advances]] as const).map(([l, n]) => (
-            <div key={l} className="flex justify-between gap-4 py-2"><dt>{l}</dt><dd className="tnum font-medium">{num(n)}</dd></div>
-          ))}
+        <Head title="Still to hand over" sub={`What the books show owed now, for every month together. Not only ${name}.`}><Link href="/money" className={LINK_QUIET}>Record payment</Link></Head>
+        <dl className="max-w-xl divide-y divide-line *:py-2.5">
+          {([["PAYE, to the TRA", data.owed.paye], ["SDL, to the TRA", data.owed.sdl], ["NSSF", data.owed.nssf], ["WCF", data.owed.wcf], ["Advances staff still owe the business", data.owed.advances]] as const).map(([l, n]) => <Row key={l} label={l}>{num(n)}</Row>)}
         </dl>
-        <Link href="/money" className="inline-flex min-h-11 items-center rounded-xl border border-line bg-raised px-4 text-sm hover:border-teal">Record payment</Link>
       </Card>
 
       {asking && (

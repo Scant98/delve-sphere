@@ -4,10 +4,16 @@
 
     <!-- Login -->
     <string name="login_title">Sign in</string>
+    <string name="login_who">Who is signing in?</string>
+    <string name="login_other">Someone else</string>
+    <string name="login_change">Change</string>
+    <string name="login_forget">Remove these names from this device</string>
+    <string name="login_everyone">Everyone</string>
+    <string name="login_team_hint">After the first sign-in here, your team\'s names appear on this page and each person only types a PIN.</string>
     <string name="field_business_code">Business code</string>
     <string name="field_username">Username</string>
     <string name="pin_delete">Delete last digit</string>
-    <string name="field_pin">PIN (4–8 digits)</string>
+    <string name="field_pin">PIN (4 to 8 digits)</string>
     <string name="pin_show">Show</string>
     <string name="pin_hide">Hide</string>
     <string name="action_sign_in">Sign in</string>
@@ -16,6 +22,7 @@
     <string name="field_server_url">Server address</string>
     <string name="err_fields_required">Enter the business code, your username and a PIN of 4 to 8 digits.</string>
     <string name="err_invalid_credentials">Wrong business code, username or PIN.</string>
+    <string name="err_wrong_pin">Wrong PIN. Try again.</string>
     <string name="err_rate_limited">Too many tries at once. Wait a few seconds, then try again.</string>
     <string name="err_offline">Cannot reach the server. Check the internet connection and the server address, then try again.</string>
     <string name="err_invalid_url">The server address must start with https://</string>
@@ -38,10 +45,10 @@
     <string name="action_back">Back</string>
     <string name="logout_confirm_title">Sign out?</string>
     <string name="logout_confirm_pending">Changes waiting to sync: %1$d. They will stay on this device and sync when you sign in again.</string>
-    <string name="signed_in_as">%1$s · %2$s</string>
+    <string name="account_menu">Your menu</string>
     <string name="loading_business">Loading business data…</string>
     <string name="modules_title">Choose a module</string>
-    <string name="no_modules">This account is for the back-office on the web (books, reports, attendance). Sign in there from a browser. To clock in or out, use the calendar button at the top.</string>
+    <string name="no_modules">This account is for the back-office on the web (books, reports, attendance). Sign in there from a browser. To clock in or out, tap your initials at the top.</string>
 
     <string name="module_waiter">Waiter</string>
     <string name="module_counter">Counter</string>
@@ -62,15 +69,15 @@
     <!-- Theme (per device, SPEC section 9) -->
     <string name="theme_title">Theme</string>
     <string name="theme_carbon">Carbon</string>
-    <string name="theme_carbon_desc">Dark brand default</string>
+    <string name="theme_carbon_desc">Dark</string>
     <string name="theme_deep">Deep Teal</string>
     <string name="theme_deep_desc">Dark, teal surfaces</string>
     <string name="theme_steel">Steel</string>
     <string name="theme_steel_desc">Dark, neutral grey</string>
-    <string name="theme_mist">Mist</string>
-    <string name="theme_mist_desc">Light, for bright rooms and daylight</string>
+    <string name="theme_mist">Light</string>
+    <string name="theme_mist_desc">DELVE\'s own look</string>
     <string name="theme_system">System</string>
-    <string name="theme_system_desc">Follows the device: Mist by day, Carbon in dark mode</string>
+    <string name="theme_system_desc">Light, or Carbon when the device is dark</string>
     <!-- Clock in / out (SPEC section 12, online only) -->
     <string name="clock_title">Clock in / out</string>
     <string name="clock_out_now">You are clocked out</string>

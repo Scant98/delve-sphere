@@ -1,5 +1,6 @@
 package com.delve.pos.data.sync
 
+import com.delve.pos.domain.Snapshot
 import android.util.Log
 import com.delve.pos.data.api.ApiClient
 import com.delve.pos.data.api.ApiResult
@@ -40,6 +41,7 @@ class SyncEngine(
     private val onOpen: () -> Unit = {},
     /** Each change once, after it was applied. */
     private val onChange: (ChangeEvent) -> Unit = {},
+    private val onSnapshot: (Snapshot) -> Unit = {},
 ) {
     private val _connection = MutableStateFlow(Connection.Offline)
     val connection: StateFlow<Connection> = _connection
@@ -118,7 +120,7 @@ class SyncEngine(
     /** @return false if the engine must stop (401). Throws on retryable failures so the loop backs off. */
     private suspend fun snapshot(): Boolean {
         when (val r = api.snapshot()) {
-            is ApiResult.Ok -> { applier.applySnapshot(r.value); Log.i(TAG, "snapshot applied seq=${r.value.seq} orders=${r.value.orders.size}") }
+            is ApiResult.Ok -> { applier.applySnapshot(r.value); onSnapshot(r.value); Log.i(TAG, "snapshot applied seq=${r.value.seq} orders=${r.value.orders.size}") }
             is ApiResult.Failure -> if (r.status == 401) { unauthorized(); return false } else error("snapshot failed: ${r.status} ${r.code}")
             is ApiResult.NetworkError -> throw r.cause
         }

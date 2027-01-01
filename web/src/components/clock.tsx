@@ -1,65 +1,46 @@
 "use client";
 // /clock (SPEC §12): sign in, clock in or out, signed out again. Any role. Phone first.
-import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { AttendanceMe, ClockResult } from "@/lib/attendance";
 import { api, ApiRequestError, errMsg, fmtTime, uuid } from "@/lib/client";
-import { Button, Field, Input, Notice } from "./ui";
+import { keepCrew } from "@/lib/crew";
+import { translator } from "@/lib/pos/text";
+import type { Business, Mate } from "@/lib/types";
+import { Avatar, SignIn } from "./sign-in";
+import { Button, Notice } from "./ui";
+
+const t = translator("en");
 
 type Step = { at: "form" } | { at: "ready"; me: AttendanceMe; id: string } | { at: "done"; text: string };
 const signOut = () => api("/auth/logout", { method: "POST" }).catch(() => {});
 
 export function ClockForm() {
-  const [code, setCode] = useState("");
-  const [username, setUsername] = useState("");
-  const [pin, setPin] = useState("");
-  const [errors, setErrors] = useState<Record<string, string>>({});
   const [formErr, setFormErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [step, setStep] = useState<Step>({ at: "form" });
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-
-  useEffect(() => {
-    const id = setTimeout(() => {
-      try { setCode(localStorage.getItem("delve_code") ?? ""); } catch { /* storage unavailable */ }
-    }, 0);
-    return () => clearTimeout(id);
-  }, []);
   useEffect(() => () => clearTimeout(timer.current), []);
 
-  /** Back to an empty form after `ms`, signed out. */
+  /** Back to the sign-in after `ms`, signed out. */
   function resetIn(ms: number) {
     clearTimeout(timer.current);
-    timer.current = setTimeout(() => { void signOut(); setStep({ at: "form" }); setUsername(""); setPin(""); setFormErr(null); }, ms);
+    timer.current = setTimeout(() => { void signOut(); setStep({ at: "form" }); setFormErr(null); }, ms);
   }
 
-  async function submit(e: FormEvent) {
-    e.preventDefault();
-    const er: Record<string, string> = {};
-    if (!code.trim()) er.code = "Enter your business code";
-    if (!username.trim()) er.username = "Enter your username";
-    if (!/^\d{4,8}$/.test(pin)) er.pin = "PIN is 4 to 8 digits";
-    setErrors(er);
+  async function signIn(businessCode: string, username: string, pin: string, known: boolean) {
     setFormErr(null);
-    if (Object.keys(er).length) return;
-    setBusy(true);
     try {
-      await api("/auth/login", { method: "POST", body: { clockOnly: true, businessCode: code.trim().toUpperCase(), username: username.trim(), pin } });
-      try { localStorage.setItem("delve_code", code.trim().toUpperCase()); } catch { /* ignore */ }
+      const r = await api<{ business: Business; team?: Mate[] }>("/auth/login", { method: "POST", body: { clockOnly: true, businessCode, username, pin } });
+      keepCrew(r.business, r.team);
       const me = await api<AttendanceMe>("/attendance/me");
-      if (!me.linked) {
-        await signOut();
-        setPin("");
-        setFormErr("Your login is not linked to a person yet. Ask a manager to link it in People & pay.");
-      } else {
-        setStep({ at: "ready", me, id: uuid() });
-        resetIn(60_000);                       // walked away without pressing: sign out
-      }
-    } catch (err) {
-      setFormErr(errMsg(err));
+      if (!me.linked) { await signOut(); return "Your login is not linked to a person yet. Ask a manager to link it in People & pay."; }
+      setStep({ at: "ready", me, id: uuid() });
+      resetIn(60_000);                         // walked away without pressing: sign out
+      return null;
+    } catch (e) {
+      return e instanceof ApiRequestError && e.status === 401 ? t(known ? "err_wrong_pin" : "err_invalid_credentials") : errMsg(e);
     }
-    setBusy(false);
   }
 
   async function clock(me: AttendanceMe, id: string) {
@@ -81,34 +62,19 @@ export function ClockForm() {
     setBusy(false);
   }
 
-  const cancel = () => { clearTimeout(timer.current); void signOut(); setStep({ at: "form" }); setPin(""); setFormErr(null); };
+  const cancel = () => { clearTimeout(timer.current); void signOut(); setStep({ at: "form" }); setFormErr(null); };
 
   return (
-    <main className="grid min-h-dvh place-items-center p-4">
-      <div className="w-full max-w-sm space-y-5 rounded-3xl border border-line bg-surface p-6">
-        <div className="text-center">
-          <Image src="/delve-wordmark.png" alt="DELVE" width={887} height={539} priority className="brand-wordmark mx-auto h-20 w-auto" />
-          <h1 className="mt-1 text-xl font-semibold">Clock in or out</h1>
-        </div>
+    <main className="mx-auto flex min-h-dvh w-full max-w-3xl flex-col gap-8 px-6 py-8 sm:py-10">
+      <span role="img" aria-label="DELVE" className="brand-logo h-5 self-start" />
+      <div className="my-auto space-y-5">
         {formErr && <Notice tone="crit">{formErr}</Notice>}
-        {step.at === "form" && (
-          <form onSubmit={submit} noValidate className="space-y-5">
-            <Field label="Business code" error={errors.code}>
-              {(id, d) => <Input id={id} aria-describedby={d} aria-invalid={!!errors.code} value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} autoCapitalize="characters" autoComplete="organization" spellCheck={false} />}
-            </Field>
-            <Field label="Username" error={errors.username}>
-              {(id, d) => <Input id={id} aria-describedby={d} aria-invalid={!!errors.username} value={username} onChange={(e) => setUsername(e.target.value)} autoCapitalize="none" autoComplete="username" spellCheck={false} />}
-            </Field>
-            <Field label="PIN" error={errors.pin}>
-              {(id, d) => <Input id={id} aria-describedby={d} aria-invalid={!!errors.pin} type="password" inputMode="numeric" maxLength={8} value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))} autoComplete="current-password" />}
-            </Field>
-            <Button type="submit" variant="primary" busy={busy} className="min-h-14 w-full text-base">Continue</Button>
-          </form>
-        )}
+        {step.at === "form" && <SignIn t={t} onSignIn={signIn}><p className="text-signal">Clock in or out</p></SignIn>}
         {step.at === "ready" && (
-          <div className="space-y-4 text-center">
-            <p className="text-lg">{step.me.name}, you are {step.me.open ? "in" : "out"}.</p>
-            <Button variant="primary" busy={busy} className="min-h-16 w-full text-lg" onClick={() => clock(step.me, step.id)}>
+          <div className="mx-auto max-w-md space-y-5 text-center">
+            <Avatar name={step.me.name ?? ""} className="mx-auto size-16 text-xl" />
+            <p className="text-xl font-medium">{step.me.name}, you are {step.me.open ? "in" : "out"}.</p>
+            <Button variant="primary" busy={busy} className="min-h-16 w-full text-lg!" onClick={() => clock(step.me, step.id)}>
               {step.me.open ? `Clock out, in since ${fmtTime(step.me.open.inAt)}` : "Clock in"}
             </Button>
             <Button variant="ghost" className="w-full" onClick={cancel}>Cancel</Button>
@@ -120,8 +86,8 @@ export function ClockForm() {
             <p className="text-sm text-signal">You are signed out.</p>
           </div>
         )}
-        <p className="text-center text-sm"><Link href="/login" className="text-signal underline hover:text-mist">Back-office sign in</Link></p>
       </div>
+      <p className="text-sm"><Link href="/login" className="py-2 font-medium text-teal-hi hover:underline">Back-office sign in</Link></p>
     </main>
   );
 }

@@ -2,8 +2,9 @@
 import Link from "next/link";
 import { useState } from "react";
 import { LINE_LABEL, LINES, type Account, type BooksInfo, type Line } from "@/lib/books";
-import { Badge, Button, Card, Field, Input, Modal, Select, Toggle } from "../ui";
-import { FormShell, num, Table, Td, Th, useSubmit } from "./bits";
+import { Status } from "../office-bits";
+import { Button, Card, Field, Input, Modal, Select } from "../ui";
+import { Act, FormShell, Head, num, SwitchRow, Table, Td, Th, useSubmit } from "./bits";
 
 const ALL = Object.keys(LINES) as Line[];
 /** Lines an owner may add to; the rest are kept by the system. */
@@ -21,27 +22,24 @@ export function Chart({ info, reload }: { info: BooksInfo; reload: () => void })
   const [adding, setAdding] = useState(false);
   return (
     <>
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-signal">Where every figure is kept, in the order of the statements. Balances in TZS, from the start of the books to today.</p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="max-w-2xl text-sm text-signal">Where every figure is kept, in the order of the statements. Balances in TZS, from the start of the books to today.</p>
         <Button variant="primary" onClick={() => setAdding(true)}>Add account</Button>
       </div>
-      <div className="space-y-6">
+      <div className="gap-5 *:mb-5 *:break-inside-avoid xl:columns-2">
         {ALL.map((line) => {
           const list = info.accounts.filter((a) => a.line === line);
           return list.length > 0 && (
             <section key={line} aria-labelledby={`line-${line}`}>
-              <div className="mb-2 flex items-baseline justify-between gap-3 px-3">
-                <h2 id={`line-${line}`} className="font-semibold">{LINE_LABEL[line]}</h2>
-                <p className="tnum text-sm font-semibold">{num(list.reduce((t, a) => t + a.balance, 0))}</p>
-              </div>
-              <Card className="p-0">
+              <Card>
+                <Head id={`line-${line}`} title={LINE_LABEL[line]}><p className="tnum font-semibold">{num(list.reduce((t, a) => t + a.balance, 0))}</p></Head>
                 <Table caption={LINE_LABEL[line]} head={<><Th>Code</Th><Th>Account</Th><Th right>Balance</Th><Th><span className="sr-only">Change</span></Th></>}>
                   {list.map((a) => (
                     <tr key={a.code}>
                       <Td className="tnum w-16 text-signal">{a.code}</Td>
-                      <Td className="min-w-40"><Link href={`/journal?code=${a.code}&from=${info.from}&to=${info.today}`} className="inline-block py-0.5 hover:text-teal-hi hover:underline">{a.name}</Link> {!a.active && <Badge>Retired</Badge>}</Td>
+                      <Td><Link href={`/journal?code=${a.code}&from=${info.from}&to=${info.today}`} className="block py-1.5 font-medium underline-offset-4 hover:text-teal-hi hover:underline">{a.name}</Link>{!a.active && <Status tone="neutral">Retired</Status>}</Td>
                       <Td right>{num(a.balance)}</Td>
-                      <td className="w-20 p-1 text-right"><Button small variant="ghost" aria-label={`Change ${a.name}`} onClick={() => setEdit(a)}>Change</Button></td>
+                      <Act><Button small variant="ghost" aria-label={`Change ${a.name}`} onClick={() => setEdit(a)}>Change</Button></Act>
                     </tr>
                   ))}
                 </Table>
@@ -64,12 +62,7 @@ function EditAccount({ a, onClose, onDone }: { a: Account; onClose: () => void; 
     <Modal title={`${a.code} ${a.name}`} onClose={onClose}>
       <FormShell action="Save" busy={s.busy} error={s.error} onCancel={onClose} onSubmit={() => s.submit(`/books/accounts/${a.code}`, { name: name.trim(), ...(a.system ? {} : { active }) }, "PUT")}>
         <Field label="Name">{(id) => <Input id={id} required maxLength={80} pattern=".*\S.*" value={name} onChange={(e) => setName(e.target.value)} />}</Field>
-        {a.system ? <p className="text-sm text-signal">The system posts to this account, so it can be renamed but not retired.</p> : (
-          <div className="flex items-center justify-between gap-3">
-            <p className="text-sm">In use<span className="block text-xs text-signal">A retired account keeps its history but takes no new entries.</span></p>
-            <Toggle checked={active} onChange={setActive} label="In use" />
-          </div>
-        )}
+        {a.system ? <p className="text-sm text-signal">The system posts to this account, so it can be renamed but not retired.</p> : <SwitchRow label="In use" hint="A retired account keeps its history but takes no new entries." checked={active} onChange={setActive} />}
       </FormShell>
     </Modal>
   );

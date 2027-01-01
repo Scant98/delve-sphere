@@ -3,7 +3,8 @@ import Image from "next/image";
 import { useState, type FormEvent } from "react";
 import { api, errMsg } from "@/lib/client";
 import { CATEGORIES, tzs, type AdminProduct, type CategorySlug } from "@/lib/store";
-import { Badge, Button, Card, Confirm, Empty, Field, Input, Modal, Notice, PageHeader, Select, Textarea, Toggle } from "../ui";
+import { SwitchRow } from "../books/bits";
+import { Badge, Button, Confirm, Empty, Field, Input, Modal, Notice, PageHeader, Select, Textarea } from "../ui";
 import { useAdmin, Waiting } from "./console";
 import { DropArea, sendPicture } from "./pictures";
 
@@ -30,22 +31,22 @@ export function Products() {
     <>
       <PageHeader title="Products and pictures" sub={`${data.products.length} products, ${data.products.filter((p) => !p.pictures.length).length} without a picture, ${data.products.filter((p) => p.price === null).length} without a price`}
         actions={<><Button onClick={() => setPricing(true)}>Set many prices</Button><Button onClick={() => setMany(true)}>Upload many pictures</Button><Button variant="primary" onClick={() => setOpen("new")}>Add product</Button></>} />
-      <div className="mb-4 grid gap-3 sm:grid-cols-[1fr_auto_auto]">
+      <div className="mb-5 grid gap-3 lg:grid-cols-[1fr_16rem_13rem] sm:max-lg:grid-cols-2 sm:max-lg:*:first:col-span-2">
         <Input type="search" aria-label="Search products" placeholder="Search by model, brand or description" value={q} onChange={(e) => { setQ(e.target.value); setLimit(40); }} />
         <Select aria-label="Department" value={category} onChange={(e) => { setCategory(e.target.value); setLimit(40); }}><option value="">Every department</option>{CATEGORIES.map((c) => <option key={c.slug} value={c.slug}>{c.name}</option>)}</Select>
         <Select aria-label="Show" value={view} onChange={(e) => { setView(e.target.value as keyof typeof VIEWS); setLimit(40); }}>{Object.entries(VIEWS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select>
       </div>
       {failed && <div className="mb-4"><Notice tone="crit">{failed}</Notice></div>}
       {list.length === 0 && <Empty>No products here.</Empty>}
-      <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {list.slice(0, limit).map((p) => (
-          <li key={p.id} className="flex gap-3 rounded-2xl border border-line bg-surface p-3">
+          <li key={p.id} className="card flex gap-3 p-3">
             <div className="w-24 shrink-0"><DropArea label={`Add a picture to ${p.model}`} busy={busy === p.id} onFiles={(f) => quickPicture(p, f)} className="h-24 overflow-hidden bg-white p-1 text-xs text-[#50565e]">
               {p.pictures[0] ? <Image src={p.pictures[0].url} alt="" width={p.pictures[0].width} height={p.pictures[0].height} unoptimized className="max-h-[86px] w-auto object-contain" /> : "Add picture"}
             </DropArea></div>
             <button type="button" onClick={() => setOpen(p.id)} className="min-w-0 flex-1 text-left">
-              <span className="block truncate font-semibold hover:text-teal-hi">{p.model}</span><span className="block truncate text-sm text-signal">{p.brand || "No brand"}</span>
-              <span className="tnum mt-1 block text-sm">{p.price === null ? "No price" : tzs(p.price)}</span>
+              <span className="block truncate font-medium hover:text-teal-hi">{p.model}</span><span className="block truncate text-sm text-signal">{p.brand || "No brand"}</span>
+              <span className="tnum mt-1 block text-sm font-semibold">{p.price === null ? "No price" : tzs(p.price)}</span>
               <span className="mt-1.5 flex flex-wrap gap-1">{!p.active && <Badge tone="warn">Hidden</Badge>}{p.featured && <Badge tone="teal">Recommended</Badge>}{p.stock !== null && <Badge tone={p.stock ? "neutral" : "crit"}>{p.stock ? `${p.stock} in stock` : "Out of stock"}</Badge>}</span>
             </button>
           </li>
@@ -79,9 +80,9 @@ function Editor({ product: p, onSaved, onDeleted, onClose }: { product?: AdminPr
             <p className="mb-2 text-sm font-medium">Pictures <span className="font-normal text-signal">The first one shows in lists.</span></p>
             <div className="grid grid-cols-3 gap-3 sm:grid-cols-4">
               {p.pictures.map((x, i) => (
-                <figure key={x.id} className="rounded-xl border border-line p-1.5">
+                <figure key={x.id} className="rounded-xl bg-raised p-1.5">
                   <div className="grid h-24 place-items-center rounded-lg bg-white"><Image src={x.url} alt={`Picture ${i + 1}`} width={x.width} height={x.height} unoptimized className="max-h-24 w-auto object-contain" /></div>
-                  <figcaption className="mt-1 flex justify-between text-xs">{i === 0 ? <span className="py-1 text-teal-hi">First</span> : <button type="button" disabled={busy} className="py-1 hover:text-teal-hi" onClick={() => picture(`/admin/store/pictures/${x.id}`, "PATCH")}>Put first</button>}<button type="button" disabled={busy} className="py-1 text-crit" onClick={() => picture(`/admin/store/pictures/${x.id}`, "DELETE")}>Remove</button></figcaption>
+                  <figcaption className="flex items-center justify-between px-1 text-xs">{i === 0 ? <span className="font-medium text-teal-hi">First</span> : <button type="button" disabled={busy} className="min-h-11 hover:text-teal-hi" onClick={() => picture(`/admin/store/pictures/${x.id}`, "PATCH")}>Put first</button>}<button type="button" disabled={busy} className="min-h-11 text-crit" onClick={() => picture(`/admin/store/pictures/${x.id}`, "DELETE")}>Remove</button></figcaption>
                 </figure>
               ))}
               <DropArea label="Add pictures" busy={busy} className="h-full min-h-32 p-2" onFiles={(files) => run(async () => { for (const file of files) onSaved((await sendPicture<{ product: AdminProduct }>(`/admin/store/products/${p.id}/pictures`, file)).product); return "Picture added."; })}>Click or drop pictures here</DropArea>
@@ -99,7 +100,7 @@ function Editor({ product: p, onSaved, onDeleted, onClose }: { product?: AdminPr
           </div>
           <Field label="Description" hint="The first line shows on the card. Lines like “PORT: 8 x Gigabit” become a table.">{(id, d) => <Textarea id={id} aria-describedby={d} rows={5} maxLength={4000} value={f.description} onChange={set("description")} />}</Field>
           {f.category === "switching" && <div className="grid gap-4 sm:grid-cols-2"><Field label="Number of ports">{(id) => <Input id={id} inputMode="numeric" value={f.ports} onChange={set("ports")} />}</Field><Field label="PoE budget">{(id) => <Input id={id} value={f.power} onChange={set("power")} placeholder="384 W" />}</Field></div>}
-          <div className="flex flex-wrap gap-6 text-sm"><span className="flex items-center gap-2"><Toggle label="Show in the shop" checked={f.active} onChange={(v) => setF({ ...f, active: v })} />Show in the shop</span><span className="flex items-center gap-2"><Toggle label="Recommend on the home page" checked={f.featured} onChange={(v) => setF({ ...f, featured: v })} />Recommend on the home page</span></div>
+          <div className="grid gap-x-8 sm:grid-cols-2"><SwitchRow label="Show in the shop" checked={f.active} onChange={(v) => setF({ ...f, active: v })} /><SwitchRow label="Recommend on the home page" checked={f.featured} onChange={(v) => setF({ ...f, featured: v })} /></div>
           {msg && <Notice tone={msg.tone}>{msg.text}</Notice>}
           <div className="flex flex-wrap gap-2"><Button type="submit" variant="primary" busy={busy}>Save</Button><Button onClick={onClose}>Close</Button>{p && <Button variant="ghost" className="ml-auto text-crit" onClick={() => setRemoving(true)}>Delete product</Button>}</div>
         </form>
@@ -124,7 +125,7 @@ function Pricing({ onClose, onDone }: { onClose: () => void; onDone: () => void 
         <p className="text-sm text-signal">Works out selling prices from the supplier cost of each product, rounded up to the next 500 (100 for small items).</p>
         <Field label="Your markup on the cost (%)">{(id) => <Input id={id} type="number" min={0} max={500} step="0.5" required value={markup} onChange={(e) => change(() => setMarkup(e.target.value))} />}</Field>
         <Field label="Department">{(id) => <Select id={id} value={category} onChange={(e) => change(() => setCategory(e.target.value))}><option value="">Every department</option>{CATEGORIES.map((c) => <option key={c.slug} value={c.slug}>{c.name}</option>)}</Select>}</Field>
-        <div className="space-y-3 text-sm"><span className="flex items-center gap-2"><Toggle label="Add 18% VAT" checked={vat} onChange={(v) => change(() => setVat(v))} />Add 18% VAT to the price</span><span className="flex items-center gap-2"><Toggle label="Replace existing prices" checked={overwrite} onChange={(v) => change(() => setOverwrite(v))} />Replace prices that are already set</span></div>
+        <div><SwitchRow label="Add 18% VAT to the price" checked={vat} onChange={(v) => change(() => setVat(v))} /><SwitchRow label="Replace prices that are already set" checked={overwrite} onChange={(v) => change(() => setOverwrite(v))} /></div>
         {error && <Notice tone="crit">{error}</Notice>}
         {plan && <Notice tone="teal">{saved ? `${plan.count} prices saved.` : `${plan.count} products will get a price.`}</Notice>}
         {plan && !saved && plan.examples.length > 0 && <ul className="tnum space-y-1 text-sm">{plan.examples.map((x) => <li key={x.id} className="flex justify-between gap-3"><span className="truncate">{x.model}</span><span className="shrink-0 text-signal">{tzs(x.cost)} to <strong className="text-mist">{tzs(x.price)}</strong></span></li>)}</ul>}
@@ -153,7 +154,7 @@ function ManyPictures({ products, onSaved, onClose }: { products: AdminProduct[]
       <div className="space-y-4">
         <p className="text-sm text-signal">Name each file after the model, for example <strong className="text-mist">SG3428MP.jpg</strong>. Capitals, spaces and dashes do not matter.</p>
         <DropArea label="Choose pictures" busy={busy} className="min-h-36 p-4" onFiles={go}>Click or drop all the pictures here</DropArea>
-        {log.length > 0 && <Card className="max-h-64 overflow-y-auto"><ul className="space-y-1 text-sm" aria-live="polite">{log.map((l, i) => <li key={i} className={l.ok ? "text-teal-hi" : "text-crit"}>{l.file}: {l.text}</li>)}</ul></Card>}
+        {log.length > 0 && <ul className="max-h-64 space-y-1 overflow-y-auto rounded-xl bg-raised p-3.5 text-sm" aria-live="polite">{log.map((l, i) => <li key={i} className={l.ok ? "text-teal-hi" : "text-crit"}>{l.file}: {l.text}</li>)}</ul>}
       </div>
     </Modal>
   );

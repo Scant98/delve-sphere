@@ -3,8 +3,9 @@ import { useState } from "react";
 import { LINES, type AccountLedger, type BooksInfo, type Entry, type Line, type MoneyCount, type MoneyView as View } from "@/lib/books";
 import { formatTzs } from "@/lib/money";
 import { useApi } from "../use-api";
-import { Badge, Button, Card, cx, Empty, ErrorState, Loading, Modal, Notice, PageHeader } from "../ui";
-import { BooksGate, DateField, fmtDay, FormShell, num, parseMoney, Stat, Table, Td, Th, useSubmit } from "./bits";
+import { Amount, Status } from "../office-bits";
+import { Button, Card, cx, Empty, ErrorState, Loading, Modal, Notice, PageHeader } from "../ui";
+import { Act, BooksGate, DateField, fmtDay, FormShell, Head, num, parseMoney, Row, Sub, Table, Td, Th, useSubmit } from "./bits";
 import { AccountSelect, Check, CodeSelect, firstOpenDay, GoodsLines, MoneyField, parseGoods, TextField, UndoDialog, VatCheck, type GoodsRow } from "./stock-parts";
 
 type Info = BooksInfo & { from: string };
@@ -40,42 +41,42 @@ function Money({ info, reloadInfo }: { info: Info; reloadInfo: () => void }) {
   return (
     <>
       <PageHeader title="Money" sub="What is in the till, the bank and on the phones" actions={<>
-        <Button variant="primary" onClick={() => open({ kind: "out" })}>Money out</Button>
-        <Button onClick={() => open({ kind: "in" })}>Money in</Button>
-        <Button onClick={() => open({ kind: "transfer" })}>Move money</Button>
         <Button onClick={() => open({ kind: "count", account: first })}>Count or check</Button>
+        <Button onClick={() => open({ kind: "transfer" })}>Move money</Button>
+        <Button onClick={() => open({ kind: "in" })}>Money in</Button>
+        <Button variant="primary" onClick={() => open({ kind: "out" })}>Money out</Button>
       </>} />
-      <div className="space-y-4">
+      <div className="space-y-5">
         {saved && <Notice tone="teal">{saved}</Notice>}
         {below.length > 0 && <Notice>{below.map((a) => a.name).join(", ")}: the books say more went out than came in. Record the money that is missing, or check the balance.</Notice>}
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          <Stat label="All accounts together" value={formatTzs(data.accounts.reduce((t, a) => t + a.balance, 0))} />
-          {shown.map((a) => (
-            <Card key={a.code}>
-              <div className="flex items-start justify-between gap-2">
-                <h2 className="text-sm text-signal">{a.name}</h2>
-                {!a.active ? <Badge>Retired</Badge> : a.balance < 0 && <Badge tone="crit">Below zero</Badge>}
-              </div>
-              <p className={cx("tnum mt-1 text-xl font-semibold", a.balance < 0 && "text-crit")}>{formatTzs(a.balance)}</p>
-              <div className="mt-2 flex items-end justify-between gap-2">
-                <p className={cx("text-xs", a.lastCount?.difference ? "text-warn" : "text-signal")}>{a.lastCount ? `${inDrawer(a.code) ? "Counted" : "Checked"} ${fmtDay(a.lastCount.date)}: ${countWords(a.lastCount)}` : inDrawer(a.code) ? "Never counted" : "Never checked"}</p>
-                {a.active && <Button small onClick={() => open({ kind: "count", account: a.code })} aria-label={`${inDrawer(a.code) ? "Count" : "Check"} ${a.name}`}>{inDrawer(a.code) ? "Count" : "Check"}</Button>}
-              </div>
-            </Card>
-          ))}
-        </div>
-        {hidden > 0 && <Button small variant="ghost" aria-expanded={showAll} onClick={() => setShowAll(!showAll)}>{showAll ? "Hide unused accounts" : `Show all (${hidden} unused)`}</Button>}
+        <Card>
+          <p className="text-sm text-signal">All accounts together</p>
+          <p className="mt-1 mb-4 text-2xl font-semibold tracking-tight"><Amount n={data.accounts.reduce((t, a) => t + a.balance, 0)} /></p>
+          <ul className="lg:grid lg:grid-cols-2 lg:gap-x-10">
+            {shown.map((a) => (
+              <li key={a.code} className="flex min-h-16 items-center gap-3 border-t border-line py-2">
+                <div className="min-w-0 flex-1">
+                  <h2 className="font-medium">{a.name}</h2>
+                  {!a.active ? <Status tone="neutral">Retired</Status> : a.balance < 0 && <Status tone="crit">Below zero</Status>}
+                  <p className={cx("text-xs", a.lastCount?.difference ? "text-warn" : "text-signal")}>{a.lastCount ? `${inDrawer(a.code) ? "Counted" : "Checked"} ${fmtDay(a.lastCount.date)}: ${countWords(a.lastCount)}` : inDrawer(a.code) ? "Never counted" : "Never checked"}</p>
+                </div>
+                <Amount n={a.balance} className={cx("font-semibold", a.balance < 0 && "text-crit")} />
+                <div className="w-18 shrink-0 text-right">{a.active && <Button small onClick={() => open({ kind: "count", account: a.code })} aria-label={`${inDrawer(a.code) ? "Count" : "Check"} ${a.name}`}>{inDrawer(a.code) ? "Count" : "Check"}</Button>}</div>
+              </li>
+            ))}
+          </ul>
+          {hidden > 0 && <Button small variant="ghost" className="mt-1 -ml-3" aria-expanded={showAll} onClick={() => setShowAll(!showAll)}>{showAll ? "Hide unused accounts" : `Show all (${hidden} unused)`}</Button>}
+        </Card>
 
         <section aria-labelledby="recent">
-          <h2 id="recent" className="mb-1 text-lg font-semibold">Recent</h2>
-          <p className="mb-3 text-sm text-signal">The last 50 recorded here. Takings from the till come in by themselves; everything else is in the Journal.</p>
-          {data.recent.length === 0 ? <Empty>Nothing yet. Record what you paid with Money out.</Empty> : (
-            <Card>
-              <Table caption="Recent money in, out and moved" head={<><Th>Date</Th><Th>What</Th><Th right>In (out), TZS</Th><Th><span className="sr-only">Undo</span></Th></>}>
+          <Card>
+            <Head id="recent" title="Recent" sub="The last 50 recorded here. Takings from the till come in by themselves; everything else is in the Journal." />
+            {data.recent.length === 0 ? <Empty>Nothing yet. Record what you paid with Money out.</Empty> : (
+              <Table caption="Recent money in, out and moved" head={<><Th wide>Date</Th><Th>What</Th><Th right>In (out), TZS</Th><Th><span className="sr-only">Undo</span></Th></>}>
                 {data.recent.map((e) => <RecentRow key={e.id} e={e} money={data.accounts} locked={closed(e.date) && e.source === "count"} onUndo={() => open({ kind: "undo", entry: e })} />)}
               </Table>
-            </Card>
-          )}
+            )}
+          </Card>
         </section>
       </div>
 
@@ -92,10 +93,10 @@ function RecentRow({ e, money, locked, onUndo }: { e: Entry; money: View["accoun
   const other = [...new Set(e.lines.filter((l) => !isMoney(l.code)).map((l) => l.name))].join(", ");
   return (
     <tr className={e.reversedBy ? "text-signal" : undefined}>
-      <Td className="whitespace-nowrap">{fmtDay(e.date)}</Td>
-      <Td className="min-w-48"><span className={cx("font-medium", e.reversedBy && "line-through")}>{e.memo}</span><span className="block text-xs text-signal">{[e.source === "transfer" ? "Moved" : null, other || null, e.staffName, e.ref].filter(Boolean).join(" · ")}</span></Td>
-      <Td right>{e.lines.filter((l) => isMoney(l.code)).map((l, i) => <span key={i} className="block"><span className="text-xs text-signal">{l.name}</span> {num(l.amount)}</span>)}</Td>
-      <Td right>{e.reversedBy ? <Badge>Undone</Badge> : e.source === "reversal" ? null : locked ? <span className="text-xs text-signal">Month closed</span> : <Button small variant="ghost" aria-label={`Undo ${e.memo}`} onClick={onUndo}>Undo</Button>}</Td>
+      <Td wide className="w-28 whitespace-nowrap">{fmtDay(e.date)}</Td>
+      <Td><span className={cx("font-medium", e.reversedBy && "line-through")}>{e.memo}</span><Sub narrow>{fmtDay(e.date)}</Sub><Sub>{[e.source === "transfer" ? "Moved" : null, other || null, e.staffName].filter(Boolean).map((x) => `${x} · `)}<span className="whitespace-nowrap">{e.ref}</span></Sub></Td>
+      <Td right>{e.lines.filter((l) => isMoney(l.code)).map((l, i) => <span key={i} className="block"><span className="text-xs text-signal max-sm:block max-sm:max-w-28 max-sm:truncate">{l.name}</span> {num(l.amount)}</span>)}</Td>
+      <Act>{e.reversedBy ? <span className="pr-3"><Status tone="neutral">Undone</Status></span> : e.source === "reversal" ? null : locked ? <span className="pr-3 text-xs text-signal">Month closed</span> : <Button small variant="ghost" aria-label={`Undo ${e.memo}`} onClick={onUndo}>Undo</Button>}</Act>
     </tr>
   );
 }
@@ -209,9 +210,11 @@ function CountForm({ info, view, account: initial, onDone, onClose }: { info: In
         <MoneyField label={drawer ? "Counted in the drawer (TZS)" : onPhone(account) ? "Balance on the phone (TZS)" : "Balance on the statement (TZS)"} required value={amount} onChange={setAmount} />
         {canOverdraw && <Check checked={overdrawn} onChange={setOverdrawn} label="It is overdrawn (below zero)" />}
         {error ? <ErrorState message={error} onRetry={reload} /> : (
-          <div aria-live="polite" className="space-y-1 rounded-xl border border-line bg-raised p-3 text-sm">
-            <p className="flex justify-between gap-3"><span className="text-signal">The books say</span><span className="tnum">{expected === null ? "…" : formatTzs(expected)}</span></p>
-            <p className="flex justify-between gap-3 font-semibold"><span>Difference</span><span className={cx("tnum", diff ? "text-warn" : "text-mist")}>{diff === null ? "–" : diff === 0 ? "None, it matches" : `${formatTzs(Math.abs(diff))} ${diff < 0 ? "short" : "over"}`}</span></p>
+          <div aria-live="polite" className="space-y-1.5 rounded-xl bg-raised p-3.5">
+            <dl className="space-y-1.5">
+              <Row label="The books say">{expected === null ? "…" : formatTzs(expected)}</Row>
+              <Row strong label="Difference">{diff === null ? "–" : diff === 0 ? "None, it matches" : <span className="text-warn">{formatTzs(Math.abs(diff))} {diff < 0 ? "short" : "over"}</span>}</Row>
+            </dl>
             {!!diff && <p className="text-xs text-signal">{diff < 0 ? "Recorded as a cost" : "Comes off costs"} under “{goesTo}”, and the books will then say {formatTzs(counted!)}. If it is a payment you forgot to record, cancel and record that instead.</p>}
           </div>
         )}

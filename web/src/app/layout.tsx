@@ -7,10 +7,10 @@ export const metadata: Metadata = {
   icons: { icon: "/delve-mark.png" },
 };
 
-export const viewport: Viewport = { themeColor: "#00181a", width: "device-width", initialScale: 1 };
+export const viewport: Viewport = { themeColor: "#f7f9f8", width: "device-width", initialScale: 1 };
 
 // Runs before first paint so the saved theme never flashes. Keep in sync with components/theme.tsx.
-const THEME_SCRIPT = `try{var t=localStorage.getItem("delve_theme"),d=document.documentElement;if(t==="system")t=matchMedia("(prefers-color-scheme: light)").matches?"mist":"carbon";if(t==="deep"||t==="steel"||t==="mist")d.dataset.theme=t}catch(e){}`;
+const THEME_SCRIPT = `try{var t=localStorage.getItem("delve_theme"),d=document.documentElement;if(t==="system")t=matchMedia("(prefers-color-scheme: light)").matches?"mist":"carbon";if(t==="carbon"||t==="deep"||t==="steel")d.dataset.theme=t}catch(e){}`;
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (

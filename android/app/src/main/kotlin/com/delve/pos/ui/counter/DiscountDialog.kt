@@ -4,18 +4,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -27,8 +21,11 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.delve.pos.R
 import com.delve.pos.data.OrderCommands
-import com.delve.pos.domain.Money
-import com.delve.pos.ui.common.TouchTarget
+import com.delve.pos.ui.common.AmountRow
+import com.delve.pos.ui.common.BusyButton
+import com.delve.pos.ui.common.ChoiceChip
+import com.delve.pos.ui.common.Field
+import com.delve.pos.ui.common.SecondaryButton
 
 /**
  * Order-level discount (SPEC section 3): percent presets (the amount is computed here and sent as TZS), a typed amount,
@@ -47,47 +44,25 @@ fun DiscountDialog(subtotal: Long, currentDiscount: Long, currentReason: String?
         onDismissRequest = onDismiss, title = { Text(stringResource(R.string.discount_title)) },
         text = {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(stringResource(R.string.subtotal), color = c.onSurfaceVariant)
-                    Text(Money.format(subtotal), color = c.onSurfaceVariant)
-                }
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                AmountRow(stringResource(R.string.subtotal), subtotal)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     PayMath.DISCOUNT_PERCENTS.forEach { pct ->
                         val preset = PayMath.percentOf(subtotal, pct)
-                        FilterChip(
-                            selected = amount > 0 && amount == preset, onClick = { amountText = preset.toString() },
-                            label = { Text(stringResource(R.string.discount_percent, pct), style = MaterialTheme.typography.titleSmall) },
-                            modifier = Modifier.heightIn(min = TouchTarget),
-                            colors = FilterChipDefaults.filterChipColors(selectedContainerColor = c.primaryContainer, selectedLabelColor = c.onPrimaryContainer),
-                        )
+                        ChoiceChip(stringResource(R.string.discount_percent, pct), amount > 0 && amount == preset, { amountText = preset.toString() })
                     }
                 }
-                OutlinedTextField(
-                    value = amountText, onValueChange = { amountText = PayMath.digits(it) }, singleLine = true,
-                    label = { Text(stringResource(R.string.discount_amount)) }, modifier = Modifier.fillMaxWidth(),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), isError = !valid,
-                    supportingText = { if (!valid) Text(stringResource(R.string.discount_err_too_big)) },
+                Field(
+                    amountText, { amountText = PayMath.digits(it) }, stringResource(R.string.discount_amount), Modifier.fillMaxWidth(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), isError = !valid, note = if (valid) null else stringResource(R.string.discount_err_too_big),
                 )
-                OutlinedTextField(
-                    value = reason, onValueChange = { reason = it.take(OrderCommands.MAX_DISCOUNT_REASON) }, singleLine = true,
-                    label = { Text(stringResource(R.string.discount_reason)) }, modifier = Modifier.fillMaxWidth(),
-                )
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(stringResource(R.string.discount_total_after), style = MaterialTheme.typography.titleMedium)
-                    Text(Money.format(PayMath.totalAfter(subtotal, amount)), style = MaterialTheme.typography.titleMedium, color = c.primary)
-                }
-                if (currentDiscount > 0) TextButton(
-                    onClick = { onApply(0, null) }, modifier = Modifier.fillMaxWidth().heightIn(min = TouchTarget),
-                    colors = ButtonDefaults.textButtonColors(contentColor = c.error),
-                ) { Text(stringResource(R.string.action_remove_discount)) }
+                Field(reason, { reason = it.take(OrderCommands.MAX_DISCOUNT_REASON) }, stringResource(R.string.discount_reason), Modifier.fillMaxWidth())
+                AmountRow(stringResource(R.string.discount_total_after), PayMath.totalAfter(subtotal, amount), MaterialTheme.typography.titleMedium, c.onSurface)
+                if (currentDiscount > 0) SecondaryButton(stringResource(R.string.action_remove_discount), { onApply(0, null) }, Modifier.fillMaxWidth(), danger = true)
             }
         },
         confirmButton = {
-            TextButton(
-                onClick = { onApply(amount, reason.trim().ifBlank { null }) },
-                enabled = valid && (amount > 0 || currentDiscount > 0), modifier = Modifier.heightIn(min = TouchTarget),
-            ) { Text(stringResource(R.string.action_apply_discount)) }
+            BusyButton(stringResource(R.string.action_apply_discount), { onApply(amount, reason.trim().ifBlank { null }) }, enabled = valid && (amount > 0 || currentDiscount > 0))
         },
-        dismissButton = { TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = TouchTarget)) { Text(stringResource(R.string.action_cancel)) } },
+        dismissButton = { SecondaryButton(stringResource(R.string.action_cancel), onDismiss, Modifier.heightIn(min = 54.dp)) },
     )
 }

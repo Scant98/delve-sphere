@@ -1,5 +1,8 @@
 package com.delve.pos.data.session
 
+import com.delve.pos.domain.Business
+import com.delve.pos.domain.KeptTeam
+import com.delve.pos.domain.Mate
 import android.content.Context
 import android.util.Log
 import androidx.core.content.edit
@@ -51,7 +54,7 @@ class SessionStore(context: Context) {
     private companion object { const val KEY = "session_v1" }
 }
 
-/** Non-secret preferences: server URL, theme and "who used this device last" (to protect unsynced work of another user). */
+/** Non-secret preferences: server URL, theme, the names on the sign-in page and "who used this device last" (to protect unsynced work of another user). */
 class Settings(context: Context, private val defaultServerUrl: String) {
     private val prefs = context.getSharedPreferences("delve_settings", Context.MODE_PRIVATE)
     private val _serverUrl = MutableStateFlow(prefs.getString(SERVER_URL, null) ?: defaultServerUrl)
@@ -89,6 +92,23 @@ class Settings(context: Context, private val defaultServerUrl: String) {
     /** Tells this device from the others when it takes a print request. */
     val deviceId: String by lazy { prefs.getString(DEVICE, null) ?: UUID.randomUUID().toString().also { id -> prefs.edit { putString(DEVICE, id) } } }
 
+    /** Names for the sign-in page (SPEC section 9). Stays after sign-out; only [forgetTeam] or another business takes it away. */
+    private val _team = MutableStateFlow(prefs.getString(TEAM, null)?.let { runCatching { PosJson.decodeFromString(KeptTeam.serializer(), it) }.getOrNull() })
+    val team: StateFlow<KeptTeam?> = _team
+
+    @Synchronized
+    fun keepTeam(business: Business, people: List<Mate>?) {
+        val kept = KeptTeam(business.id, business.code, business.name, serverUrl.value).with(people, _team.value)
+        prefs.edit { putString(TEAM, PosJson.encodeToString(KeptTeam.serializer(), kept)) }
+        _team.value = kept
+    }
+
+    @Synchronized
+    fun forgetTeam() {
+        prefs.edit { remove(TEAM) }
+        _team.value = null
+    }
+
     var lastBusinessCode: String
         get() = prefs.getString(LAST_BUSINESS, "") ?: ""
         set(v) = prefs.edit { putString(LAST_BUSINESS, v) }
@@ -107,6 +127,6 @@ class Settings(context: Context, private val defaultServerUrl: String) {
         const val LAST_USERNAME = "last_username"; const val LAST_USER = "last_user"
         const val THEME = "theme"; const val KITCHEN_SOUND = "kitchenSound"
         const val PRINTING = "printing"
-        const val DEVICE = "device_id"
+        const val DEVICE = "device_id"; const val TEAM = "team"
     }
 }

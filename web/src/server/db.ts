@@ -125,8 +125,8 @@ export function emit(businessId: string, entity: string, id: string, data: unkno
   const seq = Number(run(
     "INSERT INTO events (businessId, type, entity, entityId, action, data, at) VALUES (?,?,?,?,?,?,?)",
     businessId, type, entity, id, action ?? null, json, now).lastInsertRowid);
-  // Print requests are between the business's own devices.
-  const hooks = entity === "print" || entity === "printer" ? [] : all<{ id: string; events: string }>("SELECT id, events FROM webhooks WHERE businessId = ? AND active = 1", businessId);
+  // Print requests and shift closings are between the business's own devices.
+  const hooks = entity === "print" || entity === "printer" || entity === "shift" ? [] : all<{ id: string; events: string }>("SELECT id, events FROM webhooks WHERE businessId = ? AND active = 1", businessId);
   if (hooks.length) {
     const body = JSON.stringify({ id: `evt_${seq}`, seq, type, action: action ?? null, businessId, at: now, data });
     for (const h of hooks) {

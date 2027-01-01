@@ -112,8 +112,19 @@ class OrderCommandsTest {
         assertEquals(emptyList<Set<String>>(), sent)
         cmd.sendToKitchen(o.id); cmd.requestBill(o.id)
         assertEquals(listOf(o.items.map { it.id }.toSet()), sent)
-        cmd.addItemAndSend(o.id, "p-soda")
+        cmd.addItemAndSend(o.id, NewItem("p-soda"))
         assertEquals(1, sent[1].size); assertFalse(sent[1].single() in sent[0]); assertEquals(2, sent.size)
+    }
+
+    @Test fun `the cashier's typed line goes to the kitchen in the same step`() = runBlocking {
+        role = Role.Cashier
+        val o = cmd.createOrder(OrderType.Counter, null, null, null, listOf(NewItem("p-chips")))
+        cmd.addItemAndSend(o.id, NewItem(null, customName = " Cake ", customPrice = 45_000))
+        val line = store.orders[o.id]!!.order.items.last()
+        assertEquals(listOf("Cake", 45_000L, ItemStatus.New, null), listOf(line.name, line.unitPrice, line.status, line.productId))
+        val body = store.outbox.values.last().body!!
+        assertTrue(body, "\"custom\":{\"name\":\"Cake\",\"price\":45000}" in body && "\"send\":true" in body)
+        rejected("invalid") { cmd.addItemAndSend(o.id, NewItem(null, customName = " ", customPrice = 5)) }
     }
 
     @Test fun `validation mirrors the server`() {

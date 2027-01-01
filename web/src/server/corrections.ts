@@ -95,21 +95,22 @@ export function correctPayments(biz: BizRow, staff: StaffRow, orderId: string, b
   const kept = b.payments.flatMap((p) => p.id ? [p.id] : []);
   if (new Set(kept).size !== kept.length || kept.some((k) => !rows.some((r) => r.id === k))) throw unprocessable("A payment is not on this bill");
   for (const p of b.payments) if (!known.has(p.method)) throw unprocessable(`Unknown payment method ${p.method}`);
+  const closing = new Map(all<{ id: string; closeId: string | null }>("SELECT id, closeId FROM payments WHERE orderId = ?", orderId).map((r) => [r.id, r.closeId]));
   for (const r of rows) if (!kept.includes(r.id)) run("DELETE FROM payments WHERE id = ?", r.id);
   for (const p of b.payments) if (p.id) run("UPDATE payments SET method = ?, amount = ?, reference = ? WHERE id = ?", p.method, p.amount, p.reference ?? null, p.id);
-  // An added payment is money that another one lost, so it belongs to the day and the cashier of that one. A bill can be paid over several days.
+  // An added payment is money that another one lost, so it belongs to the day, the cashier and the closing (shifts.ts) of that one. A bill can be paid over several days.
   const lost = netPayments(o).map((p) => ({ from: p, left: p.amount - (b.payments.find((x) => x.id === p.id)?.amount ?? 0) })).filter((x) => x.left > 0);
   for (const p of b.payments.filter((x) => !x.id)) {
     let need = p.amount;
     const parts = new Map<string, { from: (typeof rows)[number]; amount: number }>();
     for (const x of [...lost].sort((x, y) => Number(y.left === p.amount) - Number(x.left === p.amount))) {
-      const n = Math.min(need, x.left), day = eatDate(x.from.createdAt);
+      const n = Math.min(need, x.left), day = `${eatDate(x.from.createdAt)}|${closing.get(x.from.id) ?? "-"}`;
       if (!n) continue;
       x.left -= n; need -= n;
       parts.set(day, { from: parts.get(day)?.from ?? x.from, amount: (parts.get(day)?.amount ?? 0) + n });
     }
-    for (const { from, amount } of parts.values()) run("INSERT INTO payments (id, orderId, businessId, method, amount, reference, staffId, createdAt) VALUES (?,?,?,?,?,?,?,?)",
-      randomUUID(), orderId, biz.id, p.method, amount, p.reference ?? null, from.staffId, from.createdAt);
+    for (const { from, amount } of parts.values()) run("INSERT INTO payments (id, orderId, businessId, method, amount, reference, staffId, createdAt, closeId) VALUES (?,?,?,?,?,?,?,?,?)",
+      randomUUID(), orderId, biz.id, p.method, amount, p.reference ?? null, from.staffId, from.createdAt, closing.get(from.id) ?? null);
   }
   run("UPDATE orders SET paid = ?, updatedAt = ? WHERE id = ?", sum, Math.max(now, o.updatedAt + 1), orderId);
   return finish(biz, staff, s, b, "payments", now);

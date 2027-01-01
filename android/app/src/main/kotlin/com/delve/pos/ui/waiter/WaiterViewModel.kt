@@ -106,7 +106,7 @@ class WaiterViewModel(private val repo: PosRepository, private val saved: SavedS
         runner.run(success = UiMessage(R.string.sent_to_kitchen), onSuccess = { openFloor() }) {
             var id = d.orderId
             if (id == null) {
-                val lines = cart.value
+                val lines = Cart.sendable(cart.value, repo.products.first())
                 if (lines.isEmpty()) throw CommandRejected("nothing_to_send")
                 val order = repo.createOrder(d.orderType, d.tableId, customerName.value.ifBlank { null }, null, lines.map { NewItem(it.productId, it.qty, it.note, it.customName, it.customPrice) })
                 id = order.id

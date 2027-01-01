@@ -1,6 +1,5 @@
 package com.delve.pos.ui.theme
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -9,7 +8,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -21,9 +19,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -35,6 +31,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.delve.pos.R
+import com.delve.pos.ui.common.BusyButton
 
 fun ThemeId.labelRes() = when (this) {
     ThemeId.Carbon -> R.string.theme_carbon; ThemeId.Deep -> R.string.theme_deep; ThemeId.Steel -> R.string.theme_steel
@@ -57,36 +54,31 @@ fun ThemePickerDialog(onDismiss: () -> Unit) {
             Column(Modifier.selectableGroup().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 ThemeId.entries.forEach { t ->
                     val selected = t == controller.current
-                    Surface(
-                        shape = MaterialTheme.shapes.small,
-                        color = if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent,
-                        border = if (selected) BorderStroke(1.dp, MaterialTheme.colorScheme.primary) else null,
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp)
-                            .clip(MaterialTheme.shapes.small)
-                            .selectable(selected = selected, role = Role.RadioButton, onClick = { controller.set(t) }),
+                    Row(
+                        Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).background(if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
+                            .selectable(selected = selected, role = Role.RadioButton, onClick = { controller.set(t) }).padding(horizontal = 10.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        Row(Modifier.padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Swatch(t)
-                            Column(Modifier.weight(1f)) {
-                                Text(stringResource(t.labelRes()), style = MaterialTheme.typography.titleMedium)
-                                Text(stringResource(t.descRes()), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                            RadioButton(selected = selected, onClick = null)
+                        Swatch(t)
+                        Column(Modifier.weight(1f)) {
+                            Text(stringResource(t.labelRes()), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+                            Text(stringResource(t.descRes()), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
+                        RadioButton(selected = selected, onClick = null)
                     }
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.action_done)) } },
+        confirmButton = { BusyButton(stringResource(R.string.action_done), onDismiss) },
     )
 }
 
-/** A miniature of the theme in its real colours: background, a surface card with text, and the accent. System shows Carbon | Mist. */
+/** A miniature of the theme in its real colours: background, a surface card with text, and the accent. System shows Light | Carbon. */
 @Composable
 private fun Swatch(theme: ThemeId) {
     val shape = RoundedCornerShape(10.dp)
     Row(Modifier.size(width = 72.dp, height = 48.dp).clip(shape).border(1.dp, MaterialTheme.colorScheme.outline, shape)) {
-        val halves = if (theme == ThemeId.System) listOf(ThemeId.Carbon, ThemeId.Mist) else listOf(theme)
+        val halves = if (theme == ThemeId.System) listOf(ThemeId.Mist, ThemeId.Carbon) else listOf(theme)
         halves.forEach { t ->
             val p = paletteOf(t)
             Box(Modifier.weight(1f).fillMaxHeight().background(p.background), contentAlignment = Alignment.Center) {

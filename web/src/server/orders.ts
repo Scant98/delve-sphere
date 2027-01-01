@@ -294,8 +294,8 @@ export function receipt(biz: BizRow, orderId: string): Receipt {
   const names = { paymentMethods: [], payMethods: readMethods(biz.paymentMethods) };
   return {
     business: { name: biz.name, tin: opt(biz.tin), vrn: opt(biz.vrn), address: opt(biz.address), phone: opt(biz.phone), receiptFooter: opt(biz.receiptFooter) },
-    receiptNo: o.receiptNo!, number: o.number, issuedAt: o.closedAt!, tableName: table?.name, staffName: who?.name ?? "",   // set whenever status is paid
-    lines: o.items.filter((i) => !i.voided).map((i) => ({ name: i.name, qty: i.qty, unitPrice: i.unitPrice, lineTotal: i.qty * i.unitPrice })),
+    receiptNo: o.receiptNo!, number: o.number, issuedAt: o.closedAt!, type: o.type, tableName: table?.name, customerName: o.customerName, staffName: who?.name ?? "",   // set whenever status is paid
+    lines: o.items.filter((i) => !i.voided).map((i) => ({ name: i.name, qty: i.qty, unitPrice: i.unitPrice, lineTotal: i.qty * i.unitPrice, note: i.note })),
     subtotal: o.subtotal, discount: o.discount, discountReason: o.discountReason,
     total: o.total, vat: o.vat, net: o.total - o.vat, vatRatePercent: row.vatRate as number,
     payments: o.payments.map((p) => ({ ...p, methodName: methodName(names, p.method) })), change: Math.max(0, o.paid - o.total),

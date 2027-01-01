@@ -6,7 +6,7 @@ import { cleanup, client, openSse, startServer, type Api, type Server, type Sse 
 import { tenant, uuid, type Tenant } from "./fixtures.ts";
 import { PosEngine, type View } from "../src/lib/pos/engine.ts";
 import { Rejected, onBoard } from "../src/lib/pos/ops.ts";
-import { dayText, receiptText, slipText, takings, type Printed } from "../src/lib/pos/receipt.ts";
+import { dayText, receiptModel, receiptText, slipText, takings, type Printed } from "../src/lib/pos/receipt.ts";
 import { splitPay } from "../src/lib/pos/split.ts";
 import { translator } from "../src/lib/pos/text.ts";
 import { offeredMethods } from "../src/lib/pay-methods.ts";
@@ -120,8 +120,8 @@ describe("web till: with a connection", () => {
     c.engine.pay(id, "mpesa", 1000, "QX1"); c.engine.pay(id, "cash", bill.total);
     const paid = (await until(c.engine, (v) => v.pending === 0 && v.orders.find((x) => x.id === id)?.receiptNo, "receipt")).orders.find((x) => x.id === id)!;
     assert.deepEqual({ ...paid, updatedAt: 0 }, { ...(await server(A, id)), updatedAt: 0 });
-    const text = receiptText(c.engine.view().business!, paid, "T1", "waiter", translator("sw"));
-    assert.match(text, /M-Pesa \(QX1\)/); assert.ok(!/undefined|%\d/.test(text), text);
+    const text = receiptText(receiptModel(c.engine.view().business!, paid, "T1", "waiter", translator("sw")));
+    assert.match(text, /M-Pesa \(muamala QX1\)/); assert.ok(!/undefined|%\d/.test(text), text);
     assert.equal(takings([paid]).reduce((n, [, x]) => n + x, 0), paid.total);
     assert.ok(!/undefined|%\d/.test(dayText(c.engine.view().business!, [paid], Date.now(), translator("en"))));
     for (const d of [w, k, c]) { assert.deepEqual(d.engine.view().failed, []); d.engine.stop(); }
@@ -136,12 +136,12 @@ describe("web till: with a connection", () => {
     refused(() => c.engine.pay(id, lipa, 9000), "overpay");
     c.engine.pay(id, "mpesa", 1000, "QX2"); c.engine.pay(id, lipa, 2000);
     const o = (await until(c.engine, (v) => v.pending === 0 && v.orders.find((x) => x.id === id)?.receiptNo, "receipt")).orders.find((x) => x.id === id)!;
-    const text = receiptText(b, o, undefined, "c", t), day = dayText(b, [o], Date.now(), t);
-    assert.match(text, /Lipa kwa M-Pesa \(QX2\)/); assert.match(text, /CRDB Lipa +TZS 2,000/); assert.match(day, /CRDB Lipa +TZS 2,000/);
+    const text = receiptText(receiptModel(b, o, undefined, "c", t)), day = dayText(b, [o], Date.now(), t);
+    assert.match(text, /Lipa kwa M-Pesa +1,000\n {2}\(muamala QX2\)/); assert.match(text, /CRDB Lipa +2,000/); assert.match(day, /CRDB Lipa +TZS 2,000/);
     assert.deepEqual(takings([o]), [["mpesa", 1000], [lipa, 2000]]);
     ok(await api.del(url, A.owner)); ok(await api.put("/business/payment-methods/mpesa", A.owner, { name: null }));
     const after = (await until(c.engine, (v) => !v.business!.paymentMethods.includes(lipa), "the removal")).business!;
-    assert.match(receiptText(after, o, undefined, "c", t), /CRDB Lipa/);
+    assert.match(receiptText(receiptModel(after, o, undefined, "c", t)), /CRDB Lipa/);
     const next = c.engine.create({ type: "counter", items: [line(A, "Soda")] });
     refused(() => c.engine.pay(next, lipa, 1500), "method_disabled");
     // a till whose cache is from before the update still knows the standard methods
@@ -336,4 +336,27 @@ it("both languages have every text", () => {
   assert.deepEqual(Object.keys(en).filter((k) => !(k in sw)), []);
   const marks = (s: string) => [...s.matchAll(/%(\d)\$/g)].map((m) => m[1]).sort().join();
   for (const k of Object.keys(en)) assert.equal(marks(en[k]), marks(sw[k]), k);
+});
+
+describe("web till: the cashier's typed line, and closing a shift", () => {
+  it("adds a typed line to an open bill and sends it to the kitchen at once, also after being offline", async () => {
+    const t = await tenant(api, "restaurant", "Till D"), d = await signedIn(t, "cashier"), id = d.engine.create({ type: "takeaway", items: [line(t, "Soda")] });
+    d.net = "down"; d.engine.addCustomAndSend(id, "Birthday cake", 45_000);
+    const here = d.engine.order(id)!; assert.deepEqual([here.items[1].name, here.items[1].status, here.total], ["Birthday cake", "new", 45_000 + t.product.Soda.price]);
+    for (const [n, p] of [["", 5], ["x", 0], ["x", 1.5]] as const) refused(() => d.engine.addCustomAndSend(id, n, p), "invalid");
+    d.net = "ok"; d.engine.wake(); await until(d.engine, (v) => !v.pending && !v.failed.length, "sent");
+    const o = await server(t, id); assert.deepEqual([o.items[1].productId, o.items[1].unitPrice, o.items[1].status, o.items[0].status], [null, 45_000, "new", "draft"]);
+    d.engine.stop();
+  });
+  it("the cashier's till hears of a waiting waiter, and the waiter of the answer", async () => {
+    const t = await tenant(api, "restaurant", "Till C"), w = await signedIn(t, "waiter"), c = await signedIn(t, "cashier");
+    const id = w.engine.create({ type: "takeaway", items: [line(t, "Soda")] }); await until(c.engine, (v) => v.orders.some((o) => o.id === id));
+    c.engine.pay(id, "cash", t.product.Soda.price); await until(c.engine, (v) => !v.pending);
+    const view = await w.engine.ask<any>("/shift"); assert.ok("data" in view); assert.equal(view.data.total, t.product.Soda.price);
+    const sent = await w.engine.ask<any>("/shift", { id: uuid(), seen: view.data.byMethod }); assert.ok("data" in sent);
+    await until(c.engine, (v) => v.waiting.length === 1, "waiting"); assert.equal(c.reopen().view().waiting.length, 1, "also after a restart");
+    assert.deepEqual(await c.engine.ask("/shift", { id: uuid(), seen: {} }), { bad: "waiters_waiting" });
+    assert.ok("data" in await c.engine.ask(`/shift/${sent.data.id}`, { action: "confirm" })); await until(w.engine, (v) => !v.waiting.length, "answered");
+    w.net = "down"; assert.deepEqual(await w.engine.ask("/shift"), { bad: "offline" }); w.engine.stop(); c.engine.stop();
+  });
 });

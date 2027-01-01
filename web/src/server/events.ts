@@ -1,12 +1,13 @@
 import type { ChangeEvent, Snapshot } from "../lib/types.ts";
 import { all, currentSeq, get, readTx, shared, wake } from "./db.ts";
-import { sessionByHash, type Auth } from "./auth.ts";
+import { sessionByHash, teamOf, type Auth } from "./auth.ts";
 import { loadOrders } from "./orders.ts";
 import { eatDayStart } from "./time.ts";
 import { toBusiness, toCategory, toProduct, toStaff, toTable } from "./views.ts";
 import { ApiError } from "./http.ts";
 import { forOldApp, isOldApp } from "./old-app.ts";
 import { printsFor } from "./printing.ts";
+import { shiftsWaiting } from "./shifts.ts";
 
 const isManager = (a: Auth) => a.staff.role === "owner" || a.staff.role === "manager" || a.staff.role === "accountant";
 
@@ -20,7 +21,7 @@ export function snapshot(a: Auth, now = Date.now()): Snapshot {
     products: all("SELECT * FROM products WHERE businessId = ? AND active = 1 ORDER BY name", bid).map(toProduct),
     tables: all("SELECT * FROM dining_tables WHERE businessId = ? AND archived = 0 ORDER BY zone, name", bid).map(toTable),
     orders: loadOrders("o.businessId = ? AND (o.status IN ('open','billing') OR o.closedAt >= ?) ORDER BY o.number", bid, eatDayStart(now)),
-    printer: printsFor(),
+    printer: printsFor(), team: teamOf(a.biz.id), waiting: shiftsWaiting(bid),
   }));
 }
 

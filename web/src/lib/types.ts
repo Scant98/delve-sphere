@@ -29,6 +29,8 @@ export interface Business {
   kitchenScreen: boolean;            // false: the kitchen bell replaces the kitchen screen; the waiter marks food served (owner only)
 }
 export interface Staff { id: string; name: string; username: string; role: Role; active: boolean }
+/** A box on the sign-in page of a shared device: waiters, cashiers and kitchen staff. */
+export type Mate = Pick<Staff, "name" | "username" | "role">;
 export interface Category { id: string; name: string; sort: number }
 export interface Product { id: string; categoryId: string; name: string; price: number; available: boolean; needsPrep: boolean }
 export interface Table { id: string; name: string; seats: number; zone?: string; active: boolean }
@@ -46,12 +48,12 @@ export interface Order {
 }
 export interface Receipt {
   business: { name: string; tin?: string; vrn?: string; address?: string; phone?: string; receiptFooter?: string };
-  receiptNo: number; number: number; issuedAt: number; tableName?: string; staffName: string;
-  lines: { name: string; qty: number; unitPrice: number; lineTotal: number }[];
+  receiptNo: number; number: number; issuedAt: number; type: OrderType; tableName?: string; customerName?: string; staffName: string;
+  lines: { name: string; qty: number; unitPrice: number; lineTotal: number; note?: string }[];
   subtotal: number; discount: number; discountReason?: string;
   total: number; vat: number; net: number; vatRatePercent: number; payments: (Payment & { methodName: string })[]; change: number;
 }
-export type Entity = "order" | "product" | "category" | "table" | "staff" | "business" | "print" | "printer";
+export type Entity = "order" | "product" | "category" | "table" | "staff" | "business" | "print" | "printer" | "shift";
 export type OrderAction =
   | "created" | "items_added" | "item_updated" | "sent" | "item_status" | "billing" | "discount" | "payment" | "paid" | "voided";
 export interface ChangeEvent {
@@ -74,5 +76,38 @@ export interface Snapshot {
   seq: number; serverTime: number; business: Business; staff: Staff[]; categories: Category[];
   products: Product[]; tables: Table[]; orders: Order[];
   printer: PrintKind[];   // what an Android device prints when the others ask for it
+  team: Mate[];           // the boxes of the sign-in page on this device
+  waiting: ShiftAsk[];    // waiters who finished and wait for the cashier to confirm
 }
 export interface ApiError { error: string; message: string }
+
+/** A waiter's finished shift that waits for the cashier. All that the change stream says about it: the figures come from GET /shift. */
+export interface ShiftAsk { id: string; staffId: string }
+/** Bills and money since this person's last closing. Change given back is already off the cash. */
+export interface ShiftFigures { /** First bill or payment counted. */ since?: number; sales: number; total: number; byMethod: Record<string, number> }
+export interface ShiftClose extends ShiftFigures {
+  id: string; kind: "waiter" | "cashier"; status: "waiting" | "confirmed" | "returned" | "closed"; staffId: string; staffName: string; at: number;
+  /** Waiter: who confirmed it or sent it back, and why. */ byName?: string; byAt?: number; reply?: string;
+  /** Cashier: cash in the drawer at the start, what was counted for each method, cash left for the next one. */
+  float?: number; counted?: Record<string, number>; left?: number; note?: string;
+  /** Counted less expected, all methods together: below zero is missing. */ difference?: number;
+  /** The same for each method that did not agree: cash missing and M-Pesa over must not cancel out unseen. */ off?: Record<string, number>;
+}
+export interface ShiftView extends ShiftFigures {
+  kind: "waiter" | "cashier";
+  /** The waiter's bills that are not finished: they hold up the closing. */
+  open: { id: string; number: number; type: OrderType; tableName?: string; total: number; status: OrderStatus }[];
+  /** Cashier: waiters to confirm, oldest first. */ waiting: ShiftClose[];
+  /** Cash the last cashier left in the drawer. */ float: number;
+  /** This person's last closing. */ last?: ShiftClose;
+}
+/** One day for the cashier: the same figures as the back office's Reports. */
+export interface TillReport {
+  day: string; orders: number; gross: number; vat: number; discounts: number;
+  byMethod: Record<string, number>; payments: Record<string, number>; unfinished: Record<string, number>;
+  topProducts: { productId: string | null; name: string; qty: number; amount: number }[];
+  byStaff: { staffId: string; name: string; orders: number; gross: number }[];
+  cancelled: { orders: number; total: number };
+  /** Bills open now, whatever the day. */ open: { orders: number; total: number };
+  closes: ShiftClose[];
+}

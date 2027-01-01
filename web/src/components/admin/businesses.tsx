@@ -4,7 +4,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { fmtAge } from "@/lib/client";
-import { Badge, Button, cx, Empty, ErrorState, Input, Loading, Notice, PageHeader } from "../ui";
+import { Table, Tabs, Td, Th } from "../books/bits";
+import { Status } from "../office-bits";
+import { Button, Card, cx, Empty, ErrorState, Input, Loading, Notice, PageHeader } from "../ui";
 import { paidUntil, standing, type Business, type Group, type Overview } from "./account";
 import { AccessDialog, NewBusiness, type AccessAction } from "./dialogs";
 import { usePoll } from "./frame";
@@ -26,8 +28,8 @@ export function Businesses() {
   const list = all.filter(({ b, s }) => (filter === "all" || s.group === filter) && (!needle || b.name.toLowerCase().includes(needle) || b.code.toLowerCase().includes(needle)));
   const act = (kind: AccessAction["kind"], b: Business) => { setNote(undefined); setAction({ kind, b }); };
   const buttons = (b: Business) => <>
-    <Button small className="max-md:min-h-11" onClick={() => act("pay", b)} aria-label={`Record payment from ${b.name}`}>Payment</Button>
-    <Button small className="max-md:min-h-11" variant={b.blocked ? "primary" : "secondary"} onClick={() => act(b.blocked ? "start" : "stop", b)} aria-label={`${b.blocked ? "Turn on" : "Shut down"} ${b.name}`}>{b.blocked ? "Turn on" : "Shut down"}</Button>
+    <Button small onClick={() => act("pay", b)} aria-label={`Record payment from ${b.name}`}>Payment</Button>
+    <Button small variant={b.blocked ? "primary" : "secondary"} onClick={() => act(b.blocked ? "start" : "stop", b)} aria-label={`${b.blocked ? "Turn on" : "Shut down"} ${b.name}`}>{b.blocked ? "Turn on" : "Shut down"}</Button>
   </>;
   const who = (b: Business) => <Link href={`/admin?business=${b.id}`} className="group block min-w-0 rounded-lg py-1"><span className="block truncate font-medium group-hover:text-teal-hi">{b.name}</span><span className="block text-xs text-signal">{b.code} · {TYPE[b.vertical]}{b.mode === "demo" && " · Demo"}</span></Link>;
 
@@ -40,40 +42,33 @@ export function Businesses() {
         {note && <Notice tone="teal">{note}</Notice>}
       </div>
       <div className="my-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex gap-1 overflow-x-auto" role="group" aria-label="Show">
-          {FILTERS.map((f) => <button key={f.id} type="button" aria-pressed={filter === f.id} onClick={() => setFilter(f.id)} className={cx("min-h-11 shrink-0 rounded-xl px-3 text-sm md:min-h-9", filter === f.id ? "bg-teal/15 font-semibold text-teal-hi" : "text-signal hover:bg-raised hover:text-mist")}>{f.label} <span className="tnum">{count(f.id)}</span></button>)}
-        </div>
+        <Tabs label="Show" tabs={FILTERS.map((f) => [f.id, `${f.label} ${count(f.id)}`] as const)} value={filter} onChange={setFilter} />
         <Input type="search" aria-label="Search businesses" placeholder="Search by name or code" value={q} onChange={(e) => setQ(e.target.value)} className="sm:max-w-64" />
       </div>
       {!list.length ? <Empty>{all.length ? "No business matches." : "No businesses yet. Add the first one."}</Empty> : <>
-        <ul className="divide-y divide-line rounded-2xl border border-line bg-surface lg:hidden">
+        <ul className="card divide-y divide-line lg:hidden">
           {list.map(({ b, s }) => (
             <li key={b.id} className="space-y-3 p-4">
-              <div className="flex items-start justify-between gap-3">{who(b)}<Badge tone={s.tone}>{s.label}</Badge></div>
+              <div className="flex items-start justify-between gap-3">{who(b)}<Status tone={s.tone}>{s.label}</Status></div>
               <p className="text-sm text-signal">{b.expiresAt === null ? "No end date" : `Paid until ${paidUntil(b)}`}<br />{b.online} of {b.staff} staff online, last used {ago(now, b.lastActivityAt).toLowerCase()}</p>
-              <div className="flex gap-2">{buttons(b)}</div>
+              <div className="flex flex-wrap gap-2">{buttons(b)}</div>
             </li>
           ))}
         </ul>
-        <div className="hidden overflow-x-auto rounded-2xl border border-line bg-surface lg:block">
-          <table className="w-full text-sm">
-            <thead className="border-b border-line text-left text-xs text-signal"><tr>
-              {["Business", "Status", "Paid until", "Staff online", "Last used"].map((h) => <th key={h} scope="col" className="px-4 py-2.5 font-medium whitespace-nowrap">{h}</th>)}<th scope="col"><span className="sr-only">Actions</span></th>
-            </tr></thead>
-            <tbody className="divide-y divide-line">
-              {list.map(({ b, s }) => (
-                <tr key={b.id} className="hover:bg-raised/60">
-                  <td className="max-w-72 px-4 py-2">{who(b)}</td>
-                  <td className="px-4 py-2"><Badge tone={s.tone}>{s.label}</Badge></td>
-                  <td className={cx("tnum px-4 py-2 whitespace-nowrap", b.expiresAt === null && "text-signal")}>{paidUntil(b)}</td>
-                  <td className="tnum px-4 py-2 whitespace-nowrap">{b.online} <span className="text-signal">of {b.staff}</span></td>
-                  <td className="px-4 py-2 whitespace-nowrap text-signal">{ago(now, b.lastActivityAt)}</td>
-                  <td className="px-4 py-2"><div className="flex justify-end gap-2 whitespace-nowrap">{buttons(b)}</div></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <Card className="max-lg:hidden">
+          <Table caption="Businesses" head={<><Th>Business</Th><Th>Status</Th><Th>Paid until</Th><Th>Staff online</Th><Th>Last used</Th><Th><span className="sr-only">Actions</span></Th></>}>
+            {list.map(({ b, s }) => (
+              <tr key={b.id}>
+                <Td className="max-w-72">{who(b)}</Td>
+                <Td><Status tone={s.tone}>{s.label}</Status></Td>
+                <Td className={cx("tnum whitespace-nowrap", b.expiresAt === null && "text-signal")}>{paidUntil(b)}</Td>
+                <Td className="tnum whitespace-nowrap">{b.online} <span className="text-signal">of {b.staff}</span></Td>
+                <Td className="whitespace-nowrap text-signal">{ago(now, b.lastActivityAt)}</Td>
+                <td className="w-px py-1.5 pl-3"><div className="flex justify-end gap-2 whitespace-nowrap">{buttons(b)}</div></td>
+              </tr>
+            ))}
+          </Table>
+        </Card>
       </>}
       {adding && <NewBusiness now={now} onClose={() => setAdding(false)} onCreated={reload} onOpen={(id) => router.push(`/admin?business=${id}`)} />}
       {action && <AccessDialog action={action} now={now} onClose={() => setAction(undefined)} onDone={(n) => { setAction(undefined); setNote(n); reload(); }} />}

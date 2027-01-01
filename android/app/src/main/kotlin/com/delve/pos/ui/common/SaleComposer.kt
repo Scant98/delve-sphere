@@ -3,6 +3,7 @@ package com.delve.pos.ui.common
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -13,16 +14,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -37,16 +36,19 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.delve.pos.R
 import com.delve.pos.domain.Category
 import com.delve.pos.domain.ItemStatus
 import com.delve.pos.domain.Money
 import com.delve.pos.domain.Product
-import com.delve.pos.ui.theme.accentFill
-import com.delve.pos.ui.theme.accentButtonColors
+import com.delve.pos.ui.theme.LocalPalette
 
 class ComposerActions(
     val onAdd: (Product) -> Unit,
@@ -84,29 +86,27 @@ fun SaleComposer(
 
     BoxWithConstraints(modifier.fillMaxSize()) {
         if (maxWidth >= 600.dp) {
-            Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                ProductPicker(categories, products, qtyOf, showPrepHint, actions.onAdd, Modifier.weight(1.4f).fillMaxHeight().padding(start = 12.dp, top = 8.dp), onCustom = customHere)
-                CartPanel(lines, totals, vatRatePercent, canVoidSent, actions, header, footer, Modifier.weight(1f).fillMaxHeight().padding(end = 12.dp, top = 8.dp))
+            Row(Modifier.fillMaxSize()) {
+                ProductPicker(categories, products, qtyOf, showPrepHint, actions.onAdd, Modifier.weight(1.4f).fillMaxHeight().padding(top = 8.dp), onCustom = customHere)
+                CartPanel(lines, totals, vatRatePercent, canVoidSent, actions, header, footer, Modifier.weight(1f).fillMaxHeight().padding(end = 16.dp, top = 8.dp, bottom = 16.dp))
             }
         } else if (showCart) {
-            Column(Modifier.fillMaxSize().padding(horizontal = 12.dp)) {
+            Column(Modifier.fillMaxSize().padding(start = 12.dp, end = 12.dp, bottom = 12.dp)) {
                 TextButton(onClick = { showCart = false }, modifier = Modifier.heightIn(min = TouchTarget)) { Text(stringResource(R.string.back_to_menu)) }
                 CartPanel(lines, totals, vatRatePercent, canVoidSent, actions, header, footer, Modifier.weight(1f))
             }
         } else {
             Column(Modifier.fillMaxSize()) {
-                ProductPicker(categories, products, qtyOf, showPrepHint, actions.onAdd, Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), onCustom = customHere)
-                Button(
-                    onClick = { showCart = true },
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp).heightIn(min = 60.dp),
-                    colors = accentButtonColors(), shape = MaterialTheme.shapes.medium,
+                ProductPicker(categories, products, qtyOf, showPrepHint, actions.onAdd, Modifier.weight(1f).fillMaxWidth().padding(top = 8.dp), onCustom = customHere)
+                val c = MaterialTheme.colorScheme
+                val ink = if (itemCount == 0) c.onSurfaceVariant else c.onPrimary // quiet until there is something in it
+                Row(
+                    Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 12.dp).heightIn(min = 60.dp).clip(MaterialTheme.shapes.medium)
+                        .background(if (itemCount == 0) SolidColor(c.surfaceContainerHighest) else LocalPalette.current.accentBrush).clickable(role = Role.Button) { showCart = true }.padding(horizontal = 18.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Icon(Icons.Filled.ShoppingCart, null, Modifier.size(22.dp))
-                    Text(
-                        pluralStringResource(R.plurals.view_order, itemCount, itemCount),
-                        Modifier.padding(start = 10.dp).weight(1f), style = MaterialTheme.typography.titleMedium,
-                    )
-                    Text(Money.format(totals.total), style = MaterialTheme.typography.titleMedium)
+                    Text(pluralStringResource(R.plurals.view_order, itemCount, itemCount), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, color = ink)
+                    BigAmount(totals.total, MaterialTheme.typography.titleLarge, color = ink)
                 }
             }
         }
@@ -124,33 +124,31 @@ private fun CartPanel(
     var noteFor by rememberSaveable { mutableStateOf<String?>(null) }
     var voidKey by rememberSaveable { mutableStateOf<String?>(null) }
 
-    Card(modifier, shape = MaterialTheme.shapes.large, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
-        Column(Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 8.dp)) {
-            header()
-            LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                if (ready > 0 && actions.onServeAll != null) item(key = "ready-banner") {
-                    ReadyBanner(ready, actions.onServeAll)
-                }
-                if (lines.isEmpty()) item(key = "empty") { EmptyState(stringResource(R.string.cart_empty)) }
-                if (drafts.isNotEmpty()) {
-                    item(key = "h-draft") { SectionLabel(stringResource(R.string.section_draft), stringResource(R.string.section_draft_hint)) }
-                    items(drafts, key = { it.key }) { l ->
-                        LineRow(l, actions, canVoidSent, onNote = { noteFor = l.key }, onVoid = { voidKey = l.key })
-                    }
-                }
-                if (sent.isNotEmpty()) {
-                    item(key = "h-sent") {
-                        SectionLabel(stringResource(R.string.section_sent), if (canVoidSent) null else stringResource(R.string.sent_locked_hint))
-                    }
-                    items(sent, key = { it.key }) { l ->
-                        LineRow(l, actions, canVoidSent, onNote = {}, onVoid = { voidKey = l.key })
-                    }
+    PosCard(modifier) {
+        header()
+        LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
+            if (ready > 0 && actions.onServeAll != null) item(key = "ready-banner") {
+                ReadyBanner(ready, actions.onServeAll)
+            }
+            if (lines.isEmpty()) item(key = "empty") { EmptyState(stringResource(R.string.cart_empty)) }
+            if (drafts.isNotEmpty()) {
+                item(key = "h-draft") { SectionLabel(stringResource(R.string.section_draft), stringResource(R.string.section_draft_hint)) }
+                items(drafts, key = { it.key }) { l ->
+                    LineRow(l, actions, canVoidSent, onNote = { noteFor = l.key }, onVoid = { voidKey = l.key })
                 }
             }
-            HorizontalDivider(Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.outlineVariant)
-            TotalsBlock(totals, vatRatePercent)
-            Column(Modifier.padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = footer)
+            if (sent.isNotEmpty()) {
+                item(key = "h-sent") {
+                    SectionLabel(stringResource(R.string.section_sent), if (canVoidSent) null else stringResource(R.string.sent_locked_hint))
+                }
+                items(sent, key = { it.key }) { l ->
+                    LineRow(l, actions, canVoidSent, onNote = {}, onVoid = { voidKey = l.key })
+                }
+            }
         }
+        HorizontalDivider(Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.outlineVariant)
+        TotalsBlock(totals, vatRatePercent)
+        Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = footer)
     }
 
     noteFor?.let { key ->
@@ -166,7 +164,7 @@ private fun CartPanel(
         if (line == null) voidKey = null else ConfirmDialog(
             title = stringResource(R.string.void_item_title, line.name),
             text = stringResource(if (line.isDraft) R.string.remove_item_text else R.string.void_item_text),
-            confirmLabel = stringResource(if (line.isDraft) R.string.action_remove else R.string.action_void),
+            confirmLabel = stringResource(if (line.isDraft) R.string.action_remove else R.string.action_void), danger = true,
             onConfirm = { actions.onRemove(line); voidKey = null }, onDismiss = { voidKey = null },
         )
     }
@@ -180,66 +178,60 @@ private fun sentRank(s: ItemStatus) = when (s) {
 @Composable
 private fun SectionLabel(title: String, hint: String?) {
     Column(Modifier.padding(top = 8.dp, bottom = 2.dp)) {
-        Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+        Text(title, style = MaterialTheme.typography.titleSmall)
         if (hint != null) Text(hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
 @Composable
 private fun ReadyBanner(count: Int, onServeAll: () -> Unit) {
+    val c = MaterialTheme.colorScheme
     Row(
-        Modifier.fillMaxWidth().padding(bottom = 6.dp).background(MaterialTheme.colorScheme.accentFill, MaterialTheme.shapes.medium).padding(start = 14.dp, end = 4.dp),
+        Modifier.fillMaxWidth().padding(bottom = 6.dp).background(c.primaryContainer, MaterialTheme.shapes.small).padding(start = 14.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            pluralStringResource(R.plurals.ready_to_serve_n, count, count), Modifier.weight(1f),
-            style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onPrimary,
-        )
-        TextButton(onClick = onServeAll, modifier = Modifier.heightIn(min = TouchTarget)) {
-            Text(stringResource(R.string.action_serve_all), color = MaterialTheme.colorScheme.onPrimary)
-        }
+        Text(pluralStringResource(R.plurals.ready_to_serve_n, count, count), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, color = c.onPrimaryContainer)
+        TextButton(onClick = onServeAll, modifier = Modifier.heightIn(min = TouchTarget)) { Text(stringResource(R.string.action_serve_all)) }
     }
 }
 
 @Composable
 private fun LineRow(l: LineUi, a: ComposerActions, canVoidSent: Boolean, onNote: () -> Unit, onVoid: () -> Unit) {
     val c = MaterialTheme.colorScheme
-    Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+    Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(l.name, style = MaterialTheme.typography.titleMedium, maxLines = 2)
+                Text(l.name, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text("${Money.format(l.unitPrice)} × ${l.qty}", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
             }
             if (l.isDraft) {
                 QtyStepper(l.qty, onChange = { a.onSetQty(l, it) })
-                IconButton(onClick = onVoid, modifier = Modifier.size(TouchTarget)) { Icon(Icons.Filled.Close, stringResource(R.string.action_remove)) }
+                IconButton(onClick = onVoid, modifier = Modifier.size(TouchTarget)) { Icon(Icons.Filled.Close, stringResource(R.string.action_remove), tint = c.onSurfaceVariant) }
             } else {
-                Column(horizontalAlignment = Alignment.End) {
+                Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(Money.format(l.lineTotal), style = MaterialTheme.typography.titleMedium)
-                    ItemStatusPill(l.status)
+                    ItemStatusLabel(l.status)
                 }
                 if (canVoidSent && l.status != ItemStatus.Served) {
-                    IconButton(onClick = onVoid, modifier = Modifier.size(TouchTarget)) { Icon(Icons.Filled.Delete, stringResource(R.string.action_void)) }
+                    IconButton(onClick = onVoid, modifier = Modifier.size(TouchTarget)) { Icon(Icons.Filled.Delete, stringResource(R.string.action_void), tint = c.onSurfaceVariant) }
                 } else {
-                    Icon(Icons.Filled.Lock, stringResource(R.string.item_locked), Modifier.padding(horizontal = 12.dp).size(18.dp), tint = c.onSurfaceVariant)
+                    Box(Modifier.width(if (canVoidSent) TouchTarget else 28.dp), contentAlignment = Alignment.Center) { Icon(Icons.Filled.Lock, stringResource(R.string.item_locked), Modifier.size(16.dp), tint = c.onSurfaceVariant) }
                 }
             }
         }
         if (l.isDraft) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                if (l.note == null) stringResource(R.string.note_add) else stringResource(R.string.note_prefix, l.note),
-                Modifier.weight(1f).heightIn(min = 36.dp).clickable(onClick = onNote).padding(vertical = 6.dp),
-                style = MaterialTheme.typography.bodyMedium, color = if (l.note == null) c.onSurfaceVariant else c.tertiary,
-            )
+            Box(Modifier.weight(1f).heightIn(min = 40.dp).clickable(onClick = onNote), contentAlignment = Alignment.CenterStart) {
+                Text(
+                    if (l.note == null) stringResource(R.string.note_add) else stringResource(R.string.note_prefix, l.note),
+                    style = MaterialTheme.typography.labelMedium, color = if (l.note == null) c.primary else c.tertiary,
+                )
+            }
             Text(Money.format(l.lineTotal), style = MaterialTheme.typography.titleMedium)
         } else if (l.note != null) {
-            Text(stringResource(R.string.note_prefix, l.note), style = MaterialTheme.typography.bodyMedium, color = c.tertiary)
+            Text(stringResource(R.string.note_prefix, l.note), style = MaterialTheme.typography.labelMedium, color = c.tertiary)
         }
         if ((l.status == ItemStatus.Ready || (a.bellServe && (l.status == ItemStatus.New || l.status == ItemStatus.Preparing))) && a.onServe != null) {
-            Button(
-                onClick = { a.onServe.invoke(l) }, modifier = Modifier.fillMaxWidth().padding(top = 6.dp).heightIn(min = 52.dp),
-                colors = accentButtonColors(), shape = MaterialTheme.shapes.medium,
-            ) { Text(stringResource(R.string.action_mark_served), style = MaterialTheme.typography.titleSmall) }
+            BusyButton(stringResource(R.string.action_mark_served), { a.onServe.invoke(l) }, Modifier.fillMaxWidth().padding(top = 6.dp))
         }
     }
 }

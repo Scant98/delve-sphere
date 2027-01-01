@@ -6,10 +6,10 @@ export const cx = (...a: (string | false | null | undefined)[]) => a.filter(Bool
 // ---------- Buttons ----------
 type Variant = "primary" | "secondary" | "danger" | "ghost";
 const VARIANT: Record<Variant, string> = {
-  primary: "bg-teal text-on-accent font-semibold hover:bg-teal-hi",
-  secondary: "bg-raised text-mist border border-line hover:border-teal",
-  danger: "bg-crit text-on-accent font-semibold hover:brightness-110",
-  ghost: "text-signal hover:text-mist hover:bg-raised",
+  primary: "accent-fill font-semibold hover:brightness-110",
+  secondary: "bg-raised font-medium text-mist hover:bg-tint",
+  danger: "bg-crit font-semibold text-on-accent hover:brightness-110",
+  ghost: "font-medium [:where(&)]:text-teal-hi hover:bg-raised",
 };
 export function Button({ variant = "secondary", small, busy, className, children, disabled, ...p }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; small?: boolean; busy?: boolean }) {
   return (
@@ -18,8 +18,8 @@ export function Button({ variant = "secondary", small, busy, className, children
       {...p}
       disabled={disabled || busy}
       className={cx(
-        "inline-flex items-center justify-center gap-2 rounded-xl transition-colors disabled:opacity-50 disabled:cursor-not-allowed",
-        small ? "min-h-9 px-3 text-sm" : "min-h-11 px-4 text-sm",
+        "inline-flex items-center justify-center gap-2 rounded-xl transition disabled:cursor-not-allowed disabled:opacity-50",
+        small ? "min-h-11 px-3 text-sm" : "min-h-11.5 px-4 text-[0.9375rem]",
         VARIANT[variant],
         className,
       )}
@@ -35,7 +35,8 @@ export function Spinner({ className }: { className?: string }) {
 }
 
 // ---------- Form fields ----------
-const FIELD = "w-full min-h-11 rounded-xl border border-line bg-abyss px-3 text-mist placeholder:text-signal/60 focus:border-teal disabled:opacity-60";
+/** 16px text: an iPad zooms into anything smaller. */
+const FIELD = "w-full min-h-11.5 rounded-xl border border-transparent bg-raised px-3.5 text-base text-mist placeholder:text-signal focus:border-teal focus:outline-none aria-invalid:border-crit disabled:opacity-60";
 export function Field({ label, error, hint, children }: { label: string; error?: string; hint?: string; children: (id: string, describedBy?: string) => ReactNode }) {
   const id = useId();
   const dId = error || hint ? `${id}-d` : undefined;
@@ -60,7 +61,7 @@ export function Toggle({ checked, onChange, label, disabled }: { checked: boolea
       aria-label={label}
       disabled={disabled}
       onClick={() => onChange(!checked)}
-      className={cx("relative h-7 w-12 shrink-0 rounded-full transition-colors disabled:opacity-50", checked ? "bg-teal" : "bg-line")}
+      className={cx("relative h-7 w-12 before:absolute before:-inset-2 shrink-0 rounded-full transition-colors disabled:opacity-50", checked ? "bg-teal" : "bg-signal/50")}
     >
       <span className={cx("absolute top-0.5 size-6 rounded-full bg-white shadow transition-all", checked ? "left-[22px]" : "left-0.5")} />
     </button>
@@ -69,15 +70,15 @@ export function Toggle({ checked, onChange, label, disabled }: { checked: boolea
 
 // ---------- Layout bits ----------
 export function Card({ className, children }: { className?: string; children: ReactNode }) {
-  return <section className={cx("rounded-2xl border border-line bg-surface p-4", className)}>{children}</section>;
+  return <section className={cx("card p-4 sm:p-5", className)}>{children}</section>;
 }
 
 export function PageHeader({ title, sub, actions }: { title: string; sub?: string; actions?: ReactNode }) {
   return (
-    <header className="mb-5 flex flex-wrap items-end justify-between gap-3">
+    <header className="mb-6 flex flex-wrap items-center justify-between gap-3">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-mist">{title}</h1>
-        {sub && <p className="mt-0.5 text-sm text-signal">{sub}</p>}
+        <h1 className="text-[1.75rem] leading-tight font-medium tracking-tight text-mist">{title}</h1>
+        {sub && <p className="mt-0.5 text-signal">{sub}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </header>
@@ -85,13 +86,13 @@ export function PageHeader({ title, sub, actions }: { title: string; sub?: strin
 }
 
 const TONE = {
-  neutral: "bg-raised text-signal border-line",
-  teal: "bg-teal/15 text-teal-hi border-teal/40",
-  warn: "bg-warn/15 text-warn border-warn/40",
-  crit: "bg-crit/15 text-crit border-crit/40",
+  neutral: "bg-raised text-signal",
+  teal: "bg-tint text-teal-hi",
+  warn: "bg-warn/15 text-warn",
+  crit: "bg-crit/15 text-crit",
 };
 export function Badge({ tone = "neutral", children }: { tone?: keyof typeof TONE; children: ReactNode }) {
-  return <span className={cx("inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-medium whitespace-nowrap", TONE[tone])}>{children}</span>;
+  return <span className={cx("inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium whitespace-nowrap", TONE[tone])}>{children}</span>;
 }
 
 export function Loading({ label = "Loading…" }: { label?: string }) {
@@ -103,18 +104,18 @@ export function Loading({ label = "Loading…" }: { label?: string }) {
 }
 export function ErrorState({ message, onRetry }: { message: string; onRetry?: () => void }) {
   return (
-    <div role="alert" className="flex min-h-40 flex-col items-center justify-center gap-3 rounded-2xl border border-crit/40 bg-crit/10 p-6 text-center">
+    <div role="alert" className="flex min-h-40 flex-col items-center justify-center gap-3 rounded-2xl bg-crit/10 p-6 text-center">
       <p className="text-crit">{message}</p>
       {onRetry && <Button onClick={onRetry}>Try again</Button>}
     </div>
   );
 }
 export function Empty({ children }: { children: ReactNode }) {
-  return <div className="flex min-h-32 items-center justify-center rounded-2xl border border-dashed border-line p-6 text-center text-signal">{children}</div>;
+  return <div className="flex min-h-32 items-center justify-center rounded-2xl bg-raised p-6 text-center text-signal">{children}</div>;
 }
 export function Notice({ tone = "warn", children }: { tone?: "warn" | "crit" | "teal"; children: ReactNode }) {
-  const c = { warn: "border-warn/40 bg-warn/10 text-warn", crit: "border-crit/40 bg-crit/10 text-crit", teal: "border-teal/40 bg-teal/10 text-teal-hi" }[tone];
-  return <div role={tone === "crit" ? "alert" : "status"} className={cx("rounded-xl border px-3 py-2 text-sm", c)}>{children}</div>;
+  const c = { warn: "bg-warn/10 text-warn", crit: "bg-crit/10 text-crit", teal: "bg-tint text-teal-hi" }[tone];
+  return <div role={tone === "crit" ? "alert" : "status"} className={cx("rounded-xl px-3.5 py-2.5 text-sm", c)}>{children}</div>;
 }
 
 // ---------- Modal (native <dialog>: focus trap, Esc, backdrop) ----------
@@ -136,10 +137,10 @@ export function Modal({ title, onClose, children, wide, sticky }: { title: strin
       aria-label={title}
       onCancel={(e) => { e.preventDefault(); if (!sticky) onClose(); }}
       onClick={(e) => { if (e.target === ref.current && !sticky) onClose(); }}
-      className={cx("m-auto max-h-[92dvh] w-[calc(100%-2rem)] overflow-y-auto rounded-2xl border border-line bg-surface p-0 text-mist", wide ? "max-w-2xl" : "max-w-md")}
+      className={cx("m-auto max-h-[92dvh] w-[calc(100%-2rem)] overflow-y-auto rounded-3xl border border-edge bg-surface p-0 text-mist shadow-2xl", wide ? "max-w-2xl" : "max-w-md")}
     >
-      <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-3">
-        <h2 className="text-lg font-semibold">{title}</h2>
+      <div className="flex items-center justify-between gap-3 px-5 pt-4">
+        <h2 className="text-xl font-medium tracking-tight">{title}</h2>
         <Button variant="ghost" small onClick={onClose} aria-label="Close">✕</Button>
       </div>
       <div className="p-5">{children}</div>

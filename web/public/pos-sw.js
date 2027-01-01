@@ -1,6 +1,6 @@
 // Lets /pos open without internet. It keeps the last two good pages with everything they need, and never touches /api: sales are the page's job.
 const KEEP = "delve-pos-1", PAGE = "/pos", LIST = "/pos?files";
-const EXTRA = ["/delve-mark.png", "/delve-wordmark.png", "/pos.webmanifest", "/pos/icon-192.png"];
+const EXTRA = ["/delve-mark.png", "/pos.webmanifest", "/pos/icon-192.png"];
 
 /** Saves a page only after all its files are saved, so a half-downloaded version never opens. The version before it stays, because a window may still be running it. */
 async function save(res) {
@@ -15,7 +15,8 @@ async function save(res) {
     return r;
   };
   const got = await Promise.all([...files].map(async (f) => [f, await get(f)]));
-  await Promise.all(EXTRA.map(get));
+  // These keep their name when they change, so the newest is taken; without a connection the saved one does.
+  await Promise.all(EXTRA.map(async (url) => { const r = await fetch(url, { cache: "no-cache" }).catch(() => null); if (r?.ok) await cache.put(url, r); else await get(url); }));
   for (const [f, r] of got) if (/\.css/.test(f))
     for (const [, u] of (await r.clone().text()).matchAll(/url\(["']?([^"')]+)["']?\)/g)) { if (u.startsWith("data:")) continue; const url = new URL(u, new URL(f, location.origin)).pathname; files.add(url); await get(url); }
   const had = await (await cache.match(LIST))?.json(), now = [...files].sort(), same = had && had.now.join() === now.join(), before = same ? had.before : (had?.now ?? []);

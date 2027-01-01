@@ -1,13 +1,19 @@
 package com.delve.pos.data.api
 
 import com.delve.pos.BuildConfig
+import com.delve.pos.domain.AnswerShift
 import com.delve.pos.domain.AttendanceMe
 import com.delve.pos.domain.ChangeEvent
 import com.delve.pos.domain.ClockResult
+import com.delve.pos.domain.CloseShift
+import com.delve.pos.domain.Mate
 import com.delve.pos.domain.PosJson
 import com.delve.pos.domain.PrintAsk
 import com.delve.pos.domain.Receipt
+import com.delve.pos.domain.ShiftClose
+import com.delve.pos.domain.ShiftView
 import com.delve.pos.domain.Snapshot
+import com.delve.pos.domain.TillReport
 import com.delve.pos.domain.Staff
 import com.delve.pos.domain.Business
 import kotlinx.coroutines.channels.awaitClose
@@ -55,7 +61,7 @@ class StreamFailure(val status: Int?, cause: Throwable?) : IOException("event st
 @Serializable private data class ClockRequest(val id: String, val action: String)
 @Serializable private data class StationRequest(val device: String, val kinds: List<String>)
 @Serializable private data class TakeRequest(val device: String)
-@Serializable data class LoginResponse(val token: String, val staff: Staff, val business: Business)
+@Serializable data class LoginResponse(val token: String, val staff: Staff, val business: Business, val team: List<Mate>? = null)
 
 /**
  * Thin OkHttp wrapper for `/api/v1` (SPEC section 5). Pure JVM, no Android types, so it is unit-tested with MockWebServer.
@@ -102,6 +108,13 @@ class ApiClient(
     suspend fun clock(id: String, clockIn: Boolean): ApiResult<ClockResult> =
         call("POST", "/attendance/clock", PosJson.encodeToString(ClockRequest.serializer(), ClockRequest(id, if (clockIn) "in" else "out")))
             .decode(ClockResult.serializer())
+
+    /** SPEC section 15 (online only): this person's shift so far, closing it, the cashier's answer to a waiter, and the day report. */
+    suspend fun shift(): ApiResult<ShiftView> = call("GET", "/shift", null).decode(ShiftView.serializer())
+    suspend fun closeShift(b: CloseShift): ApiResult<ShiftClose> = call("POST", "/shift", PosJson.encodeToString(CloseShift.serializer(), b)).decode(ShiftClose.serializer())
+    suspend fun answerShift(id: String, b: AnswerShift): ApiResult<ShiftClose> =
+        call("POST", "/shift/$id", PosJson.encodeToString(AnswerShift.serializer(), b)).decode(ShiftClose.serializer())
+    suspend fun tillReport(day: String): ApiResult<TillReport> = call("GET", "/reports/till?day=$day", null).decode(TillReport.serializer())
 
     /** Tells the server what this device prints for iPads and computers ("order", "receipt"). */
     suspend fun printStation(device: String, kinds: List<String>): ApiResult<String> =

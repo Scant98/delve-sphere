@@ -126,6 +126,8 @@ export const money = z.number().int().min(0).max(1_000_000_000);
 export const MANAGERS: Role[] = ["owner", "manager"];
 export const OWNERS: Role[] = ["owner"];
 export const SELLERS: Role[] = ["waiter", "cashier", "manager", "owner"];
+/** Who takes money, and so counts it and confirms the waiters. */
+export const PAYERS: Role[] = ["cashier", "manager", "owner"];
 /** Books, HR and reports (SPEC §11): the accountant works here with the owner's powers; managers too, less closing. */
 export const BOOKS: Role[] = ["owner", "manager", "accountant"];
 export const BOOK_OWNERS: Role[] = ["owner", "accountant"];

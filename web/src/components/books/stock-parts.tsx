@@ -6,7 +6,7 @@ import { api, errMsg, uuid } from "@/lib/client";
 import { formatTzs, vatOf } from "@/lib/money";
 import { useApi } from "../use-api";
 import { Button, Confirm, Field, Input, Modal, Notice, Select } from "../ui";
-import { FormShell, MoneyInput, parseMoney, parseQty, useSubmit } from "./bits";
+import { FormShell, MoneyInput, parseMoney, parseQty, Sub, useSubmit } from "./bits";
 
 export interface Code { code: string; name: string; line: Line }
 /** `n` days after a YYYY-MM-DD date. */
@@ -21,9 +21,9 @@ export function firstOpenDay(info: BooksInfo & { from: string }) {
 
 export function Check({ checked, onChange, label, hint }: { checked: boolean; onChange: (v: boolean) => void; label: string; hint?: ReactNode }) {
   return (
-    <label className="flex min-h-11 items-start gap-3 text-sm">
-      <input type="checkbox" className="mt-0.5 size-5 shrink-0 accent-teal" checked={checked} onChange={(e) => onChange(e.target.checked)} />
-      <span>{label}{hint && <span className="block text-xs text-signal">{hint}</span>}</span>
+    <label className="flex items-start gap-3 py-3 text-sm">
+      <input type="checkbox" className="size-5 shrink-0 accent-teal" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+      <span>{label}{hint && <Sub>{hint}</Sub>}</span>
     </label>
   );
 }
@@ -92,9 +92,9 @@ export function GoodsLines({ rows, onChange, total }: { rows: GoodsRow[]; onChan
   const set = (key: string, patch: Partial<GoodsRow>) => onChange(rows.map((r) => (r.key === key ? { ...r, ...patch } : r)));
   const sum = rows.reduce((t, r) => t + (parseMoney(r.amount) ?? 0), 0);
   return (
-    <fieldset className="min-w-0 space-y-3 rounded-xl border border-line p-3">
-      <legend className="px-1 text-sm font-medium">Goods received (optional)</legend>
-      <p className="text-xs text-signal">Adds what arrived to stock on hand. Amounts as on the receipt, VAT included.</p>
+    <fieldset className="min-w-0 space-y-3 border-t border-line pt-3">
+      <legend className="float-left w-full text-sm font-medium">Goods received (optional)</legend>
+      <p className="clear-both text-xs text-signal">Adds what arrived to stock on hand. Amounts as on the receipt, VAT included.</p>
       {error ? <Notice tone="crit">{error}</Notice> : data && items.length === 0 ? <p className="text-sm text-signal">No stock items yet. Add them on the Stock page first.</p> : (
         <>
           {rows.map((r, i) => {
@@ -128,7 +128,7 @@ export function UndoDialog({ entryId, what, note, onDone, onClose }: { entryId: 
   return (
     <Modal title="Undo" onClose={onClose}>
       <FormShell onSubmit={() => f.submit(`/books/entries/${entryId}/reverse`, { id: f.id, reason: reason.trim() })} busy={f.busy} error={f.error} action="Undo it" onCancel={onClose}>
-        <p className="text-sm">{what}</p>
+        <p className="font-medium">{what}</p>
         <p className="text-sm text-signal">Nothing is erased: the opposite is recorded beside it, with your name and reason.{note && ` ${note}`}</p>
         <TextField label="Why" required value={reason} onChange={setReason} max={200} hint="For example: entered twice, wrong amount" />
       </FormShell>

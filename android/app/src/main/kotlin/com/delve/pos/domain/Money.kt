@@ -47,7 +47,7 @@ fun Order.withTotals(vatRatePercent: Int): Order {
     val subtotal = items.filter { !it.voided }.sumOf { it.lineTotal }
     val discount = discount.coerceIn(0L, subtotal)
     val total = subtotal - discount
-    return copy(subtotal = subtotal, discount = discount, total = total, vat = Money.vat(total, vatRatePercent), paid = payments.sumOf { it.amount })
+    return copy(subtotal = subtotal, discount = discount, total = total, vat = Money.vat(total, vatRatePercent), vatRatePercent = vatRatePercent, paid = payments.sumOf { it.amount })
 }
 
 /** EAT (UTC+3, no DST) helpers. */

@@ -1,4 +1,4 @@
-// Receipt and day summary as plain text, 32 characters wide, like the Android app: one text to show, share and print. Works offline.
+// The receipt, the kitchen slip and the day summary of the web till. Works offline.
 import { formatTzs } from "../money.ts";
 import { PAYMENT_METHODS, type Business, type Order } from "../types.ts";
 import { methodName } from "../pay-methods.ts";
@@ -7,38 +7,82 @@ import type { T } from "./text.ts";
 
 const WIDTH = 32, SLIP = 24, RULE = "-".repeat(WIDTH);
 const cols = (a: string, b: string) => (a.length + b.length < WIDTH ? a + b.padStart(WIDTH - a.length) : `${a}\n${b.padStart(WIDTH)}`);
-const minus = (n: number) => `TZS -${n.toLocaleString("en-US")}`;
+const num = (n: number) => n.toLocaleString("en-US");
 const eat = (ms: number) => new Date(ms + 3 * 3600_000).toISOString().slice(0, 16).replace("T", " ");
 
-export function receiptText(b: Business, o: Order, table: string | undefined, staff: string | undefined, t: T): string {
-  const l: string[] = [b.name.toUpperCase()], rate = o.vatRatePercent ?? b.vatRatePercent;   // the rate it was sold at
-  if (b.tin) l.push(`${t("receipt_tin")}: ${b.tin}`);
-  if (b.vrn) l.push(`${t("receipt_vrn")}: ${b.vrn}`);
-  if (b.address) l.push(b.address);
-  if (b.phone) l.push(`${t("receipt_tel")}: ${b.phone}`);
-  l.push(RULE, `${t("receipt_receipt")}: ${o.receiptNo ? `R-${String(o.receiptNo).padStart(6, "0")}` : t("receipt_pending")}`);
-  if (o.number) l.push(`${t("receipt_order")}: #${o.number}`);
-  l.push(`${eat(o.closedAt ?? o.createdAt)} EAT`, o.type === "dine_in" ? `${t("receipt_table")}: ${table ?? "-"}` : t(o.type === "takeaway" ? "takeaway" : "counter_sale"));
-  if (o.customerName) l.push(`${t("receipt_customer")}: ${o.customerName}`);
-  if (staff) l.push(`${t("receipt_served_by")}: ${staff}`);
-  l.push(RULE);
-  for (const i of active(o)) {
-    l.push(i.name, cols(`  ${i.qty} x ${i.unitPrice.toLocaleString("en-US")}`, formatTzs(i.unitPrice * i.qty)));
-    if (i.note) l.push(`  ${t("note_label")}: ${i.note}`);
+/** A line with an amount. `detail` is what stands behind the label in brackets: the reason of a discount, the reference of a payment. */
+export interface ReceiptRow { label: string; detail?: string; amount: string }
+/** What a receipt says, in the order it says it. Drawn as paper (components/receipt-paper.tsx) and as text to share (`receiptText`). */
+export interface ReceiptModel {
+  name: string; about: string[]; ids: string[];
+  title: string; order?: string; place?: string; date: string; people: string[];
+  head: { qty: string; item: string; amount: string };
+  items: { qty: string; name: string; unit?: string; note?: string; amount: string }[];
+  sums: ReceiptRow[]; total: ReceiptRow; vat?: ReceiptRow; payments: ReceiptRow[]; due?: ReceiptRow;
+  paid?: string; footer: string[]; notice: string;
+}
+type Seller = Pick<Business, "name" | "tin" | "vrn" | "address" | "phone" | "receiptFooter" | "vatRatePercent" | "paymentMethods" | "payMethods">;
+type Sold = Pick<Order, "number" | "type" | "status" | "customerName" | "subtotal" | "discount" | "discountReason" | "total" | "vat" | "vatRatePercent" | "paid" | "updatedAt" | "closedAt" | "receiptNo">
+  & { items: Pick<Order["items"][number], "name" | "qty" | "unitPrice" | "note" | "voided">[]; payments: Pick<Order["payments"][number], "method" | "amount" | "reference">[] };
+
+const given = (text?: string) => text?.trim() || undefined, all = (...l: (string | undefined)[]) => l.filter((x): x is string => !!x);
+/** The one place that decides what is on the receipt. The Android app builds the same in Receipt.kt: keep them in step. */
+export function receiptModel(b: Seller, o: Sold, table: string | undefined, staff: string | undefined, t: T): ReceiptModel {
+  const paid = o.status === "paid", rate = o.vatRatePercent ?? b.vatRatePercent;   // the rate it was sold at
+  const upper = (key: string) => t(key).toUpperCase(), word = t("receipt_table"), at = o.closedAt ?? o.updatedAt, [y, m, d] = eat(at).slice(0, 10).split("-").map(Number);
+  const number = o.receiptNo ? `R-${String(o.receiptNo).padStart(6, "0")}` : `(${t("receipt_pending")})`;   // paid offline: the server gives the number later
+  return {
+    name: b.name.toUpperCase(), about: all(given(b.address), given(b.phone) && `${t("receipt_tel")} ${b.phone}`),
+    ids: all(given(b.tin) && `${t("receipt_tin")} ${b.tin}`, given(b.vrn) && `${t("receipt_vrn")} ${b.vrn}`),
+    title: paid ? `${upper("receipt_receipt")} ${number}` : upper("receipt_bill"), order: o.number ? `${t("receipt_order")} #${o.number}` : undefined,
+    place: o.type !== "dine_in" ? t(o.type === "takeaway" ? "takeaway" : "counter_sale") : table && (table.toLowerCase().startsWith(word.toLowerCase()) ? table : `${word} ${table}`),
+    date: `${d} ${t("receipt_months").split(" ")[m - 1]} ${y} ${eat(at).slice(11)}`,
+    people: all(given(o.customerName) && `${t("receipt_customer")}: ${o.customerName}`, given(staff) && `${t("receipt_served_by")} ${staff}`),
+    head: { qty: upper("receipt_qty"), item: upper("receipt_item"), amount: upper("pay_amount") },
+    items: o.items.filter((i) => !i.voided).map((i) => ({
+      qty: String(i.qty), name: i.name, unit: i.qty > 1 ? `@ ${num(i.unitPrice)}` : undefined, note: given(i.note) ? `${t("note_label")}: ${i.note}` : undefined, amount: num(i.unitPrice * i.qty),
+    })),
+    sums: o.discount > 0 ? [{ label: t("subtotal"), amount: num(o.subtotal) }, { label: t("discount"), detail: given(o.discountReason), amount: num(-o.discount) }] : [],
+    total: { label: upper("total"), amount: formatTzs(o.total) }, vat: rate > 0 ? { label: t("receipt_vat", rate), amount: num(o.vat) } : undefined,
+    payments: [
+      ...o.payments.map((p) => ({ label: methodName(b, p.method, (x) => t(`method_${x}`)), detail: given(p.reference) ? t("receipt_ref", p.reference!) : undefined, amount: num(p.amount) })),
+      ...(changeOf(o) ? [{ label: t("receipt_change"), amount: num(changeOf(o)) }] : []),
+    ],
+    due: !paid && balanceOf(o) ? { label: t("receipt_balance"), amount: formatTzs(balanceOf(o)) } : undefined,
+    paid: paid ? upper("receipt_paid") : undefined, footer: given(b.receiptFooter)?.split(/\r?\n/) ?? [], notice: t("receipt_not_fiscal"),
+  };
+}
+
+/** Breaks at spaces where possible; the next lines keep the indent of the first. */
+const wrap = (text: string, width = WIDTH) => text.split("\n").flatMap((one) => {
+  const indent = /^ */.exec(one)![0].slice(0, width >> 1), out: string[] = [];
+  let rest = one.trimEnd();
+  while (rest.length > width) {
+    const space = rest.lastIndexOf(" ", width), cut = space > indent.length ? space : width;
+    out.push(rest.slice(0, cut).trimEnd()); rest = indent + rest.slice(cut).trimStart();
   }
-  l.push(RULE);
-  if (o.discount > 0) l.push(cols(t("subtotal"), formatTzs(o.subtotal)), cols(t("discount") + (o.discountReason ? ` (${o.discountReason})` : ""), minus(o.discount)));
-  l.push(cols(t("total"), formatTzs(o.total)));
-  if (rate > 0) l.push(cols(t("vat_incl", rate), formatTzs(o.vat)));
-  l.push(RULE);
-  for (const p of o.payments) l.push(cols(methodName(b, p.method, (x) => t(`method_${x}`)) + (p.reference ? ` (${p.reference})` : ""), formatTzs(p.amount)));
-  if (o.paid > 0) l.push(cols(t("receipt_paid"), formatTzs(o.paid)));
-  if (changeOf(o)) l.push(cols(t("receipt_change"), formatTzs(changeOf(o))));
-  if (balanceOf(o)) l.push(cols(t("receipt_balance"), formatTzs(balanceOf(o))));
-  l.push(RULE);
-  if (b.receiptFooter) l.push(b.receiptFooter);
-  l.push(`** ${t("receipt_not_fiscal")} **`);
-  return l.join("\n");
+  return [...out, rest];
+});
+
+/** The receipt as plain text, 32 characters wide, to share. Line for line what the Android app shares and prints on 58 mm. */
+export function receiptText(r: ReceiptModel): string {
+  const q = Math.max(...[r.head, ...r.items].map((i) => i.qty.length)), a = Math.max(...[r.head, ...r.items].map((i) => i.amount.length)), indent = " ".repeat(q + 1);
+  const item = (qty: string, name: string, amount: string) => wrap(name, WIDTH - q - a - 2).map((l, i) => (i ? indent + l : qty.padEnd(q + 1) + l.padEnd(WIDTH - q - 1 - a) + amount.padStart(a)));
+  const pair = (left = "", right = "") => (left && right && left.length + right.length + 2 <= WIDTH ? [left + right.padStart(WIDTH - left.length)] : [left, right].filter(Boolean).flatMap((x) => wrap(x)));
+  const row = ({ label, detail, amount }: ReceiptRow) => {
+    const room = WIDTH - amount.length - 1, put = (text: string) => wrap(text, room).map((l, i) => (i ? l : l + amount.padStart(WIDTH - l.length))), all = detail ? `${label} (${detail})` : label;
+    return !detail || all.length <= room ? put(all) : [...put(label), ...wrap(`  (${detail})`)];
+  };
+  const ids = r.ids.join("  ");
+  return [
+    r.name, ...r.about, ...(ids.length <= WIDTH ? [ids] : r.ids), RULE,
+    ...pair(r.title, r.order), ...pair(r.place, r.date), ...r.people, RULE,
+    ...item(r.head.qty, r.head.item, r.head.amount),
+    ...r.items.flatMap((i) => [...item(i.qty.padStart(Math.ceil(q / 2)), i.name, i.amount), ...[i.unit, i.note].flatMap((x) => (x ? wrap(x, WIDTH - q - 1).map((l) => indent + l) : []))]), RULE,
+    ...[...r.sums, r.total, ...(r.vat ? [r.vat] : [])].flatMap(row), RULE,
+    ...(r.payments.length || r.due ? [...[...r.payments, ...(r.due ? [r.due] : [])].flatMap(row), RULE] : []),
+    ...(r.paid ? [r.paid] : []), ...r.footer, r.notice,
+  ].filter(Boolean).flatMap((l) => wrap(l)).join("\n");
 }
 
 /** What an earlier slip said: line id -> quantity and note, or GONE once its cancellation was printed. */

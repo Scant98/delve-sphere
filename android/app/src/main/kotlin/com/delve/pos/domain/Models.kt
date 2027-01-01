@@ -95,6 +95,13 @@ data class Business(
 }
 
 @Serializable data class Staff(val id: String, val name: String, val username: String, val role: Role, val active: Boolean = true)
+/** One box of the sign-in page on a shared device: a waiter, a cashier or someone in the kitchen. */
+@Serializable data class Mate(val name: String, val username: String, val role: Role)
+/** Who signs in on this device: kept when somebody of [businessId] signs in, and not wiped by sign-out. [server] is where that business lives. */
+@Serializable data class KeptTeam(val businessId: String, val code: String, val name: String, val server: String, val people: List<Mate> = emptyList()) {
+    /** With the people the server [sent]. An older server sends none (null): then the names kept in [old] stay, if they are of this business. */
+    fun with(sent: List<Mate>?, old: KeptTeam?): KeptTeam = copy(people = sent ?: old?.takeIf { it.businessId == businessId && it.server == server }?.people.orEmpty())
+}
 @Serializable data class Category(val id: String, val name: String, val sort: Int = 0)
 @Serializable data class Product(
     val id: String, val categoryId: String, val name: String, val price: Long,
@@ -129,6 +136,8 @@ data class Order(
     /** Order-level discount, 0 ≤ discount ≤ subtotal; `total = subtotal - discount`. Absent on older servers = 0. */
     val discount: Long = 0, val discountReason: String? = null,
     val total: Long = 0, val vat: Long = 0, val paid: Long = 0,
+    /** The rate [vat] was worked out with; it stays when the business changes its rate later. Null on orders saved by an older app. */
+    val vatRatePercent: Int? = null,
     val createdAt: Long = 0, val updatedAt: Long = 0, val closedAt: Long? = null,
     val receiptNo: Int? = null, val voidReason: String? = null,
 )
@@ -138,6 +147,10 @@ data class Snapshot(
     val seq: Long, val serverTime: Long = 0, val business: Business, val staff: List<Staff> = emptyList(),
     val categories: List<Category> = emptyList(), val products: List<Product> = emptyList(),
     val tables: List<Table> = emptyList(), val orders: List<Order> = emptyList(),
+    /** The boxes of the sign-in page. Null on older servers. */
+    val team: List<Mate>? = null,
+    /** Waiters who wait for the cashier to confirm their shift. */
+    val waiting: List<ShiftAsk> = emptyList(),
 )
 
 /** `type` is "<entity>.upserted" | "<entity>.deleted"; `data` is the entity (null for deleted). */

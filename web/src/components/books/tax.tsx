@@ -1,18 +1,16 @@
 "use client";
 import Link from "next/link";
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import type { TaxView as TaxData } from "@/lib/books";
 import { formatTzs } from "@/lib/money";
 import { useApi } from "../use-api";
+import { LINK_QUIET, TEXT_LINK } from "../office-bits";
 import { Badge, Button, Card, cx, ErrorState, Field, Loading, Modal, Notice, PageHeader, Select } from "../ui";
-import { BooksGate, DateField, fmtDay, fmtMonth, FormShell, MoneyInput, num, parseMoney, useSubmit } from "./bits";
+import { BooksGate, DateField, fmtDay, fmtMonth, FormShell, Head, MoneyInput, num, parseMoney, Row, useSubmit } from "./bits";
 import { addMonth, MonthSelect, UndoEntry, type Info } from "./month-end";
 
-const Row = ({ label, value, strong }: { label: ReactNode; value: number; strong?: boolean }) => (
-  <div className={cx("flex items-baseline justify-between gap-4 py-2 text-sm", strong && "font-semibold")}><dt>{label}</dt><dd className="tnum whitespace-nowrap">{num(value)}</dd></div>
-);
-const link = "font-medium text-teal-hi underline underline-offset-4";
-const PayInMoney = () => <Link href="/money" className="inline-flex min-h-11 items-center rounded-xl border border-line bg-raised px-4 text-sm hover:border-teal">Record a payment in Money</Link>;
+const PayInMoney = () => <Link href="/money" className={LINK_QUIET}>Record a payment in Money</Link>;
+const LIST = "max-w-xl divide-y divide-line *:py-2.5";
 
 export function TaxView() {
   return <BooksGate>{(info) => <Tax info={info} />}</BooksGate>;
@@ -47,16 +45,13 @@ function Vat({ info, t, loading, reload }: { info: Info; t: TaxData; loading: bo
     : "There is nothing to declare, or another return has to be declared first.";
   return (
     <Card className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-lg font-semibold">VAT for {name}</h2>
-        {v.declared ? <Badge tone="teal">Declared</Badge> : v.rate > 0 ? <Badge tone="warn">Not declared</Badge> : <Badge>VAT off</Badge>}
-      </div>
+      <Head title={`VAT for ${name}`}>{v.declared ? <Badge tone="teal">Declared</Badge> : v.rate > 0 ? <Badge tone="warn">Not declared</Badge> : <Badge>VAT off</Badge>}</Head>
       {v.rate > 0 && !v.vrn && <Notice>VAT is charged at {v.rate}% but there is no VRN on record. Only a registered business may charge VAT. <Link href="/settings" className="underline">Add the VRN in Settings</Link>.</Notice>}
-      <dl className="max-w-xl divide-y divide-line">
-        <Row label="Sales, before VAT" value={v.salesNet} />
-        <Row label={v.rate > 0 ? `VAT charged on sales (${v.rate}%)` : "VAT charged on sales"} value={v.outputVat} />
-        <Row label="Less VAT reclaimed on purchases" value={-v.inputVat} />
-        <Row label={credit ? "Credit carried forward" : "VAT due for the month"} value={Math.abs(v.due)} strong />
+      <dl className={LIST}>
+        <Row label="Sales, before VAT">{num(v.salesNet)}</Row>
+        <Row label={v.rate > 0 ? `VAT charged on sales (${v.rate}%)` : "VAT charged on sales"}>{num(v.outputVat)}</Row>
+        <Row label="Less VAT reclaimed on purchases">{num(-v.inputVat)}</Row>
+        <Row strong label={credit ? "Credit carried forward" : "VAT due for the month"}>{num(Math.abs(v.due))}</Row>
       </dl>
       {credit && <p className="text-sm text-signal">More VAT was paid on purchases than charged on sales. The credit is set against what is owed next.</p>}
       {s.error && <Notice tone="crit">{s.error}</Notice>}
@@ -71,8 +66,8 @@ function Vat({ info, t, loading, reload }: { info: Info; t: TaxData; loading: bo
           <Button variant="primary" busy={s.busy} disabled={loading} onClick={() => s.submit("/books/vat", { id: s.id, month: t.month })}>Declare VAT for {name}</Button>
         </div>
       ) : (v.rate > 0 || v.due !== 0) && <p className="text-sm text-signal">{waiting}</p>}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-3">
-        <p className="text-sm">{v.owed < 0 ? "In credit with the TRA" : "VAT owed to the TRA now"}: <strong className="tnum">{formatTzs(Math.abs(v.owed))}</strong></p>
+      <div className="flex min-h-14 flex-wrap items-center justify-between gap-3 border-t border-line pt-3">
+        <p className="text-sm text-signal">{v.owed < 0 ? "In credit with the TRA" : "VAT owed to the TRA now"}: <strong className="tnum whitespace-nowrap text-mist">{formatTzs(Math.abs(v.owed))}</strong></p>
         {v.owed > 0 && <PayInMoney />}
       </div>
       {undo && v.declaredEntryId && <UndoEntry entryId={v.declaredEntryId} title={`Undo the VAT return for ${name}`} onClose={() => setUndo(false)} onDone={() => { setUndo(false); reload(); }}
@@ -86,10 +81,10 @@ function Threshold({ info, t }: { info: Info; t: TaxData }) {
   const pct = Math.min(100, Math.floor((t.turnover12m / t.vatThreshold) * 100));
   return (
     <Card className="space-y-3">
-      <h2 className="text-lg font-semibold">VAT registration</h2>
-      <div className="max-w-xl space-y-1">
-        <div className="flex flex-wrap justify-between gap-x-4 text-sm"><span>Sales over twelve months</span><span className="tnum">{formatTzs(t.turnover12m)} of {formatTzs(t.vatThreshold)}</span></div>
-        <div className="h-2 overflow-hidden rounded-full bg-line" role="presentation"><div className={cx("h-full rounded-full", over && !registered ? "bg-crit" : "bg-teal")} style={{ width: `${pct}%` }} /></div>
+      <h2 className="text-lg font-medium">VAT registration</h2>
+      <div className="max-w-xl space-y-2">
+        <div className="flex flex-wrap justify-between gap-x-4 text-sm"><span className="text-signal">Sales over twelve months</span><span className="tnum font-medium">{formatTzs(t.turnover12m)} of {formatTzs(t.vatThreshold)}</span></div>
+        <div className="h-2 overflow-hidden rounded-full bg-raised" role="presentation"><div className={cx("h-full rounded-full", over && !registered ? "bg-crit" : "bg-teal")} style={{ width: `${pct}%` }} /></div>
       </div>
       {over && !registered
         ? <Notice tone="crit">Sales over twelve months are above the registration limit and VAT is off. Registration is compulsory above it: speak to the TRA or your accountant, then set the VAT rate and VRN in <Link href="/settings" className="underline">Settings</Link>.</Notice>
@@ -104,20 +99,17 @@ function Income({ info, t, reload }: { info: Info; t: TaxData; reload: () => voi
   const [open, setOpen] = useState(false);
   return (
     <Card className="space-y-3">
-      <div>
-        <h2 className="text-lg font-semibold">Income tax</h2>
-        <p className="text-sm text-signal">This financial year, {fmtDay(i.from)} to {fmtDay(i.to)}</p>
-      </div>
-      <Notice tone="teal">An estimate from the profit in the books. Tax adjustments such as capital allowances, disallowed costs and losses brought forward are the accountant&apos;s. This is not a TRA filing.</Notice>
-      <dl className="max-w-xl divide-y divide-line">
-        <Row label="Profit before tax, so far" value={i.profitBeforeTax} />
-        <Row label={`Estimated tax at ${i.ratePercent}%`} value={i.estimate} strong />
-        <Row label="Set aside in the books" value={i.provided} />
-        <Row label={i.toProvide < 0 ? "Set aside too much by" : "Still to set aside"} value={Math.abs(i.toProvide)} strong />
-        <Row label="Paid to the TRA this year" value={i.paid} />
-        <Row label={i.owed < 0 ? "Paid ahead" : "Owed to the TRA now"} value={Math.abs(i.owed)} strong />
+      <Head title="Income tax" sub={`This financial year, ${fmtDay(i.from)} to ${fmtDay(i.to)}`} />
+      <p className="max-w-3xl text-sm text-signal">An estimate from the profit in the books. Tax adjustments such as capital allowances, disallowed costs and losses brought forward are the accountant&apos;s. This is not a TRA filing.</p>
+      <dl className={LIST}>
+        <Row label="Profit before tax, so far">{num(i.profitBeforeTax)}</Row>
+        <Row strong label={`Estimated tax at ${i.ratePercent}%`}>{num(i.estimate)}</Row>
+        <Row label="Set aside in the books">{num(i.provided)}</Row>
+        <Row strong label={i.toProvide < 0 ? "Set aside too much by" : "Still to set aside"}>{num(Math.abs(i.toProvide))}</Row>
+        <Row label="Paid to the TRA this year">{num(i.paid)}</Row>
+        <Row strong label={i.owed < 0 ? "Paid ahead" : "Owed to the TRA now"}>{num(Math.abs(i.owed))}</Row>
       </dl>
-      <p className="text-xs text-signal">The rate is set in <Link href="/books" className={link}>Accounts &amp; set-up</Link>.</p>
+      <p className="text-sm text-signal">The rate is set in <Link href="/books" className={TEXT_LINK}>Accounts &amp; set-up</Link>.</p>
       <div className="flex flex-wrap gap-2">
         <Button variant={i.toProvide !== 0 ? "primary" : "secondary"} onClick={() => setOpen(true)}>{i.toProvide < 0 ? `Reduce by ${formatTzs(-i.toProvide)}` : i.toProvide > 0 ? `Provide ${formatTzs(i.toProvide)}` : "Change what is set aside"}</Button>
         {i.owed > 0 && <PayInMoney />}

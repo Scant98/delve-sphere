@@ -4,15 +4,16 @@ import type { ItemStatus, Order, OrderItem } from "@/lib/types";
 import { api, errMsg, fmtAge } from "@/lib/client";
 import { onBoard } from "@/lib/pos/ops";
 import { useNewTicketAlert } from "./kitchen-sound";
-import { orderTableName, useNow, useStore } from "./store";
-import { Button, cx, Empty, Loading, Notice, PageHeader } from "./ui";
+import { Status } from "./office-bits";
 import { TYPE_LABEL } from "./order-bits";
+import { orderTableName, useNow, useStore } from "./store";
+import { Button, Empty, Loading, Notice, PageHeader } from "./ui";
 
 type Col = "new" | "preparing" | "ready";
-const COLS: { id: Col; title: string; next: ItemStatus; action: string; head: string }[] = [
-  { id: "new", title: "New", next: "preparing", action: "Start", head: "text-warn" },
-  { id: "preparing", title: "Preparing", next: "ready", action: "Ready", head: "text-teal-hi" },
-  { id: "ready", title: "Ready", next: "served", action: "Served", head: "text-mist" },
+const COLS: { id: Col; title: string; next: ItemStatus; action: string }[] = [
+  { id: "new", title: "New", next: "preparing", action: "Start" },
+  { id: "preparing", title: "Preparing", next: "ready", action: "Ready" },
+  { id: "ready", title: "Ready", next: "served", action: "Served" },
 ];
 
 interface Ticket { order: Order; items: OrderItem[]; since: number }
@@ -51,53 +52,48 @@ export function KitchenView() {
   if (s.business && s.business.kitchenScreen === false) return (
     <>
       <PageHeader title="Kitchen" sub="" />
-      <p className="text-signal">The kitchen screen is off. The kitchen rings the bell and the waiter marks food served. The owner can change this in Settings.</p>
+      <Empty>The kitchen screen is off. The kitchen rings the bell and the waiter marks food served. The owner can change this in Settings.</Empty>
     </>
   );
   return (
     <>
       <PageHeader title="Kitchen" sub="Items sent to the kitchen, oldest first" actions={
-        <Button small onClick={alert.toggle} aria-pressed={alert.sound} title="Play a sound when a new ticket arrives">{alert.sound ? "Sound on" : "Sound off"}</Button>
+        <Button onClick={alert.toggle} aria-pressed={alert.sound} title="Play a sound when a new ticket arrives">{alert.sound ? "Sound on" : "Sound off"}</Button>
       } />
       {err && <div className="mb-4"><Notice tone="crit">{err}</Notice></div>}
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div className="grid items-start gap-x-4 gap-y-8 *:min-w-0 lg:grid-cols-3">
         {COLS.map((c) => {
           const ts = tickets(c.id);
           return (
-            <section key={c.id} aria-labelledby={`col-${c.id}`} className="rounded-2xl bg-surface/60 p-3">
-              <h2 id={`col-${c.id}`} className={cx("mb-3 flex items-center justify-between px-1 text-lg font-semibold", c.head)}>
-                {c.title}
-                <span className="rounded-full bg-raised px-2.5 py-0.5 text-sm text-signal">{ts.reduce((n, t) => n + t.items.length, 0)}</span>
-              </h2>
+            <section key={c.id} aria-labelledby={`col-${c.id}`}>
+              <h2 id={`col-${c.id}`} className="mb-3 text-lg font-medium">{c.title} <span className="tnum ml-1 text-base font-normal text-signal">{ts.reduce((n, t) => n + t.items.length, 0)}</span></h2>
               {ts.length === 0 ? (
                 <Empty>Nothing here</Empty>
               ) : (
                 <ul className="space-y-3">
                   {ts.map((t) => {
-                    const age = now - t.since;
-                    const late = c.id !== "ready" && age > 20 * 60_000;
-                    const table = orderTableName(s.tables, t.order);
+                    const age = now - t.since, waiting = c.id !== "ready";
                     return (
-                      <li key={t.order.id} className={cx("rounded-2xl border bg-surface p-3", late ? "border-crit/60" : "border-line")}>
-                        <div className="mb-2 flex items-center justify-between gap-2">
-                          <p className="font-semibold">#{t.order.number} · {table ?? TYPE_LABEL[t.order.type]}</p>
-                          <span className={cx("tnum text-sm font-medium", late ? "text-crit" : age > 10 * 60_000 && c.id !== "ready" ? "text-warn" : "text-signal")}>{fmtAge(age)}</span>
+                      <li key={t.order.id} className="card p-4">
+                        <div className="flex items-baseline justify-between gap-3">
+                          <p className="min-w-0 break-words text-lg font-semibold">{orderTableName(s.tables, t.order) ?? TYPE_LABEL[t.order.type]} <span className="tnum ml-1 text-base font-normal text-signal">#{t.order.number}</span></p>
+                          {waiting && age > 10 * 60_000 ? <Status tone={age > 20 * 60_000 ? "crit" : "warn"}>{fmtAge(age)}</Status> : <span className="tnum text-sm whitespace-nowrap text-signal">{fmtAge(age)}</span>}
                         </div>
-                        <ul className="divide-y divide-line">
+                        <ul className="mt-1 divide-y divide-line">
                           {t.items.map((i) => (
-                            <li key={i.id} className="flex items-center justify-between gap-3 py-2">
-                              <div className="min-w-0">
-                                <p className="font-medium"><span className="tnum text-teal-hi">{i.qty}×</span> {i.name}</p>
-                                {i.note && <p className="text-sm text-warn">{i.note}</p>}
+                            <li key={i.id} className="flex items-center justify-between gap-3 py-2.5">
+                              <div className="min-w-0 break-words">
+                                <p className="font-medium"><span className="tnum text-teal-hi">{i.qty} ×</span> {i.name}</p>
+                                {i.note && <p className="text-sm font-medium text-warn">{i.note}</p>}
                               </div>
-                              <Button small variant={c.id === "ready" ? "secondary" : "primary"} busy={busy.has(i.id)} onClick={() => advance(t.order, [i], c.next)} aria-label={`${c.action}: ${i.qty} ${i.name}, order ${t.order.number}`}>
+                              <Button className="shrink-0" variant={waiting && t.items.length === 1 ? "primary" : "secondary"} busy={busy.has(i.id)} onClick={() => advance(t.order, [i], c.next)} aria-label={`${c.action}: ${i.qty} ${i.name}, order ${t.order.number}`}>
                                 {c.action}
                               </Button>
                             </li>
                           ))}
                         </ul>
                         {t.items.length > 1 && (
-                          <Button small className="mt-2 w-full" onClick={() => advance(t.order, t.items, c.next)} disabled={t.items.some((i) => busy.has(i.id))}>
+                          <Button variant={waiting ? "primary" : "secondary"} className="mt-1 w-full" onClick={() => advance(t.order, t.items, c.next)} disabled={t.items.some((i) => busy.has(i.id))}>
                             {c.action} all
                           </Button>
                         )}

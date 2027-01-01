@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The cashier's sections, the day report and closing a shift (SPEC sections 9 and 15) -->
+    <string name="tab_report">Ripoti</string>
+    <string name="tab_shift">Funga zamu</string>
+    <string name="group_billing">Wameomba bili</string>
+    <string name="group_open">Hawajaomba bado</string>
+    <string name="report_previous">Siku iliyotangulia</string>
+    <string name="report_next">Siku inayofuata</string>
+    <string name="report_sales">Mauzo</string>
+    <string name="report_average">Wastani wa bili</string>
+    <string name="report_open">Bado hazijalipwa</string>
+    <string name="report_cancelled">Zilizofutwa</string>
+    <string name="report_money">Pesa iliyopokelewa</string>
+    <string name="report_money_hint">Chenji iliyorudishwa imeshatolewa kwenye pesa taslimu.</string>
+    <string name="report_unfinished">Pia zimepokelewa kwenye bili ambazo hazijaisha: %1$s</string>
+    <string name="report_items">Bidhaa zilizouzwa</string>
+    <string name="report_staff">Mauzo kwa mtu</string>
+    <string name="report_closes">Zamu zilizofungwa</string>
+    <string name="report_none">Hakuna mauzo siku hii.</string>
+    <string name="needs_internet">Ukurasa huu unahitaji intaneti. Angalia mtandao, kisha ujaribu tena.</string>
+    <string name="shift_since">Tangu %1$s</string>
+    <string name="shift_my_sales">Mauzo yangu</string>
+    <string name="shift_nothing">Hakuna mauzo tangu ulipofunga zamu mara ya mwisho.</string>
+    <string name="shift_waiter_hint">Meza zako zote zikishalipwa, tuma mauzo yako kwa keshia. Keshia akithibitisha, zamu yako imefungwa.</string>
+    <string name="shift_open_title">Maliza hizi kwanza</string>
+    <string name="shift_open_hint">Kila moja ilipwe kwa keshia, au ifutwe na meneja.</string>
+    <string name="action_shift_send">Tuma kwa keshia</string>
+    <string name="shift_waiting">Inasubiri keshia athibitishe</string>
+    <string name="shift_confirmed">%1$s amethibitisha zamu yako saa %2$s.</string>
+    <string name="shift_returned">%1$s amerudisha zamu yako.</string>
+    <string name="shift_unsent">Kuna kazi kwenye kifaa hiki ambayo haijafika kwenye seva. Funga zamu baada ya hapo.</string>
+    <string name="shift_waiters">Wahudumu waliomaliza</string>
+    <string name="shift_waiters_hint">Hakikisha una pesa za bili zao, kisha uthibitishe.</string>
+    <string name="action_shift_confirm">Thibitisha</string>
+    <string name="action_shift_return">Rudisha</string>
+    <string name="shift_return_reason">Kuna tatizo gani?</string>
+    <string name="shift_count_title">Hesabu pesa</string>
+    <string name="shift_count_hint">Hesabu ulichonacho, kisha uandike karibu na hesabu ya mfumo.</string>
+    <string name="shift_float">Pesa taslimu kwenye droo ulipoanza</string>
+    <string name="shift_system">Mfumo unasema</string>
+    <string name="shift_counted">Umehesabu</string>
+    <string name="shift_with_float">%1$s ya mwanzo na %2$s ya mauzo</string>
+    <string name="shift_exact">Sawa</string>
+    <string name="shift_short">Pungufu %1$s</string>
+    <string name="shift_over">Zaidi %1$s</string>
+    <string name="shift_left">Pesa taslimu unayomwachia keshia anayefuata</string>
+    <string name="shift_left_error">Umehesabu pesa taslimu pungufu ya hii.</string>
+    <string name="shift_take_out">Pesa taslimu unayotoa kwenye droo</string>
+    <string name="shift_note">Maelezo, kwa mfano kwa nini pesa imepungua (si lazima)</string>
+    <string name="action_shift_close">Funga zamu yangu</string>
+    <string name="shift_close_text">Hesabu itahifadhiwa na haiwezi kubadilishwa. Keshia anayefuata ataanza na sifuri.</string>
+    <string name="shift_closed">Zamu yako imefungwa</string>
+    <string name="shift_closed_text">Toka sasa, ili mtu anayefuata aingie.</string>
+    <string name="shift_err_changed">Hesabu zimebadilika sasa hivi. Ziangalie tena, kisha ufunge.</string>
+    <string name="shift_err_bills_open">Bado una meza za kumaliza.</string>
+    <string name="shift_err_waiters_waiting">Thibitisha wahudumu kwanza, au uwarudishie.</string>
+    <string name="shift_err_already_answered">Keshia mwingine ameshajibu hii.</string>
+    <string name="shift_err_generic">Haikufanikiwa. Jaribu tena.</string>
+    <plurals name="bills_n">
+        <item quantity="one">Bili %1$d</item>
+        <item quantity="other">Bili %1$d</item>
+    </plurals>
+</resources>

@@ -11,6 +11,7 @@
     <string name="counter_nothing_today">Hakuna mauzo bado leo.</string>
     <string name="counter_select_order">Chagua oda</string>
     <string name="back_to_orders">Rudi kwenye oda</string>
+    <string name="action_open_bill">Fungua bili</string>
     <string name="balance_short">Salio %1$s</string>
     <string name="action_charge">Lipisha %1$s</string>
     <string name="action_pay">Lipa %1$s</string>
@@ -70,20 +71,25 @@
     <string name="summary_generated">Imetolewa</string>
 
     <!-- Receipt (also the shared text) -->
-    <string name="receipt_no_label">Risiti namba %1$s</string>
-    <string name="receipt_pending">inasubiri</string>
+    <string name="receipt_pending">namba inasubiri</string>
     <string name="receipt_receipt">Risiti</string>
+    <string name="receipt_bill">Bili</string>
     <string name="receipt_order">Oda</string>
     <string name="receipt_table">Meza</string>
     <string name="receipt_customer">Mteja</string>
-    <string name="receipt_served_by">Alihudumia</string>
+    <string name="receipt_served_by">Umehudumiwa na</string>
     <string name="receipt_tin">TIN</string>
     <string name="receipt_vrn">VRN</string>
     <string name="receipt_tel">Simu</string>
+    <string name="receipt_months">Jan Feb Mac Apr Mei Jun Jul Ago Sep Okt Nov Des</string>
+    <string name="receipt_qty">Idadi</string>
+    <string name="receipt_item">Bidhaa</string>
+    <string name="receipt_vat">VAT %1$d%% imejumuishwa</string>
+    <string name="receipt_ref">muamala %1$s</string>
     <string name="receipt_paid">Imelipwa</string>
     <string name="receipt_change">Chenji</string>
-    <string name="receipt_balance">Salio linalodaiwa</string>
-    <string name="receipt_not_fiscal">Si risiti ya kodi ya TRA</string>
+    <string name="receipt_balance">Kiasi cha kulipa</string>
+    <string name="receipt_not_fiscal">Risiti ya ndani, si risiti ya kodi ya TRA</string>
     <string name="receipt_share_subject">Risiti - %1$s</string>
     <string name="action_share_receipt">Tuma risiti</string>
     <string name="action_add_item">Ongeza bidhaa</string>

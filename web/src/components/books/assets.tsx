@@ -4,8 +4,9 @@ import { useState } from "react";
 import type { Asset, AssetsView as AssetsData } from "@/lib/books";
 import { formatTzs } from "@/lib/money";
 import { useApi } from "../use-api";
-import { Badge, Button, Card, Confirm, cx, Empty, ErrorState, Field, Input, Loading, Modal, Notice, PageHeader, Select } from "../ui";
-import { BooksGate, DateField, fmtDay, fmtMonth, FormShell, MoneyInput, num, parseMoney, Stat, Table, Td, Th, useSubmit } from "./bits";
+import { Amount, Figures, Status, TEXT_LINK } from "../office-bits";
+import { Button, Card, Confirm, cx, Empty, ErrorState, Field, Input, Loading, Modal, Notice, PageHeader, Select } from "../ui";
+import { Act, BooksGate, DateField, fmtDay, fmtMonth, FormShell, Head, MoneyInput, num, parseMoney, Row, Sub, Table, Td, Th, useSubmit } from "./bits";
 import { MonthSelect, type Info } from "./month-end";
 
 const LIVES = [[36, "3 years: computers, small equipment"], [48, "4 years: kitchen equipment"], [60, "5 years: machinery, vehicles"], [96, "8 years: furniture and fittings"], [120, "10 years: shop fit-out"]] as const;
@@ -36,7 +37,7 @@ function Assets({ info, reloadBooks }: { info: Info; reloadBooks: () => void }) 
     <>
       <PageHeader title="Assets" sub="Things the business keeps and uses for more than a year. Amounts in TZS." actions={<Button variant="primary" onClick={() => setAdding(true)}>Add asset</Button>} />
       <div className={cx("space-y-5", loading && "opacity-60")} aria-busy={loading}>
-        <div className="grid gap-3 sm:grid-cols-3"><Stat label="Cost" value={formatTzs(r.cost)} /><Stat label="Depreciation to date" value={formatTzs(r.depreciation)} /><Stat label="Worth now (net book value)" value={formatTzs(r.netBookValue)} /></div>
+        <Figures items={[{ label: "Cost", value: <Amount n={r.cost} /> }, { label: "Depreciation to date", value: <Amount n={r.depreciation} /> }, { label: "Worth now (net book value)", value: <Amount n={r.netBookValue} /> }]} />
 
         {off.length > 0 && (
           <Notice>
@@ -47,23 +48,23 @@ function Assets({ info, reloadBooks }: { info: Info; reloadBooks: () => void }) 
         )}
 
         <Card>
-          <h2 className="mb-2 text-lg font-semibold">Register</h2>
+          <Head title="Register" />
           {assets.length === 0 ? <Empty>Nothing here yet. Add the fridges, ovens, furniture and vehicles the business owns.</Empty> : (
-            <Table caption="Asset register" head={<><Th>Asset</Th><Th>Bought</Th><Th right>Cost</Th><Th right>Depreciation</Th><Th right>Worth now</Th><Th right>A month</Th><Th><span className="sr-only">Actions</span></Th></>}>
+            <Table caption="Asset register" head={<><Th>Asset</Th><Th wide>Bought</Th><Th right wide>Cost</Th><Th right wide>Depreciation</Th><Th right>Worth now</Th><Th right wide>A month</Th><Th><span className="sr-only">Actions</span></Th></>}>
               {assets.map((a) => (
                 <tr key={a.id} className={a.disposedOn ? "text-signal" : undefined}>
-                  <Td className="min-w-44"><span className="font-medium">{a.name}</span><span className="block text-xs text-signal">{cls(a.className)} · {life(a.months)}</span></Td>
-                  <Td className="whitespace-nowrap">{fmtDay(a.boughtOn)}</Td>
-                  <Td right>{num(a.cost)}</Td><Td right>{num(a.depreciation)}</Td><Td right strong>{num(a.netBookValue)}</Td><Td right>{a.disposedOn ? "–" : num(a.monthlyCharge)}</Td>
-                  <Td right>{a.disposedOn
-                    ? <><Badge>{a.proceeds ? "Sold" : "Disposed"}</Badge><span className="block text-xs">{fmtDay(a.disposedOn)}{a.proceeds ? `, for ${num(a.proceeds)}` : ""}</span></>
-                    : <Button small variant="ghost" aria-label={`Sell or dispose of ${a.name}`} onClick={() => setSell(a)}>Sell or dispose</Button>}
-                    {!a.entryId && !a.disposedOn && a.depreciation === a.openingDepreciation && <Button small variant="ghost" aria-label={`Remove ${a.name} from the register`} onClick={() => setRemove(a)}>Remove</Button>}</Td>
+                  <Td><span className="font-medium">{a.name}</span><Sub>{cls(a.className)} · {life(a.months)}</Sub><Sub narrow>Bought {fmtDay(a.boughtOn)} for {num(a.cost)}{!a.disposedOn && `, ${num(a.monthlyCharge)} a month`}. Depreciation {num(a.depreciation)}</Sub></Td>
+                  <Td wide className="whitespace-nowrap">{fmtDay(a.boughtOn)}</Td>
+                  <Td right wide>{num(a.cost)}</Td><Td right wide>{num(a.depreciation)}</Td><Td right strong>{num(a.netBookValue)}</Td><Td right wide>{a.disposedOn ? "–" : num(a.monthlyCharge)}</Td>
+                  <Act>{a.disposedOn
+                    ? <span className="pr-3 text-right"><Status tone="neutral">{a.proceeds ? "Sold" : "Disposed"}</Status><Sub>{fmtDay(a.disposedOn)}{a.proceeds ? `, for ${num(a.proceeds)}` : ""}</Sub></span>
+                    : <Button small variant="ghost" className="max-sm:max-w-24 max-sm:whitespace-normal" aria-label={`Sell or dispose of ${a.name}`} onClick={() => setSell(a)}>Sell or dispose</Button>}
+                    {!a.entryId && !a.disposedOn && a.depreciation === a.openingDepreciation && <Button small variant="ghost" aria-label={`Remove ${a.name} from the register`} onClick={() => setRemove(a)}>Remove</Button>}</Act>
                 </tr>
               ))}
             </Table>
           )}
-          <p className="mt-3 text-sm text-signal">Entered something wrongly? Purchases, sales and charges are undone from the <Link href="/journal" className="font-medium text-teal-hi underline underline-offset-4">Journal</Link>.</p>
+          <p className="mt-4 text-sm text-signal">Entered something wrongly? Purchases, sales and charges are undone from the <Link href="/journal" className={TEXT_LINK}>Journal</Link>.</p>
         </Card>
 
         <Depreciation info={info} data={data} month={month} setMonth={setMonth} loading={loading} onDone={done} />
@@ -86,10 +87,9 @@ function Depreciation({ info, data, month, setMonth, loading, onDone }: { info: 
   const closed = !!info.closedThrough && month <= info.closedThrough;
   return (
     <Card className="space-y-3">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="max-w-xl"><h2 className="text-lg font-semibold">Monthly depreciation</h2><p className="text-sm text-signal">Each asset&apos;s cost is spread evenly over its life, a full month from the month it was bought. Charge it once a month, in order.</p></div>
+      <Head title="Monthly depreciation" sub="Each asset's cost is spread evenly over its life, a full month from the month it was bought. Charge it once a month, in order.">
         <MonthSelect info={info} value={month} onChange={(m) => { s.setError(null); setMonth(m); }} />
-      </div>
+      </Head>
       {s.error && <Notice tone="crit">{s.error}</Notice>}
       {data.month !== month ? <Loading /> : data.due.length === 0 ? (
         <Empty>{data.charged > 0 ? `${fmtMonth(month)} is charged: ${formatTzs(data.charged)}.` : `Nothing to charge for ${fmtMonth(month)}.`}</Empty>
@@ -98,7 +98,7 @@ function Depreciation({ info, data, month, setMonth, loading, onDone }: { info: 
           {data.charged > 0 && <p className="text-sm text-signal">{formatTzs(data.charged)} is already charged for this month. Still to charge:</p>}
           <Table caption={`Depreciation to charge for ${fmtMonth(month)}`} head={<><Th>Asset</Th><Th right>Charge</Th></>}>
             {data.due.map((d) => <tr key={d.assetId}><Td>{d.name}</Td><Td right>{num(d.amount)}</Td></tr>)}
-            <tr><Td strong>Total</Td><Td right strong>{num(data.dueTotal)}</Td></tr>
+            <tr className="bg-raised"><Td strong>Total</Td><Td right strong>{num(data.dueTotal)}</Td></tr>
           </Table>
           {closed ? <p className="text-sm text-signal">{fmtMonth(month)} is closed, so nothing more can be charged to it.</p>
             : <Button variant="primary" busy={s.busy} disabled={!ready} onClick={() => s.submit("/books/depreciation", { id: s.id, month })}>Charge {formatTzs(data.dueTotal)} for {fmtMonth(month)}</Button>}
@@ -157,13 +157,13 @@ function Dispose({ info, asset, onClose, onDone }: { info: Info; asset: Asset; o
     <Modal title={`Sell or dispose of ${asset.name}`} onClose={onClose} sticky={s.busy}>
       <FormShell action={proceeds ? "Record sale" : "Record disposal"} busy={s.busy} error={s.error} onCancel={onClose}
         onSubmit={() => s.submit(`/books/assets/${asset.id}/dispose`, { id: s.id, date, proceeds, ...(proceeds ? { account } : {}) })}>
-        <p className="text-sm text-signal">Nothing is depreciated in the month something goes, and earlier months must be charged first. If that month is already charged, undo the charge from the <Link href="/journal" className="text-teal-hi underline underline-offset-4">Journal</Link>.</p>
+        <p className="text-sm text-signal">Nothing is depreciated in the month something goes, and earlier months must be charged first. If that month is already charged, undo the charge from the <Link href="/journal" className={TEXT_LINK}>Journal</Link>.</p>
         <DateField value={date} onChange={setDate} min={asset.boughtOn > info.from ? asset.boughtOn : info.from} max={info.today} />
         <Field label="Money received (TZS)" hint="Leave blank if it was thrown away, lost or given away.">{(id, d) => <MoneyInput id={id} aria-describedby={d} value={got} onChange={setGot} placeholder="0" />}</Field>
         {proceeds > 0 && <Field label="Into">{(id) => <Select id={id} value={account} required onChange={(e) => setAccount(e.target.value)}>{accounts.map((a) => <option key={a.code} value={a.code}>{a.name}</option>)}</Select>}</Field>}
-        <dl className="space-y-1 rounded-xl bg-raised px-3 py-2 text-sm" aria-live="polite">
-          <div className="flex justify-between gap-4"><dt className="text-signal">Worth in the books now</dt><dd className="tnum">{formatTzs(asset.netBookValue)}</dd></div>
-          <div className="flex justify-between gap-4 font-semibold"><dt>{gain > 0 ? "Gain" : gain < 0 ? "Loss" : "No gain or loss"}</dt><dd className={cx("tnum", gain < 0 && "text-warn")}>{formatTzs(Math.abs(gain))}</dd></div>
+        <dl className="space-y-1.5 rounded-xl bg-raised p-3.5" aria-live="polite">
+          <Row label="Worth in the books now">{formatTzs(asset.netBookValue)}</Row>
+          <Row strong label={gain > 0 ? "Gain" : gain < 0 ? "Loss" : "No gain or loss"}><span className={gain < 0 ? "text-warn" : undefined}>{formatTzs(Math.abs(gain))}</span></Row>
         </dl>
       </FormShell>
     </Modal>

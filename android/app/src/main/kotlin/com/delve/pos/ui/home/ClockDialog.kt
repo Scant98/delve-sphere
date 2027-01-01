@@ -4,13 +4,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -29,7 +27,7 @@ import com.delve.pos.data.api.ApiResult
 import com.delve.pos.domain.AttendanceMe
 import com.delve.pos.domain.Eat
 import com.delve.pos.ui.common.BusyButton
-import com.delve.pos.ui.common.TouchTarget
+import com.delve.pos.ui.common.SecondaryButton
 import kotlinx.coroutines.launch
 
 /** Plain-words message for a failed attendance call (SPEC section 12 error codes). */
@@ -79,12 +77,11 @@ fun ClockDialog(repo: PosRepository, onDismiss: () -> Unit) {
                 when {
                     loading && m == null -> Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
                     m != null && m.linked -> {
-                        m.name?.let { Text(it, style = MaterialTheme.typography.titleMedium) }
+                        m.name?.let { Text(it, style = MaterialTheme.typography.bodyLarge) }
                         val open = m.open
                         Text(
                             if (open != null) stringResource(R.string.clock_in_since, Eat.clock(open.inAt)) else stringResource(R.string.clock_out_now),
-                            style = MaterialTheme.typography.headlineSmall,
-                            color = if (open != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                            style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onSurface,
                         )
                     }
                 }
@@ -121,7 +118,7 @@ fun ClockDialog(repo: PosRepository, onDismiss: () -> Unit) {
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = TouchTarget)) { Text(stringResource(R.string.action_close)) }
+            SecondaryButton(stringResource(R.string.action_close), onDismiss)
         },
     )
 }

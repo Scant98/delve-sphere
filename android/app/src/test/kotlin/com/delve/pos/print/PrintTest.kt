@@ -36,6 +36,10 @@ class PrintTest {
         val bytes = EscPos.encode(listOf(Line("Hi", bold = true, big = true, center = true)), 48)
         assertArrayEquals(byteArrayOf(0x1B, 0x40, 0x1B, 0x61, 1, 0x1B, 0x45, 1, 0x1D, 0x21, 0x11, 72, 105, 10), bytes.copyOf(14))
         assertArrayEquals(byteArrayOf(0x1D, 0x56, 66, 0), bytes.takeLast(4).toByteArray())
+        assertEquals(1, EscPos.encode(listOf(Line("Hi", tall = true)), 48)[10].toInt()) // double height only, so the whole width counts
+    }
+    @Test fun aSlipQueuedByAnOlderVersionStillPrints() {
+        assertEquals(Line("Table 4", bold = true, big = true, center = true), PosJson.decodeFromString(Line.serializer(), """{"text":"Table 4","bold":true,"big":true,"center":true}"""))
     }
     @Test fun longLinesWrapAtSpacesAndLoseNothing() {
         assertEquals(listOf("one two", "three"), EscPos.wrap("one two three", 8))
@@ -137,7 +141,7 @@ class PrintTest {
     }
     private val texts = object : PrintTexts {
         override val slips = s; override val total = "TOTAL"; override val copy = "COPY"; override val testTitle = "Test"
-        override fun receipt(business: Business, order: Order, table: String?, staff: String?, columns: Int) = "DEMO\nTOTAL   ${order.total}\n---\nbye"
+        override fun receipt(business: Business, order: Order, table: String?, staff: String?, columns: Int) = listOf(Line("DEMO", bold = true, big = true, center = true), Line("TOTAL ${order.total}", bold = true, tall = true))
         override fun title(role: PrintRole, slip: Boolean, order: Order, table: String?) = role.name
         override fun test(role: PrintRole, printer: Printer) = "test"
     }

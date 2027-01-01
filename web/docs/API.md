@@ -49,7 +49,7 @@ curl -s $B/businesses -H "x-provision-key: $PROVISION_KEY" -H 'content-type: app
   -d '{"name":"Mama Lishe","vertical":"restaurant","owner":{"name":"Asha","username":"asha","pin":"123456"},"sampleData":true}'
 #   -> {"business":{"code":"K7M2QX",...},"token":"..."}
 
-# 1. login (PIN 4-8 digits; 5 failures / 15 min per business+user -> 429)
+# 1. login (PIN 4-8 digits; no lockout, after 5 wrong PINs each wrong answer takes 2 s)
 TOKEN=$(curl -s $B/auth/login -H 'content-type: application/json' \
   -d '{"businessCode":"DEMO","username":"waiter1","pin":"444444"}' | jq -r .token)
 AUTH="authorization: Bearer $TOKEN"
@@ -92,6 +92,8 @@ curl -s "$B/events?since=$SEQ&format=json" -H "$AUTH"      # {"events":[...],"se
 - `GET /events` emits `id: <seq>` / `event: change` / `data: <ChangeEvent>`, `retry: 3000`, and a `: ping` comment every 15 s. The cursor is `Last-Event-ID` if present, else `?since=`, else "from now". A stream is closed server-side when its session is logged out/deactivated (checked each heartbeat). Max 20 concurrent streams per user.
 - Events are appended in the same SQLite transaction as the mutation; streams are woken after commit and always *read from the table*, so a missed wake-up can never lose an event. Writes made by another process (CLI) reach streams within ~2 s.
 - Staff records are only streamed to owner/manager (and to the staff member concerned), mirroring `/snapshot`.
+- `POST /auth/login` and `GET /snapshot` also answer `team: [{name, username, role}]`: the active waiters, cashiers and kitchen staff, so a shared device can show a box per person on its sign-in page. Additive: clients that do not know it can ignore it. Changes to it are not streamed; it comes with the next snapshot.
+- `GET /orders/:id/receipt` also returns `type`, `customerName?` and, per line, `note?`.
 - Snapshot `seq` is read in the same read transaction as the data: `snapshot + events(since: seq)` always reproduces the live state.
 
 ## Webhooks
@@ -149,7 +151,7 @@ def verify_delve(secret: str, raw_body: bytes, headers: dict, tolerance_s: int =
 - **Discounts** (`POST /orders/:id/discount {amount, reason?}`): one amount per order, stored as given and clamped to the current `subtotal` whenever items change (voiding items below the discount shrinks it; its reason is dropped when it reaches 0). Re-sending the same amount+reason is a no-op 200. Orders and receipts carry `subtotal`, `discount`, `discountReason?`; `total`, VAT, `overpay`/`paid` checks and reports use the discounted total, and `reports/summary.discounts` is Σ `discount` over the paid orders in range.
 - **VAT** is computed on read from `total` and the business rate; a paid order freezes its rate at payment time, so later rate changes never alter a receipt.
 - `tableId` on a non-`dine_in` order is ignored (not an error) so an offline client can never lose an order over it.
-- Login IP rate limiting needs `TRUST_PROXY=1` (client IP = `X-Real-IP` or last `X-Forwarded-For`, set by your reverse proxy). Without it only the per-user limit applies. `LOGIN_IP_LIMIT` (default 5) can be raised for restaurants where all staff share one NAT address.
+- Staff sign-in never locks anybody out: after 5 wrong PINs for one username a wrong answer takes 2 seconds, and only two are checked at a time. The client's address is used only with `TRUST_PROXY=1` (`X-Real-IP` or the last `X-Forwarded-For`, set by your reverse proxy).
 
 ## Books
 

@@ -3,7 +3,8 @@ import Image from "next/image";
 import { useState, type FormEvent } from "react";
 import { api, errMsg } from "@/lib/client";
 import type { AdminProduct, Banner, BannerSection } from "@/lib/store";
-import { Badge, Button, Confirm, Field, Input, Modal, Notice, PageHeader, Select, Toggle } from "../ui";
+import { Head, SwitchRow } from "../books/bits";
+import { Badge, Button, Confirm, Field, Input, Modal, Notice, PageHeader, Select } from "../ui";
 import { useAdmin, Waiting } from "./console";
 import { DropArea, sendPicture } from "./pictures";
 
@@ -26,13 +27,13 @@ export function HomeCards() {
         const list = data.banners.filter((b) => b.section === s);
         return (
           <section key={s} className="mb-8">
-            <div className="mb-3 flex flex-wrap items-end justify-between gap-2"><div><h2 className="text-lg font-semibold">{SECTIONS[s].name}</h2><p className="text-sm text-signal">{SECTIONS[s].hint}</p></div><Button small onClick={() => setOpen({ section: s })}>Add card</Button></div>
-            <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <Head title={SECTIONS[s].name} sub={SECTIONS[s].hint}><Button onClick={() => setOpen({ section: s })}>Add card</Button></Head>
+            <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
               {list.map((b, i) => (
-                <li key={b.id} className="overflow-hidden rounded-2xl border border-line bg-surface">
+                <li key={b.id} className="card overflow-hidden">
                   <button type="button" className="block w-full text-left" onClick={() => setOpen({ id: b.id, section: s })}>
                     <span className="grid h-36 place-items-center overflow-hidden bg-[#e9ebf0]">{b.picture ? <Image src={b.picture.url} alt="" width={b.picture.width} height={b.picture.height} unoptimized className={b.picture.own ? "h-36 w-full object-cover" : "max-h-32 w-auto object-contain mix-blend-multiply"} /> : <span className="text-sm text-[#50565e]">No picture</span>}</span>
-                    <span className="block px-3 pt-3"><strong className="block truncate">{b.title}</strong><span className="block truncate text-sm text-signal">{b.tag || b.body || b.href}</span></span>
+                    <span className="block px-3 pt-3"><strong className="block truncate font-medium">{b.title}</strong><span className="block truncate text-sm text-signal">{b.tag || b.body || b.href}</span></span>
                   </button>
                   <div className="flex items-center gap-1 px-2 pb-2">{!b.active && <Badge tone="warn">Hidden</Badge>}<Button small variant="ghost" className="ml-auto" disabled={i === 0} aria-label={`Move ${b.title} earlier`} onClick={() => move(b.id, "up")}>←</Button><Button small variant="ghost" disabled={i === list.length - 1} aria-label={`Move ${b.title} later`} onClick={() => move(b.id, "down")}>→</Button></div>
                 </li>
@@ -67,7 +68,7 @@ function CardEditor({ section, banner: b, products, onSaved, onDeleted, onClose 
             {text("tag", "Small label above the title", 40)}{text("title", "Title", 80)}
           </div>
           {text("body", "Text", 200)}{section === "wide" && text("cta", "Button", 30)}
-          <span className="flex items-center gap-2 text-sm"><Toggle label="Show on the home page" checked={f.active} onChange={(v) => setF({ ...f, active: v })} />Show on the home page</span>
+          <SwitchRow label="Show on the home page" checked={f.active} onChange={(v) => setF({ ...f, active: v })} />
           {msg && <Notice tone={msg.tone}>{msg.text}</Notice>}
           <div className="flex gap-2"><Button type="submit" variant="primary" busy={busy}>Save</Button><Button onClick={onClose}>Close</Button>{b && <Button variant="ghost" className="ml-auto text-crit" onClick={() => setRemoving(true)}>Delete card</Button>}</div>
         </form>

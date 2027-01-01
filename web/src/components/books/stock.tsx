@@ -5,8 +5,9 @@ import { downloadCsv, uuid } from "@/lib/client";
 import { formatTzs } from "@/lib/money";
 import { useStore } from "../store";
 import { useApi } from "../use-api";
-import { Badge, Button, Card, cx, Empty, ErrorState, Field, Input, Loading, Modal, Notice, PageHeader, Select, Toggle } from "../ui";
-import { BooksGate, DateField, fmtDay, fmtQty, FormShell, num, parseMoney, parseQty, Stat, Table, Tabs, Td, Th, useSubmit } from "./bits";
+import { Amount, Figures, Status } from "../office-bits";
+import { Button, Card, cx, Empty, ErrorState, Field, Input, Loading, Modal, Notice, PageHeader, Select } from "../ui";
+import { Act, BooksGate, DateField, fmtDay, fmtQty, FormShell, num, parseMoney, parseQty, Row, Sub, SwitchRow, Table, Tabs, Td, Th, useSubmit } from "./bits";
 import { Check, DeleteDialog, firstOpenDay, MoneyField, QtyField, TextField } from "./stock-parts";
 
 type Info = BooksInfo & { from: string };
@@ -48,81 +49,78 @@ function Stock({ info, reloadInfo }: { info: Info; reloadInfo: () => void }) {
   return (
     <>
       <PageHeader title="Stock" sub="What is on the shelves, and what it is worth" actions={<>
+        {(["use", "waste", "receive"] as const).map((m) => <Button key={m} disabled={!active.length} onClick={() => open({ kind: "move", move: m })}>{MOVE[m].button}</Button>)}
         <Button variant="primary" disabled={!active.length} onClick={() => open({ kind: "count" })}>Count stock</Button>
-        {(["receive", "waste", "use"] as const).map((m) => <Button key={m} disabled={!active.length} onClick={() => open({ kind: "move", move: m })}>{MOVE[m].button}</Button>)}
-        <Button onClick={() => open({ kind: "item" })}>Add item</Button>
-        <Button disabled={!items.length} onClick={exportCsv}>Export CSV</Button>
       </>} />
-      <div className="space-y-4">
+      <div className="space-y-5">
         {saved && <Notice tone="teal">{saved}</Notice>}
-        <div className="grid gap-3 sm:grid-cols-3">
-          <Stat label="On the shelves now" value={formatTzs(data.value)} />
-          <Stat label="Stock in the statements" value={formatTzs(data.ledger)} />
-          <Stat label="Running low" value={low === 0 ? "None" : `${low} item${low === 1 ? "" : "s"}`} tone={low ? "warn" : undefined} />
-        </div>
-        <p className="text-sm text-signal">The figure in the statements is set at the last count. Between counts, goods you buy go straight to cost of sales; counting moves what is left back into stock. So the two differ until you count, and that is normal.</p>
+        <Figures items={[
+          { label: "On the shelves now", value: <Amount n={data.value} /> },
+          { label: "Stock in the statements", value: <Amount n={data.ledger} /> },
+          { label: "Running low", value: <span className={low ? "text-warn" : undefined}>{low === 0 ? "None" : `${low} item${low === 1 ? "" : "s"}`}</span> },
+        ]} />
+        <p className="max-w-3xl text-sm text-signal">The figure in the statements is set at the last count. Between counts, goods you buy go straight to cost of sales; counting moves what is left back into stock. So the two differ until you count, and that is normal.</p>
 
-        <div>
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <Tabs tabs={TABS} value={tab} onChange={setTab} />
-          {tab === "items" ? (
-            <>
-              {data.items.some((i) => !i.active) && <Check checked={retired} onChange={setRetired} label="Show items no longer in use" />}
-              {items.length === 0 ? <Empty>No stock items yet. Add what you keep on the shelves, then count it once to start.</Empty> : (
-                <Card>
-                  <Table caption="Stock items" head={<><Th>Item</Th><Th right>On hand</Th><Th right>Average cost</Th><Th right>Value, TZS</Th><Th><span className="sr-only">Actions</span></Th></>}>
-                    {items.map((i) => (
-                      <tr key={i.id}>
-                        <Td className="min-w-40">
-                          <span className="font-medium">{i.name}</span> {!i.active ? <Badge>Not in use</Badge> : i.onHand < 0 ? <Badge tone="crit">Below zero</Badge> : i.low && <Badge tone="warn">Low</Badge>}
-                          <span className="block text-xs text-signal">{i.productId ? `Each ${productName(i.productId) ?? "sale"} sold uses ${qtyOf(i, i.perSale)}` : i.reorder !== undefined ? `Buy more at ${qtyOf(i, i.reorder)}` : ""}</span>
-                        </Td>
-                        <Td right className={i.onHand < 0 ? "text-crit" : undefined}>{qtyOf(i)}</Td>
-                        <Td right>{num(i.cost)}</Td>
-                        <Td right strong>{num(i.value)}</Td>
-                        <Td right>
-                          {i.active && <Button small variant="ghost" aria-label={`Receive ${i.name}`} onClick={() => open({ kind: "move", move: "receive", itemId: i.id })}>Receive</Button>}
-                          <Button small variant="ghost" aria-label={`Edit ${i.name}`} onClick={() => open({ kind: "item", item: i })}>Edit</Button>
-                        </Td>
-                      </tr>
-                    ))}
-                  </Table>
-                </Card>
-              )}
-            </>
-          ) : tab === "moves" ? (
-            data.moves.length === 0 ? <Empty>Nothing has come in or gone out yet.</Empty> : (
-              <Card>
-                <Table caption="Stock in and out" head={<><Th>Date</Th><Th>Item</Th><Th>What happened</Th><Th right>Quantity</Th><Th><span className="sr-only">Delete</span></Th></>}>
-                  {data.moves.map((m) => (
-                    <tr key={m.id}>
-                      <Td className="whitespace-nowrap">{fmtDay(m.date)}</Td>
-                      <Td className="min-w-32 font-medium">{m.itemName}</Td>
-                      <Td className="min-w-32">{KIND[m.kind]}{m.note && <span className="block text-xs text-signal">{m.note}</span>}</Td>
-                      <Td right>{m.qty > 0 ? "+" : ""}{fmtQty(m.qty)} {unitOf(m.itemId)}</Td>
-                      <Td right>{m.kind !== "count" && m.kind !== "sold" && !m.entryId && !(data.counts[0] && m.date < data.counts[0].date) && <Button small variant="ghost" aria-label={`Delete ${KIND[m.kind].toLowerCase()} ${m.itemName}`} onClick={() => open({ kind: "delete", move: m })}>Delete</Button>}</Td>
-                    </tr>
-                  ))}
-                </Table>
-                <p className="mt-2 text-xs text-signal">The last 100. Sales of linked menu products come off what is on hand without a line here. Goods that came in with a bill or a payment are taken off by undoing that bill or payment.</p>
-              </Card>
-            )
-          ) : data.counts.length === 0 ? <Empty>Stock has not been counted yet. Count it at least at the end of each month.</Empty> : (
-            <Card>
-              <Table caption="Stock counts" head={<><Th>Date</Th><Th>Counted by</Th><Th right>Stock worth</Th><Th right>Change, TZS</Th><Th><span className="sr-only">Delete</span></Th></>}>
-                {data.counts.map((c, n) => (
-                  <tr key={c.id}>
-                    <Td className="whitespace-nowrap">{fmtDay(c.date)}</Td>
-                    <Td className="min-w-32">{c.staffName ?? "–"}{c.note && <span className="block text-xs text-signal">{c.note}</span>}</Td>
-                    <Td right strong>{num(c.value)}</Td>
-                    <Td right>{num(c.adjustment)}</Td>
-                    <Td right>{n === 0 && !c.entryId && <Button small variant="ghost" aria-label={`Delete the count of ${fmtDay(c.date)}`} onClick={() => open({ kind: "uncount", count: c })}>Delete</Button>}</Td>
+          {tab === "items" && <div className="flex gap-2"><Button disabled={!items.length} onClick={exportCsv}>Export CSV</Button><Button onClick={() => open({ kind: "item" })}>Add item</Button></div>}
+        </div>
+        {tab === "items" ? (
+          <Card>
+            {data.items.some((i) => !i.active) && <div className="mb-3"><Check checked={retired} onChange={setRetired} label="Show items no longer in use" /></div>}
+            {items.length === 0 ? <Empty>No stock items yet. Add what you keep on the shelves, then count it once to start.</Empty> : (
+              <Table caption="Stock items" head={<><Th>Item</Th><Th>On hand</Th><Th right wide>Average cost</Th><Th right wide>Value, TZS</Th><Th><span className="sr-only">Actions</span></Th></>}>
+                {items.map((i) => (
+                  <tr key={i.id}>
+                    <Td>
+                      <span className="font-medium">{i.name}</span>{!i.active && <span className="block"><Status tone="neutral">Not in use</Status></span>}
+                      <Sub>{i.productId ? `Each ${productName(i.productId) ?? "sale"} sold uses ${qtyOf(i, i.perSale)}` : i.reorder !== undefined ? `Buy more at ${qtyOf(i, i.reorder)}` : ""}</Sub>
+                    </Td>
+                    <Td className="whitespace-nowrap"><OnHand i={i} /><Sub narrow>TZS {num(i.value)}, {num(i.cost)} each</Sub></Td>
+                    <Td right wide>{num(i.cost)}</Td>
+                    <Td right strong wide>{num(i.value)}</Td>
+                    <Act>
+                      {i.active && <Button small variant="ghost" aria-label={`Receive ${i.name}`} onClick={() => open({ kind: "move", move: "receive", itemId: i.id })}>Receive</Button>}
+                      <Button small variant="ghost" aria-label={`Edit ${i.name}`} onClick={() => open({ kind: "item", item: i })}>Edit</Button>
+                    </Act>
                   </tr>
                 ))}
               </Table>
-              <p className="mt-2 text-xs text-signal">Counted wrongly? Count again, or reverse the count in the Journal.</p>
+            )}
+          </Card>
+        ) : tab === "moves" ? (
+          data.moves.length === 0 ? <Empty>Nothing has come in or gone out yet.</Empty> : (
+            <Card>
+              <Table caption="Stock in and out" head={<><Th wide>Date</Th><Th>Item</Th><Th wide>What happened</Th><Th right>Quantity</Th><Th><span className="sr-only">Delete</span></Th></>}>
+                {data.moves.map((m) => (
+                  <tr key={m.id}>
+                    <Td wide className="whitespace-nowrap">{fmtDay(m.date)}</Td>
+                    <Td><span className="font-medium">{m.itemName}</span><Sub narrow>{KIND[m.kind]} {fmtDay(m.date)}{m.note && `. ${m.note}`}</Sub></Td>
+                    <Td wide>{KIND[m.kind]}{m.note && <Sub>{m.note}</Sub>}</Td>
+                    <Td right strong>{m.qty > 0 ? "+" : ""}{fmtQty(m.qty)} {unitOf(m.itemId)}</Td>
+                    <Act>{m.kind !== "count" && m.kind !== "sold" && !m.entryId && !(data.counts[0] && m.date < data.counts[0].date) && <Button small variant="ghost" aria-label={`Delete ${KIND[m.kind].toLowerCase()} ${m.itemName}`} onClick={() => open({ kind: "delete", move: m })}>Delete</Button>}</Act>
+                  </tr>
+                ))}
+              </Table>
+              <p className="mt-4 text-xs text-signal">The last 100. Sales of linked menu products come off what is on hand without a line here. Goods that came in with a bill or a payment are taken off by undoing that bill or payment.</p>
             </Card>
-          )}
-        </div>
+          )
+        ) : data.counts.length === 0 ? <Empty>Stock has not been counted yet. Count it at least at the end of each month.</Empty> : (
+          <Card>
+            <Table caption="Stock counts" head={<><Th>Date</Th><Th wide>Counted by</Th><Th right>Stock worth</Th><Th right>Change, TZS</Th><Th><span className="sr-only">Delete</span></Th></>}>
+              {data.counts.map((c, n) => (
+                <tr key={c.id}>
+                  <Td className="whitespace-nowrap">{fmtDay(c.date)}<Sub narrow>{c.staffName}</Sub>{c.note && <Sub narrow>{c.note}</Sub>}</Td>
+                  <Td wide>{c.staffName ?? "–"}{c.note && <Sub>{c.note}</Sub>}</Td>
+                  <Td right strong>{num(c.value)}</Td>
+                  <Td right>{num(c.adjustment)}</Td>
+                  <Act>{n === 0 && !c.entryId && <Button small variant="ghost" aria-label={`Delete the count of ${fmtDay(c.date)}`} onClick={() => open({ kind: "uncount", count: c })}>Delete</Button>}</Act>
+                </tr>
+              ))}
+            </Table>
+            <p className="mt-4 text-xs text-signal">Counted wrongly? Count again, or reverse the count in the Journal.</p>
+          </Card>
+        )}
       </div>
 
       {dialog?.kind === "item" && <ItemForm item={dialog.item} items={data.items} onDone={done("Item saved.")} onClose={close} />}
@@ -130,6 +128,20 @@ function Stock({ info, reloadInfo }: { info: Info; reloadInfo: () => void }) {
       {dialog?.kind === "count" && <CountSheet lastCount={data.counts[0]?.date} info={info} onDone={done("Count saved.")} onClose={close} />}
       {dialog?.kind === "uncount" && <DeleteDialog title="Delete this count" message={`The count of ${fmtDay(dialog.count.date)} changed nothing in the books. Deleting it lets an earlier day be counted.`} path={`/books/stock/count/${dialog.count.id}`} onDone={done("Count deleted.")} onClose={close} />}
       {dialog?.kind === "delete" && <DeleteDialog title="Delete this line" message={`${KIND[dialog.move.kind]}: ${fmtQty(Math.abs(dialog.move.qty))} ${unitOf(dialog.move.itemId)} of ${dialog.move.itemName} on ${fmtDay(dialog.move.date)}. Stock on hand goes back to what it was without it.`} path={`/books/stock/moves/${dialog.move.id}`} onDone={done("Line deleted.")} onClose={close} />}
+    </>
+  );
+}
+
+/** How much there is, and against a reorder level a small bar with its mark at that level. */
+function OnHand({ i }: { i: StockItem }) {
+  const full = Math.max(i.onHand, (i.reorder ?? 0) * 3), under = i.onHand < 0 ? "crit" : i.active && i.low ? "warn" : null;
+  return (
+    <>
+      <span className={cx("tnum font-medium", under === "crit" ? "text-crit" : under && "text-warn")}>{qtyOf(i)}{under && (under === "crit" ? " · below zero" : i.onHand === 0 ? " · finished" : " · low")}</span>
+      {!!i.reorder && <span aria-hidden="true" className="relative my-1.5 block h-1 w-24 rounded-full bg-raised">
+        <span className={cx("block h-full rounded-full", under ? "bg-warn" : "bg-teal")} style={{ width: `${Math.max(0, (i.onHand / full) * 100)}%` }} />
+        <span className="absolute -top-0.5 h-2 w-px bg-signal" style={{ left: `${(i.reorder / full) * 100}%` }} />
+      </span>}
     </>
   );
 }
@@ -177,7 +189,7 @@ function ItemForm({ item, items, onDone, onClose }: { item?: StockItem; items: S
           </Select>
         )}</Field>
         {productId && <QtyField label={`Each sale uses (${unit.trim() || "units"})`} required value={perSale} onChange={setPerSale} hint="Parts of a unit are fine, like 0.25" />}
-        {item && <div className="flex items-center justify-between gap-3 text-sm"><span>Still in use</span><Toggle label="Still in use" checked={active} onChange={setActive} /></div>}
+        {item && <SwitchRow label="Still in use" checked={active} onChange={setActive} />}
       </FormShell>
     </Modal>
   );
@@ -254,20 +266,22 @@ function CountSheet({ lastCount, info, onDone, onClose }: { lastCount?: string; 
         <p className="text-sm text-signal">Enter what is really there. Anything left blank was not counted and keeps what the books say; type 0 when there is none.</p>
         <DateField label="Counted at the end of" value={date} onChange={setDate} min={min} max={info.today} />
         {error ? <ErrorState message={error} onRetry={reload} /> : !data ? <Loading /> : <div className={cx("space-y-4", loading && "opacity-50")} aria-busy={loading}>
-        <Table caption="Count sheet" head={<><Th>Item</Th><Th right>Books say</Th><Th>Counted</Th><Th right>Difference</Th><Th right>Worth, TZS</Th></>}>
+        <Table caption="Count sheet" head={<><Th>Item</Th><Th right wide>Books say</Th><Th>Counted</Th><Th right>Difference</Th><Th right wide>Worth, TZS</Th></>}>
           {rows.map(({ i, bad, diff, effect }) => (
             <tr key={i.id}>
-              <Td className="min-w-28"><span className="font-medium">{i.name}</span><span className="block text-xs text-signal">{i.unit}</span></Td>
-              <Td right>{fmtQty(i.onHand)}</Td>
+              <Td><span className="font-medium">{i.name}</span><Sub>{i.unit}</Sub><Sub narrow>Books say {fmtQty(i.onHand)}</Sub></Td>
+              <Td right wide>{fmtQty(i.onHand)}</Td>
               <Td><Input data-count aria-label={`${i.name}, counted in ${i.unit}`} aria-invalid={bad || undefined} inputMode="decimal" autoComplete="off" className={cx("tnum w-24! px-2!", bad && "border-crit!")} value={typed[i.id] ?? ""} onKeyDown={next} onChange={(e) => setTyped({ ...typed, [i.id]: e.target.value.replace(",", ".") })} /></Td>
-              <Td right className={diff ? (diff < 0 ? "text-warn" : "text-teal-hi") : undefined}>{diff === null ? "" : diff === 0 ? "Same" : `${diff > 0 ? "+" : "−"}${fmtQty(Math.abs(diff))}`}</Td>
-              <Td right>{diff === null ? "" : num(effect)}</Td>
+              <Td right className={diff ? (diff < 0 ? "text-warn" : "text-teal-hi") : undefined}>{diff === null ? "" : diff === 0 ? "Same" : `${diff > 0 ? "+" : "−"}${fmtQty(Math.abs(diff))}`}{!!diff && <Sub narrow>TZS {num(effect)}</Sub>}</Td>
+              <Td right wide>{diff === null ? "" : num(effect)}</Td>
             </tr>
           ))}
         </Table>
-        <div aria-live="polite" className="space-y-1 rounded-xl border border-line bg-raised p-3 text-sm">
-          <p className="flex justify-between gap-3"><span className="text-signal">Counted against the books</span><span className="tnum">{num(effect)}</span></p>
-          <p className="flex justify-between gap-3 font-semibold"><span>Stock worth after this count, about</span><span className="tnum">{formatTzs(after)}</span></p>
+        <div aria-live="polite" className="space-y-1.5 rounded-xl bg-raised p-3.5">
+          <dl className="space-y-1.5">
+            <Row label="Counted against the books">{num(effect)}</Row>
+            <Row strong label="Stock worth after this count, about">{formatTzs(after)}</Row>
+          </dl>
           <p className="text-xs text-signal">{change === 0 ? "The statements already show this." : `The statements show ${formatTzs(ledger)} for that day, so cost of sales goes ${change > 0 ? "down" : "up"} by ${formatTzs(Math.abs(change))}.`}</p>
         </div>
         </div>}

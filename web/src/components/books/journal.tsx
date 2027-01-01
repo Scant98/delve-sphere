@@ -4,8 +4,9 @@ import { Fragment, Suspense, useEffect, useState } from "react";
 import { downloadCsv } from "@/lib/client";
 import { LINE_LABEL, LINES, SOURCES, type Account, type AccountLedger, type BooksInfo, type Entry, type Line, type Source } from "@/lib/books";
 import { useApi } from "../use-api";
-import { Badge, Button, Card, cx, Empty, ErrorState, Field, Input, Loading, Modal, Notice, PageHeader, Select } from "../ui";
-import { BooksGate, DateField, fmtDay, FormShell, MoneyInput, num, parseMoney, Table, Tabs, Td, Th, useSubmit } from "./bits";
+import { Status } from "../office-bits";
+import { Button, Card, cx, Empty, ErrorState, Field, Input, Loading, Modal, Notice, PageHeader, Select } from "../ui";
+import { BooksGate, DateField, fmtDay, FormShell, Head, MoneyInput, num, parseMoney, Sub, Table, Tabs, Td, Th, useSubmit } from "./bits";
 
 type Info = BooksInfo & { from: string };
 const TABS = [["entries", "Entries"], ["account", "Account"], ["new", "New entry"]] as const;
@@ -41,11 +42,13 @@ function Inner({ info, reloadInfo }: { info: Info; reloadInfo: () => void }) {
   return (
     <>
       <PageHeader title="Journal" sub="Every entry behind the statements. Entries are never changed, only reversed." />
+      <div className="space-y-5">
       <Tabs tabs={TABS} value={tab} onChange={(t) => { setDone(""); set({ tab: t }); }} />
-      {done && <div className="mb-4"><Notice tone="teal">{done}</Notice></div>}
+      {done && <Notice tone="teal">{done}</Notice>}
       {tab === "entries" ? <Entries info={info} nonce={nonce} onOpen={setOpen} onReverse={setReversing} />
         : tab === "account" ? <AccountTab info={info} nonce={nonce} code={sp.get("code") ?? ""} from={sp.get("from") ?? ""} to={sp.get("to") ?? ""} set={set} onOpen={setOpen} />
         : <NewEntry info={info} onDone={(memo) => changed(`Posted: ${memo}`)} />}
+      </div>
       {open && <EntryModal key={open} id={open} onOpen={setOpen} onClose={() => setOpen(null)} onReverse={(e) => { setOpen(null); setReversing(e); }} />}
       {reversing && <ReverseModal entry={reversing} info={info} onClose={() => setReversing(null)} onDone={() => { setReversing(null); changed(`${reversing.ref} reversed.`); }} />}
     </>
@@ -86,32 +89,34 @@ function Entries({ info, nonce, onOpen, onReverse }: { info: Info; nonce: number
 
   return (
     <>
-      <div className="mb-4 grid grid-cols-2 items-end gap-3 lg:grid-cols-5">
+      <div className="grid grid-cols-2 items-end gap-3 lg:grid-cols-3 xl:grid-cols-5">
         <Field label="From" error={bad ? "After the end date" : undefined}>{(id, d) => <Input id={id} aria-describedby={d} type="date" value={f.from} max={f.to || info.today} onChange={(e) => put({ from: e.target.value })} />}</Field>
         <Field label="To">{(id) => <Input id={id} type="date" value={f.to} min={f.from || undefined} max={info.today} onChange={(e) => put({ to: e.target.value })} />}</Field>
         <Field label="Came from">{(id) => <Select id={id} value={f.source} onChange={(e) => put({ source: e.target.value })}><option value="">Anywhere</option>{SOURCES.map((s) => <option key={s} value={s}>{SOURCE_LABEL[s]}</option>)}</Select>}</Field>
         <Field label="Account">{(id) => <AccountSelect id={id} accounts={info.accounts} value={f.code} any="Any account" onChange={(code) => put({ code })} />}</Field>
-        <div className="col-span-2 lg:col-span-1"><Field label="Find">{(id) => <Input id={id} type="search" maxLength={100} placeholder="Reference or description" value={text} onChange={(e) => setText(e.target.value)} />}</Field></div>
+        <div className="col-span-2 xl:col-span-1"><Field label="Find">{(id) => <Input id={id} type="search" maxLength={100} placeholder="Reference or description" value={text} onChange={(e) => setText(e.target.value)} />}</Field></div>
       </div>
       {error && !data ? <ErrorState message={error} onRetry={reload} /> : !data ? <Loading /> : (
         <div aria-busy={loading} className={cx("transition-opacity", loading && "opacity-60")}>
-          {error && <div className="mb-3"><Notice tone="crit">{error}</Notice></div>}
+          {error && <div className="mb-4"><Notice tone="crit">{error}</Notice></div>}
           {data.entries.length === 0 ? <Empty>{filtered ? "No entries match." : "Nothing has been posted yet. Sales post themselves when an order is paid."}</Empty> : (
-            <Card className="p-0">
-              <Table caption="Journal entries" head={<><Th><span className="sr-only">Show lines</span></Th><Th>Date</Th><Th>Ref</Th><Th>What</Th><Th>From</Th><Th right>TZS</Th></>}>
+            <Card>
+              <Table caption="Journal entries" head={<><Th><span className="sr-only">Show lines</span></Th><Th wide>Date</Th><Th wide>Ref</Th><Th className="max-lg:pl-0">What</Th><Th wide>From</Th><Th right>TZS</Th></>}>
                 {data.entries.map((e) => {
                   const on = shown === e.id;
                   return (
                     <Fragment key={e.id}>
-                      <tr className={cx(on && "bg-raised")}>
-                        <td className="p-1"><Button variant="ghost" small aria-expanded={on} aria-label={`${on ? "Hide" : "Show"} lines of ${e.ref}`} onClick={() => setShown(on ? null : e.id)}>{on ? "▾" : "▸"}</Button></td>
-                        <Td className="whitespace-nowrap">{fmtDay(e.date)}</Td>
-                        <Td className="tnum whitespace-nowrap">{e.ref}</Td>
-                        <Td className="min-w-48">{e.memo} {e.reversedBy && <Badge tone="warn">Reversed</Badge>}</Td>
-                        <Td className="whitespace-nowrap text-signal">{SOURCE_LABEL[e.source]}</Td>
-                        <Td right>{num(debits(e))}</Td>
+                      <tr>
+                        <td className="w-px py-1"><Button variant="ghost" small className="-ml-3" aria-expanded={on} aria-label={`${on ? "Hide" : "Show"} lines of ${e.ref}`} onClick={() => setShown(on ? null : e.id)}>
+                          <svg viewBox="0 0 24 24" className={cx("size-4 transition-transform", on && "rotate-90")} fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>
+                        </Button></td>
+                        <Td wide className="whitespace-nowrap">{fmtDay(e.date)}</Td>
+                        <Td wide className="tnum whitespace-nowrap text-signal">{e.ref}</Td>
+                        <Td className="max-lg:pl-0"><span className="font-medium">{e.memo}</span>{e.reversedBy && <span className="block"><Status tone="warn">Reversed</Status></span>}<Sub narrow>{fmtDay(e.date)} · {e.ref} · {SOURCE_LABEL[e.source]}</Sub></Td>
+                        <Td wide className="whitespace-nowrap text-signal">{SOURCE_LABEL[e.source]}</Td>
+                        <Td right strong>{num(debits(e))}</Td>
                       </tr>
-                      {on && <tr className="bg-raised"><td /><td colSpan={5} className="px-3 pb-4"><EntryDetail e={e} onOpen={onOpen} onReverse={onReverse} /></td></tr>}
+                      {on && <tr className="bg-raised"><td colSpan={6} className="pt-3 pb-4"><EntryDetail e={e} onOpen={onOpen} onReverse={onReverse} /></td></tr>}
                     </Fragment>
                   );
                 })}
@@ -137,7 +142,7 @@ function EntryDetail({ e, onOpen, onReverse }: { e: Entry; onOpen: (id: string) 
     <div className="space-y-3">
       <Table caption={`Lines of ${e.ref}`} head={<><Th>Account</Th><Th right>Debit</Th><Th right>Credit</Th></>}>
         {e.lines.map((l, i) => (
-          <tr key={i}><Td className="min-w-40"><span className="tnum mr-2 text-xs text-signal">{l.code}</span>{l.name}{l.note && <span className="block text-xs text-signal">{l.note}</span>}</Td><Td right>{dr(l.amount)}</Td><Td right>{cr(l.amount)}</Td></tr>
+          <tr key={i}><Td><span className="tnum mr-2 text-xs text-signal">{l.code}</span>{l.name}{l.note && <Sub>{l.note}</Sub>}</Td><Td right>{dr(l.amount)}</Td><Td right>{cr(l.amount)}</Td></tr>
         ))}
       </Table>
       <div className="flex flex-wrap items-center gap-2 text-sm text-signal">
@@ -155,7 +160,7 @@ function EntryModal({ id, onOpen, onClose, onReverse }: { id: string; onOpen: (i
     <Modal wide title={e ? `${e.ref}, ${fmtDay(e.date)}` : "Entry"} onClose={onClose}>
       {error && !e ? <ErrorState message={error} onRetry={reload} /> : !e ? <Loading /> : (
         <div className="space-y-3">
-          <p>{e.memo} <span className="text-sm text-signal">({SOURCE_LABEL[e.source]})</span> {e.reversedBy && <Badge tone="warn">Reversed</Badge>}</p>
+          <p><span className="font-medium">{e.memo}</span> <span className="text-sm text-signal">({SOURCE_LABEL[e.source]})</span> {e.reversedBy && <Status tone="warn">Reversed</Status>}</p>
           <EntryDetail e={e} onOpen={onOpen} onReverse={onReverse} />
         </div>
       )}
@@ -201,7 +206,7 @@ function AccountTab({ info, nonce, code, from: f, to: t, set, onOpen }: { info: 
 
   return (
     <>
-      <div className="mb-4 grid grid-cols-2 items-end gap-3 lg:grid-cols-[2fr_1fr_1fr_auto]">
+      <div className="grid grid-cols-2 items-end gap-3 lg:grid-cols-[2fr_1fr_1fr_auto]">
         <div className="col-span-2 lg:col-span-1"><Field label="Account">{(id) => <AccountSelect id={id} accounts={info.accounts} value={known ? code : ""} onChange={(c) => set({ code: c, tab: "account" })} />}</Field></div>
         <DateField label="From" value={from} max={to} onChange={(v) => v && set({ from: v, tab: "account" })} />
         <DateField label="To" value={to} min={from} max={info.today} onChange={(v) => v && set({ to: v, tab: "account" })} />
@@ -211,23 +216,22 @@ function AccountTab({ info, nonce, code, from: f, to: t, set, onOpen }: { info: 
         : from > to ? <Notice>The start date is after the end date.</Notice>
         : error && !l ? <ErrorState message={error} onRetry={reload} /> : !l ? <Loading /> : (
           <div aria-busy={loading} className={cx("transition-opacity", loading && "opacity-60")}>
-            <h2 className="mb-1 text-lg font-semibold">{l.account.code} {l.account.name}</h2>
-            <p className="mb-3 text-sm text-signal">{LINE_LABEL[l.account.line]}. Amounts in TZS. The balance is shown as in the statements; brackets mean it runs the other way.</p>
-            {l.truncated && <div className="mb-3"><Notice>Only the newest 5,000 lines are listed. Choose shorter dates to see the rest; the balance at the start is the one before these lines.</Notice></div>}
-            <Card className="p-0">
-              <Table caption={`Ledger of ${l.account.name}`} head={<><Th>Date</Th><Th>Ref</Th><Th>What</Th><Th right>Debit</Th><Th right>Credit</Th><Th right>Balance</Th></>}>
-                <tr><Td className="whitespace-nowrap">{fmtDay(l.from)}</Td><Td /><Td strong>Balance at the start</Td><Td /><Td /><Td right strong>{num(natural(l.account, l.opening))}</Td></tr>
+            {l.truncated && <div className="mb-4"><Notice>Only the newest 5,000 lines are listed. Choose shorter dates to see the rest; the balance at the start is the one before these lines.</Notice></div>}
+            <Card>
+              <Head title={`${l.account.code} ${l.account.name}`} sub={`${LINE_LABEL[l.account.line]}. Amounts in TZS. The balance is shown as in the statements; brackets mean it runs the other way.`} />
+              <Table caption={`Ledger of ${l.account.name}`} head={<><Th wide>Date</Th><Th>Ref</Th><Th>What</Th><Th right wide>Debit</Th><Th right wide>Credit</Th><Th right>Balance</Th></>}>
+                <tr><Td wide className="whitespace-nowrap">{fmtDay(l.from)}</Td><Td /><Td><span className="font-semibold">Balance at the start</span><Sub narrow>{fmtDay(l.from)}</Sub></Td><Td wide /><Td wide /><Td right strong>{num(natural(l.account, l.opening))}</Td></tr>
                 {l.lines.map((x, i) => (
                   <tr key={i}>
-                    <Td className="whitespace-nowrap">{fmtDay(x.date)}</Td>
-                    <td className="px-1"><Button variant="ghost" small className="tnum whitespace-nowrap px-2" onClick={() => onOpen(x.entryId)}>{x.ref}</Button></td>
-                    <Td className="min-w-48">{x.memo}{x.note && <span className="block text-xs text-signal">{x.note}</span>}</Td>
-                    <Td right>{dr(x.amount)}</Td><Td right>{cr(x.amount)}</Td><Td right>{num(natural(l.account, x.balance))}</Td>
+                    <Td wide className="whitespace-nowrap">{fmtDay(x.date)}</Td>
+                    <td className="w-px py-0.5"><Button variant="ghost" small className="tnum whitespace-nowrap max-lg:-ml-3" onClick={() => onOpen(x.entryId)}>{x.ref}</Button></td>
+                    <Td className="lg:min-w-48">{x.memo}{x.note && <Sub>{x.note}</Sub>}<Sub narrow>{fmtDay(x.date)}, {x.amount < 0 ? `credit ${cr(x.amount)}` : `debit ${dr(x.amount)}`}</Sub></Td>
+                    <Td right wide>{dr(x.amount)}</Td><Td right wide>{cr(x.amount)}</Td><Td right>{num(natural(l.account, x.balance))}</Td>
                   </tr>
                 ))}
-                {l.lines.length === 0 && <tr><Td /><Td /><Td className="text-signal">Nothing posted between these dates.</Td><Td /><Td /><Td /></tr>}
-                <tr><Td /><Td /><Td strong>Movement</Td><Td right strong>{num(sum(1))}</Td><Td right strong>{num(sum(-1))}</Td><Td right strong>{num(natural(l.account, l.closing - l.opening))}</Td></tr>
-                <tr><Td className="whitespace-nowrap">{fmtDay(l.to)}</Td><Td /><Td strong>Balance at the end</Td><Td /><Td /><Td right strong>{num(natural(l.account, l.closing))}</Td></tr>
+                {l.lines.length === 0 && <tr><Td wide /><Td /><Td className="text-signal">Nothing posted between these dates.</Td><Td wide /><Td wide /><Td /></tr>}
+                <tr className="bg-raised"><Td wide /><Td /><Td><span className="font-semibold">Movement</span><Sub narrow>Debit {num(sum(1))}, credit {num(sum(-1))}</Sub></Td><Td right strong wide>{num(sum(1))}</Td><Td right strong wide>{num(sum(-1))}</Td><Td right strong>{num(natural(l.account, l.closing - l.opening))}</Td></tr>
+                <tr className="bg-raised"><Td wide className="whitespace-nowrap">{fmtDay(l.to)}</Td><Td /><Td><span className="font-semibold">Balance at the end</span><Sub narrow>{fmtDay(l.to)}</Sub></Td><Td wide /><Td wide /><Td right strong>{num(natural(l.account, l.closing))}</Td></tr>
               </Table>
             </Card>
           </div>

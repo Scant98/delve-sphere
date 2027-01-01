@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { BACK_OFFICE, type Business, type Category, type ChangeEvent, type Order, type Product, type Snapshot, type Staff, type Table } from "@/lib/types";
+import { keepCrew } from "@/lib/crew";
 import { api, ApiRequestError, errMsg, PAUSED } from "@/lib/client";
 
 export type Conn = "connecting" | "live" | "reconnecting";
@@ -111,6 +112,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         const snap = await api<Snapshot>("/snapshot");
         if (dead) return;
         dispatch({ t: "snapshot", s: snap });
+        keepCrew(snap.business, snap.team);
         setError(null);
         open(snap.seq);
       } catch (e) {

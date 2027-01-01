@@ -2,11 +2,12 @@
 import { useState, type FormEvent } from "react";
 import type { Business } from "@/lib/types";
 import { api, asList, errMsg, fmtDateTime } from "@/lib/client";
+import { Section } from "./office-bits";
+import { PaymentMethods } from "./payment-methods";
 import { useStore } from "./store";
 import { useApi } from "./use-api";
-import { PaymentMethods } from "./payment-methods";
 import { ThemePicker } from "./theme";
-import { Badge, Button, Card, Confirm, Empty, ErrorState, Field, Input, Loading, Modal, Notice, PageHeader, Textarea, Toggle } from "./ui";
+import { Badge, Button, Confirm, Empty, ErrorState, Field, Input, Loading, Modal, Notice, PageHeader, Textarea, Toggle } from "./ui";
 
 export function SettingsView() {
   const s = useStore();
@@ -14,12 +15,10 @@ export function SettingsView() {
   return (
     <>
       <PageHeader title="Settings" sub={`Business code ${s.business.code}`} />
-      <div className="space-y-6">
-        <Card>
-          <h2 className="text-lg font-semibold">Appearance</h2>
-          <p className="mb-4 text-sm text-signal">Theme for this device only. Receipts always print black on white.</p>
+      <div className="space-y-4">
+        <Section title="Appearance" sub="Theme for this device only. Receipts always print black on white.">
           <ThemePicker />
-        </Card>
+        </Section>
         <BusinessForm key={s.business.id} b={s.business} />
         {s.business.vertical === "restaurant" && <KitchenScreen on={s.business.kitchenScreen !== false} owner={s.me?.role === "owner"} />}
         <PaymentMethods b={s.business} />
@@ -53,8 +52,7 @@ function BusinessForm({ b }: { b: Business }) {
   }
 
   return (
-    <Card>
-      <h2 className="mb-4 text-lg font-semibold">Business profile</h2>
+    <Section title="Business profile" sub="The name, numbers and footer go on every receipt.">
       <form onSubmit={submit} noValidate className="grid gap-4 sm:grid-cols-2">
         <div className="sm:col-span-2"><Field label="Business name" error={errors.name}>{(id, d) => <Input id={id} aria-describedby={d} value={f.name} onChange={set("name")} maxLength={80} />}</Field></div>
         <Field label="TIN">{(id) => <Input id={id} value={f.tin} onChange={set("tin")} maxLength={30} />}</Field>
@@ -68,7 +66,7 @@ function BusinessForm({ b }: { b: Business }) {
           {msg && <Notice tone={msg.tone}>{msg.text}</Notice>}
         </div>
       </form>
-    </Card>
+    </Section>
   );
 }
 
@@ -83,16 +81,13 @@ function KitchenScreen({ on, owner }: { on: boolean; owner: boolean }) {
     setBusy(false);
   }
   return (
-    <Card>
-      <h2 className="text-lg font-semibold">Kitchen screen</h2>
-      <p className="mb-4 text-sm text-signal">{on ? "The kitchen has its own screen to start and finish food." : "Kitchen bell only: there is no kitchen screen. The kitchen rings the bell when food is ready, and the waiter marks it served."}</p>
+    <Section title="Kitchen screen" sub={on ? "The kitchen has its own screen to start and finish food." : "Kitchen bell only: there is no kitchen screen. The kitchen rings the bell when food is ready, and the waiter marks it served."}>
       {err && <div className="mb-3"><Notice tone="crit">{err}</Notice></div>}
-      <div className="flex min-h-14 items-center justify-between gap-3 rounded-xl border border-line px-3 py-2">
-        <span className="text-sm font-medium">{on ? "Kitchen screen on" : "Kitchen bell only"}</span>
+      <div className="flex min-h-14 items-center justify-between gap-3">
+        <div><p className="font-medium">Kitchen bell only</p><p className="text-sm text-signal">{on ? "Off: the kitchen uses its screen" : "On: no kitchen screen"}{!owner && ". Only the owner can change this."}</p></div>
         <Toggle checked={!on} disabled={busy || !owner} onChange={(bell) => toggle(!bell)} label="Kitchen bell only" />
       </div>
-      {!owner && <p className="mt-2 text-xs text-signal">Only the owner can change this.</p>}
-    </Card>
+    </Section>
   );
 }
 
@@ -116,23 +111,19 @@ function Webhooks() {
   }
 
   return (
-    <Card>
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-        <div><h2 className="text-lg font-semibold">Webhooks</h2><p className="text-sm text-signal">Signed HTTPS callbacks for order events.</p></div>
-        <Button variant="primary" onClick={() => setAdding(true)}>Add webhook</Button>
-      </div>
+    <Section title="Webhooks" sub="Signed HTTPS callbacks for order events." action={<Button onClick={() => setAdding(true)}>Add webhook</Button>}>
       {error && !hooks ? <ErrorState message={error} onRetry={reload} /> : !hooks ? <Loading /> : hooks.length === 0 ? <Empty>No webhooks yet.</Empty> : (
-        <ul className="space-y-2">
+        <ul className="divide-y divide-line">
           {hooks.map((h) => (
-            <li key={h.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line px-3 py-2.5">
-              <div className="min-w-0">
-                <p className="truncate text-sm font-medium">{h.url}</p>
-                <p className="text-xs text-signal">{h.events.join(", ")}</p>
+            <li key={h.id} className="flex flex-wrap items-center justify-between gap-x-3 py-2">
+              <div className="min-w-0 flex-1 basis-60">
+                <p className="truncate font-medium">{h.url}</p>
+                <p className="break-words text-sm text-signal">{h.events.join(", ")}</p>
               </div>
-              <div className="flex items-center gap-1">
+              <div className="-ml-3 flex items-center sm:-mr-3 sm:ml-0">
                 {!h.active && <Badge tone="warn">Inactive</Badge>}
                 <Button small variant="ghost" onClick={() => setLog(h)}>Deliveries</Button>
-                <Button small variant="ghost" onClick={() => setDel(h)}>Delete</Button>
+                <Button small variant="ghost" className="text-signal" onClick={() => setDel(h)}>Delete</Button>
               </div>
             </li>
           ))}
@@ -142,7 +133,7 @@ function Webhooks() {
       {secret && <SecretDialog {...secret} onClose={() => setSecret(null)} />}
       {del && <Confirm title="Delete webhook" message={`Stop sending events to ${del.url}?`} action="Delete" busy={delBusy} error={delErr} onConfirm={remove} onClose={() => { setDel(null); setDelErr(null); }} />}
       {log && <Deliveries hook={log} onClose={() => setLog(null)} />}
-    </Card>
+    </Section>
   );
 }
 
@@ -185,7 +176,7 @@ function SecretDialog({ url, secret, onClose }: { url: string; secret: string; o
       <div className="space-y-4">
         <Notice tone="warn">Copy this secret now. It is shown only once and cannot be retrieved later.</Notice>
         <p className="truncate text-sm text-signal">{url}</p>
-        <input readOnly aria-label="Webhook secret" value={secret} onFocus={(e) => e.currentTarget.select()} className="w-full min-h-11 rounded-xl border border-line bg-abyss px-3 font-mono text-sm text-teal-hi" />
+        <Input readOnly aria-label="Webhook secret" value={secret} onFocus={(e) => e.currentTarget.select()} className="font-mono" />
         <div className="flex items-center gap-2">
           <Button variant="primary" onClick={copy}>{copied ? "Copied" : "Copy secret"}</Button>
           <Button onClick={onClose}>I have saved it</Button>
@@ -204,16 +195,16 @@ function Deliveries({ hook, onClose }: { hook: Hook; onClose: () => void }) {
     <Modal title="Recent deliveries" onClose={onClose} wide>
       <p className="mb-3 truncate text-sm text-signal">{hook.url}</p>
       {error && !rows ? <ErrorState message={error} onRetry={reload} /> : !rows ? <Loading /> : rows.length === 0 ? <Empty>No deliveries yet.</Empty> : (
-        <ul className="divide-y divide-line text-sm">
+        <ul className="divide-y divide-line">
           {rows.map((d) => {
             const st = String(d.status ?? "");
             const ok = st === "delivered" || st === "ok" || st === "success";
             return (
-              <li key={d.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+              <li key={d.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2.5">
                 <span className="min-w-0">
                   <span className="font-medium">{String(d.type ?? "event")}{d.action ? `:${d.action}` : ""}</span>
-                  <span className="ml-2 text-xs text-signal">{d.createdAt ? fmtDateTime(d.createdAt) : ""}{d.attempts != null ? ` · ${d.attempts} ${d.attempts === 1 ? "attempt" : "attempts"}` : ""}{d.lastStatus ? ` · HTTP ${d.lastStatus}` : ""}</span>
-                  {d.lastError && <span className="block truncate text-xs text-crit">{d.lastError}</span>}
+                  <span className="block text-sm text-signal">{d.createdAt ? fmtDateTime(d.createdAt) : ""}{d.attempts != null ? ` · ${d.attempts} ${d.attempts === 1 ? "attempt" : "attempts"}` : ""}{d.lastStatus ? ` · HTTP ${d.lastStatus}` : ""}</span>
+                  {d.lastError && <span className="block break-words text-sm text-crit">{d.lastError}</span>}
                 </span>
                 <Badge tone={ok ? "teal" : st === "failed" ? "crit" : "warn"}>{st || "pending"}</Badge>
               </li>

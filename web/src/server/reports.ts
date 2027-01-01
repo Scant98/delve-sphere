@@ -1,4 +1,5 @@
 import { vatOf } from "../lib/money.ts";
+import type { TillReport } from "../lib/types.ts";
 import { all } from "./db.ts";
 import { unprocessable } from "./http.ts";
 import { DAY, eatDate, eatDateToMs } from "./time.ts";
@@ -15,7 +16,7 @@ export function parseTime(s: string, end: boolean): number {
   throw unprocessable(`invalid time ${s}; use YYYY-MM-DD or epoch ms`);
 }
 
-export function summary(biz: BizRow, q: URLSearchParams, now = Date.now()) {
+export function summary(biz: BizRow, q: URLSearchParams, now = Date.now(), top = 10) {
   const today = eatDate(now);
   const from = parseTime(q.get("from") || today, false), to = parseTime(q.get("to") || q.get("from") || today, true);
   if (to <= from) throw unprocessable("'to' must not be before 'from'");
@@ -49,10 +50,10 @@ export function summary(biz: BizRow, q: URLSearchParams, now = Date.now()) {
   for (const r of all<{ method: string; amount: number }>(
     `SELECT p.method, SUM(p.amount) amount FROM payments p JOIN orders o ON o.id = p.orderId
      WHERE p.businessId = ? AND o.status IN ('open','billing') AND p.createdAt >= ? AND p.createdAt < ? GROUP BY p.method`, biz.id, from, to)) unfinished[r.method] = r.amount;
-  const topProducts = all(
+  const topProducts = all<TillReport["topProducts"][number]>(
     `SELECT i.productId, MAX(i.name) AS name, SUM(i.qty) AS qty, SUM(i.qty * i.unitPrice) AS amount FROM order_items i JOIN orders o ON o.id = i.orderId
      WHERE o.businessId = ? AND o.status = 'paid' AND o.closedAt >= ? AND o.closedAt < ? AND i.voided = 0
-     GROUP BY COALESCE(i.productId, 'typed:' || i.name) ORDER BY amount DESC, qty DESC LIMIT 10`, biz.id, from, to);
+     GROUP BY COALESCE(i.productId, 'typed:' || i.name) ORDER BY amount DESC, qty DESC LIMIT ?`, biz.id, from, to, top);
   return {
     orders: orders.length, gross, vat, net: gross - vat, discounts, byMethod, payments, unfinished,
     byDay: [...byDay].sort(([a], [b]) => (a < b ? -1 : 1)).map(([date, v]) => ({ date, ...v })),

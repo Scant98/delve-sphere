@@ -16,7 +16,7 @@ export function DropArea({ onFiles, multiple = true, busy, className, children, 
   return (
     <div onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
       onDrop={(e) => { e.preventDefault(); setOver(false); const f = [...e.dataTransfer.files].filter((x) => x.type.startsWith("image/")); if (f.length && !busy) onFiles(multiple ? f : f.slice(0, 1)); }}>
-      <button type="button" aria-label={label} disabled={busy} onClick={() => input.current?.click()} className={cx("grid w-full place-items-center rounded-xl border border-dashed text-center text-sm transition-colors disabled:opacity-60", over ? "border-teal bg-teal/15" : "border-line hover:border-teal", className)}>{busy ? "Uploading…" : children}</button>
+      <button type="button" aria-label={label} disabled={busy} onClick={() => input.current?.click()} className={cx("grid w-full place-items-center rounded-xl border border-dashed text-center text-sm transition-colors disabled:opacity-60", over ? "border-teal bg-tint" : "border-signal/50 hover:border-teal", className)}>{busy ? "Uploading…" : children}</button>
       <input ref={input} type="file" accept="image/*" multiple={multiple} hidden onChange={(e) => { const f = [...(e.target.files ?? [])]; e.target.value = ""; if (f.length) onFiles(f); }} />
     </div>
   );

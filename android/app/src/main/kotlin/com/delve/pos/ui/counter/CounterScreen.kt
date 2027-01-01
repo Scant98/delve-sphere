@@ -1,46 +1,57 @@
 package com.delve.pos.ui.counter
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Share
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Tab
-import androidx.compose.material3.PrimaryTabRow
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.createSavedStateHandle
@@ -48,32 +59,41 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.delve.pos.R
 import com.delve.pos.data.PosRepository
 import com.delve.pos.domain.Business
+import com.delve.pos.domain.Money
 import com.delve.pos.domain.Order
 import com.delve.pos.domain.OrderStatus
 import com.delve.pos.domain.OrderType
 import com.delve.pos.domain.Vertical
 import com.delve.pos.domain.balance
+import com.delve.pos.ui.common.BigAmount
 import com.delve.pos.ui.common.BusyButton
 import com.delve.pos.ui.common.Cart
+import com.delve.pos.ui.common.ChoiceChip
 import com.delve.pos.ui.common.CollectMessages
 import com.delve.pos.ui.common.ComposerActions
 import com.delve.pos.ui.common.EmptyState
-import com.delve.pos.ui.common.Pill
+import com.delve.pos.ui.common.PosCard
 import com.delve.pos.ui.common.SaleComposer
-import com.delve.pos.ui.common.TouchTarget
+import com.delve.pos.ui.common.SecondaryButton
+import com.delve.pos.ui.common.StatusDot
 import com.delve.pos.ui.common.elapsedText
 import com.delve.pos.ui.common.rememberNowMs
-import com.delve.pos.domain.Money
+import com.delve.pos.ui.shift.CashierShiftScreen
+import com.delve.pos.ui.shift.ReportScreen
+import com.delve.pos.ui.theme.LocalPalette
+import com.delve.pos.ui.theme.accentFill
 
-private enum class CounterTab { ToPay, NewSale, Today }
+private enum class CounterTab { ToPay, NewSale, Today, Report, Shift }
 
 /**
- * Counter: orders waiting for payment, quick sale (restaurant) / the whole sale screen (retail), and today's sales with receipts.
+ * Counter: orders waiting for payment, quick sale (restaurant) / the whole sale screen (retail), today's sales with receipts, the day
+ * report and closing the shift. The sections stand along the side on a tablet and under the thumb on a phone.
  * Phone: list OR detail. 720 dp+: list and detail side by side.
  */
 @Composable
 fun CounterScreen(repo: PosRepository) {
-    val vm = viewModel { CounterViewModel(repo, createSavedStateHandle()) }
+    // One per person, like the waiter's: the next cashier starts with an empty sale.
+    val vm = viewModel(key = remember { "counter-${repo.session.value?.staff?.id}" }) { CounterViewModel(repo, createSavedStateHandle()) }
     val business by repo.business.collectAsStateWithLifecycle(initialValue = null)
     val session by repo.session.collectAsStateWithLifecycle()
     val billing by repo.ordersBilling.collectAsStateWithLifecycle(initialValue = emptyList())
@@ -83,6 +103,7 @@ fun CounterScreen(repo: PosRepository) {
     val staff by repo.staff.collectAsStateWithLifecycle(initialValue = emptyList())
     val categories by repo.categories.collectAsStateWithLifecycle(initialValue = emptyList())
     val products by repo.products.collectAsStateWithLifecycle(initialValue = emptyList())
+    val waiting by repo.shiftsWaiting.collectAsStateWithLifecycle(initialValue = emptyList())
     val detailId by vm.detailId.collectAsStateWithLifecycle()
     val payId by vm.payId.collectAsStateWithLifecycle()
     val cart by vm.cart.collectAsStateWithLifecycle()
@@ -94,7 +115,7 @@ fun CounterScreen(repo: PosRepository) {
 
     val biz = business ?: run { Box(Modifier.fillMaxSize()) {}; return }
     val retail = biz.vertical == Vertical.Retail
-    val tabs = if (retail) listOf(CounterTab.NewSale, CounterTab.ToPay, CounterTab.Today) else listOf(CounterTab.ToPay, CounterTab.NewSale, CounterTab.Today)
+    val tabs = (if (retail) listOf(CounterTab.NewSale, CounterTab.ToPay) else listOf(CounterTab.ToPay, CounterTab.NewSale)) + listOf(CounterTab.Today, CounterTab.Report, CounterTab.Shift)
     var tabIndex by rememberSaveable { mutableIntStateOf(0) }
     val tab = tabs[tabIndex.coerceIn(0, tabs.lastIndex)]
 
@@ -107,37 +128,32 @@ fun CounterScreen(repo: PosRepository) {
     val canPay = role?.canPay == true
     val summary = daySummary(today)
 
-    BackHandler(enabled = detailId != null && tab != CounterTab.NewSale) { vm.closeDetail() }
+    BackHandler(enabled = detailId != null && (tab == CounterTab.ToPay || tab == CounterTab.Today)) { vm.closeDetail() }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background, contentWindowInsets = WindowInsets(0),
         snackbarHost = { SnackbarHost(snackbar) },
     ) { inner ->
-        Column(Modifier.padding(inner).fillMaxSize()) {
-            SummaryStrip(summary)
-            PrimaryTabRow(selectedTabIndex = tabs.indexOf(tab), containerColor = MaterialTheme.colorScheme.surface) {
-                tabs.forEachIndexed { i, t ->
-                    val count = when (t) { CounterTab.ToPay -> toPay.size; CounterTab.Today -> today.size; CounterTab.NewSale -> 0 }
-                    Tab(
-                        selected = tab == t, onClick = { tabIndex = i }, modifier = Modifier.heightIn(min = 52.dp),
-                        text = { Text(stringResource(t.labelRes()) + if (count > 0) " ($count)" else "", style = MaterialTheme.typography.titleSmall) },
-                    )
-                }
-            }
-            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+        Sections(
+            tabs, tab, badge = { when (it) { CounterTab.ToPay -> toPay.size; CounterTab.Shift -> waiting.size; else -> 0 } },
+            onPick = { vm.closeDetail(); tabIndex = tabs.indexOf(it) }, modifier = Modifier.padding(inner),
+        ) {
+            BoxWithConstraints(Modifier.fillMaxSize()) {
                 val wide = maxWidth >= 720.dp
                 when (tab) {
+                    CounterTab.Report -> ReportScreen(repo, biz)
+                    CounterTab.Shift -> CashierShiftScreen(repo, biz, vm)
                     CounterTab.NewSale -> {
                         val productMap = remember(products) { products.associateBy { it.id } }
                         val lines = Cart.toUi(cart, productMap)
                         SaleComposer(
                             categories = categories, products = products, lines = lines, totals = Cart.totals(lines, biz.vatRatePercent),
                             vatRatePercent = biz.vatRatePercent, showPrepHint = !retail, canVoidSent = false, startOnCart = false,
-                            actions = ComposerActions(vm::add, vm::setQty, vm::remove, vm::setNote),
+                            actions = ComposerActions(vm::add, vm::setQty, vm::remove, vm::setNote, onCustom = vm::addCustom),
                             header = {
                                 if (!retail) Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 6.dp)) {
-                                    FilterChip(selected = saleType == OrderType.Counter, onClick = { vm.setSaleType(OrderType.Counter) }, label = { Text(stringResource(R.string.counter_sale)) }, modifier = Modifier.heightIn(min = 48.dp))
-                                    FilterChip(selected = saleType == OrderType.Takeaway, onClick = { vm.setSaleType(OrderType.Takeaway) }, label = { Text(stringResource(R.string.takeaway)) }, modifier = Modifier.heightIn(min = 48.dp))
+                                    ChoiceChip(stringResource(R.string.counter_sale), saleType == OrderType.Counter, { vm.setSaleType(OrderType.Counter) })
+                                    ChoiceChip(stringResource(R.string.takeaway), saleType == OrderType.Takeaway, { vm.setSaleType(OrderType.Takeaway) })
                                 }
                             },
                             footer = {
@@ -154,8 +170,10 @@ fun CounterScreen(repo: PosRepository) {
                         val emptyText = if (tab == CounterTab.ToPay) R.string.counter_nothing_to_pay else R.string.counter_nothing_today
                         val listPane: @Composable (Modifier) -> Unit = { m ->
                             Column(m) {
-                                if (tab == CounterTab.Today) ShareSummaryButton(biz, today, Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp))
-                                OrderList(biz, list, tableNames, staffNames, now, selectedId = if (wide) detailId else null, emptyText = emptyText, onClick = { vm.openDetail(it.id) }, modifier = Modifier.weight(1f).fillMaxWidth())
+                                if (tab == CounterTab.ToPay) ListHeader(stringResource(R.string.tab_to_pay), toPay.sumOf { it.balance })
+                                else ListHeader(pluralStringResource(R.plurals.summary_today, summary.count, summary.count), summary.total)
+                                if (tab == CounterTab.Today) ShareSummaryButton(biz, today, Modifier.padding(horizontal = 16.dp))
+                                OrderList(biz, list, grouped = tab == CounterTab.ToPay, tableNames, staffNames, now, selectedId = if (wide) detailId else null, emptyText = emptyText, onClick = { vm.openDetail(it.id) }, modifier = Modifier.weight(1f).fillMaxWidth())
                             }
                         }
                         val detailPane: @Composable (Modifier) -> Unit = { m ->
@@ -198,7 +216,7 @@ fun CounterScreen(repo: PosRepository) {
     LaunchedEffect(addOrder?.status) { if (addOrder?.status?.isClosed == true) vm.closeAdd() }
     if (addId != null && addOrder != null && !addOrder.status.isClosed) AddItemSheet(
         categories = categories, products = products,
-        onAdd = { vm.addAndSend(addOrder.id, it.id) }, onDone = vm::closeAdd,
+        onAdd = { vm.addAndSend(addOrder.id, it.id) }, onCustom = { n, p -> vm.addCustomAndSend(addOrder.id, n, p) }, onDone = vm::closeAdd,
     )
 }
 
@@ -207,7 +225,8 @@ fun CounterScreen(repo: PosRepository) {
 private fun ShareSummaryButton(business: Business, today: List<Order>, modifier: Modifier = Modifier) {
     val ctx = LocalContext.current
     val res = LocalResources.current
-    OutlinedButton(
+    SecondaryButton(
+        stringResource(R.string.action_share_summary), modifier = modifier.fillMaxWidth(), icon = Icons.Filled.Share,
         onClick = {
             val s = SummaryStrings(
                 heading = res.getString(R.string.summary_heading), date = res.getString(R.string.summary_date), paidOrders = res.getString(R.string.summary_paid_orders),
@@ -216,25 +235,55 @@ private fun ShareSummaryButton(business: Business, today: List<Order>, modifier:
             )
             shareText(ctx, DaySummaryText.build(business, today, System.currentTimeMillis(), s), res.getString(R.string.summary_share_subject, business.name))
         },
-        modifier = modifier.fillMaxWidth().heightIn(min = TouchTarget), shape = MaterialTheme.shapes.medium,
-    ) {
-        Icon(Icons.Filled.Share, null, Modifier.size(18.dp))
-        Text(stringResource(R.string.action_share_summary), Modifier.padding(start = 8.dp), style = MaterialTheme.typography.titleSmall)
-    }
+    )
 }
 
 private fun CounterTab.labelRes() = when (this) {
     CounterTab.ToPay -> R.string.tab_to_pay; CounterTab.NewSale -> R.string.tab_new_sale; CounterTab.Today -> R.string.tab_today
+    CounterTab.Report -> R.string.tab_report; CounterTab.Shift -> R.string.tab_shift
+}
+private fun CounterTab.iconRes() = when (this) {
+    CounterTab.ToPay -> R.drawable.ic_pay; CounterTab.NewSale -> R.drawable.ic_cart; CounterTab.Today -> R.drawable.ic_today
+    CounterTab.Report -> R.drawable.ic_report; CounterTab.Shift -> R.drawable.ic_lock
+}
+
+/** The cashier's sections in the dark teal of the side menu, beside or below [content]. */
+@Composable
+private fun Sections(tabs: List<CounterTab>, selected: CounterTab, badge: (CounterTab) -> Int, onPick: (CounterTab) -> Unit, modifier: Modifier, content: @Composable () -> Unit) {
+    val nav = LocalPalette.current.nav
+    BoxWithConstraints(modifier.fillMaxSize()) {
+        if (maxWidth >= 600.dp) Row(Modifier.fillMaxSize()) {
+            Column(Modifier.width(104.dp).fillMaxHeight().background(nav).verticalScroll(rememberScrollState()).selectableGroup().padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                tabs.forEach { t -> Section(t, t == selected, badge(t), Modifier.fillMaxWidth().heightIn(min = 72.dp)) { onPick(t) } }
+            }
+            Box(Modifier.weight(1f)) { content() }
+        } else Column(Modifier.fillMaxSize()) {
+            Box(Modifier.weight(1f)) { content() }
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).background(nav).selectableGroup().padding(6.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                tabs.forEach { t -> Section(t, t == selected, badge(t), Modifier.weight(1f).fillMaxHeight().heightIn(min = 56.dp)) { onPick(t) } }
+            }
+        }
+    }
 }
 
 @Composable
-private fun SummaryStrip(s: DaySummary) {
-    Row(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(pluralStringResource(R.plurals.summary_today, s.count, s.count), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(Money.format(s.total), style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
+private fun Section(tab: CounterTab, selected: Boolean, badge: Int, modifier: Modifier, onClick: () -> Unit) {
+    val ink = if (selected) Color.White else Color(0xFFC4DAD5)
+    Surface(selected = selected, onClick = onClick, modifier = modifier, shape = MaterialTheme.shapes.small, color = if (selected) Color.White.copy(alpha = 0.15f) else Color.Transparent, contentColor = ink) {
+        Column(Modifier.padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically), horizontalAlignment = Alignment.CenterHorizontally) {
+            BadgedBox(badge = { if (badge > 0) Badge(containerColor = Color.White, contentColor = Color(0xFF003B33)) { Text(badge.toString(), style = MaterialTheme.typography.labelSmall) } }) {
+                Icon(painterResource(tab.iconRes()), null, Modifier.size(24.dp))
+            }
+            Text(stringResource(tab.labelRes()), style = MaterialTheme.typography.labelSmall, fontWeight = if (selected) FontWeight.SemiBold else null, textAlign = TextAlign.Center)
+        }
+    }
+}
+
+@Composable
+private fun ListHeader(title: String, amount: Long) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(title, Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall)
+        BigAmount(amount, MaterialTheme.typography.headlineSmall)
     }
 }
 
@@ -247,53 +296,50 @@ fun orderTitle(o: Order, tableName: String?): String = when (o.type) {
 
 @Composable
 private fun OrderList(
-    business: Business, list: List<Order>, tableNames: Map<String, String>, staffNames: Map<String, String>, now: Long, selectedId: String?,
+    business: Business, list: List<Order>, grouped: Boolean, tableNames: Map<String, String>, staffNames: Map<String, String>, now: Long, selectedId: String?,
     emptyText: Int, onClick: (Order) -> Unit, modifier: Modifier,
 ) {
     if (list.isEmpty()) { Box(modifier) { EmptyState(stringResource(emptyText)) }; return }
-    LazyColumn(modifier, contentPadding = androidx.compose.foundation.layout.PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        items(list, key = { it.id }) { o -> OrderRow(business, o, tableNames, staffNames[o.staffId] ?: o.staffName, now, o.id == selectedId) { onClick(o) } }
+    LazyColumn(modifier, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        // Who asked for the bill comes first.
+        val groups = if (grouped) listOf(OrderStatus.Billing to R.string.group_billing, OrderStatus.Open to R.string.group_open).map { (s, title) -> title to list.filter { it.status == s } } else listOf(null to list)
+        groups.filter { it.second.isNotEmpty() }.forEach { (title, orders) ->
+            if (title != null) item(key = "g-$title") { Text("${stringResource(title)}  ${orders.size}", Modifier.padding(top = 4.dp), style = MaterialTheme.typography.titleSmall) }
+            items(orders, key = { it.id }) { o -> OrderRow(business, o, tableNames, staffNames[o.staffId] ?: o.staffName, now, o.id == selectedId) { onClick(o) } }
+        }
     }
 }
 
 @Composable
 private fun OrderRow(business: Business, o: Order, tableNames: Map<String, String>, waiter: String?, now: Long, selected: Boolean, onClick: () -> Unit) {
     val c = MaterialTheme.colorScheme
-    Card(
-        onClick = onClick, modifier = Modifier.fillMaxWidth().heightIn(min = 76.dp), shape = MaterialTheme.shapes.medium,
-        colors = CardDefaults.cardColors(containerColor = if (selected) c.primaryContainer else c.surfaceContainer),
-    ) {
-        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(orderTitle(o, o.tableId?.let(tableNames::get)), style = MaterialTheme.typography.titleLarge)
-                    StatusChip(o)
-                }
+    val toPay = !o.status.isClosed
+    PosCard(Modifier.fillMaxWidth(), onClick = onClick, selected = selected) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(orderTitle(o, o.tableId?.let(tableNames::get)), style = MaterialTheme.typography.titleMedium)
                 val meta = listOfNotNull(
                     if (o.number > 0) stringResource(R.string.order_short, o.number.toString()) else null,
-                    o.customerName, waiter,
-                    if (o.status == OrderStatus.Paid || o.status == OrderStatus.Void) null else elapsedText(now, o.createdAt),
+                    o.customerName, waiter, if (toPay) elapsedText(now, o.createdAt) else null,
                 ).joinToString(" · ")
-                if (meta.isNotEmpty()) Text(meta, style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant, maxLines = 1)
+                if (meta.isNotEmpty()) Text(meta, style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)
+                if (o.status == OrderStatus.Void) OrderStatusDot(o)
+                if (toPay && o.paid > 0) Text(stringResource(R.string.balance_short, Money.format(o.balance)), style = MaterialTheme.typography.labelMedium, color = c.tertiary)
                 MethodChips(business, o, Modifier.padding(top = 2.dp), showLabel = false)
             }
-            Column(horizontalAlignment = Alignment.End) {
-                Text(Money.format(o.total), style = MaterialTheme.typography.titleLarge)
-                if (o.status == OrderStatus.Open || o.status == OrderStatus.Billing) {
-                    if (o.paid > 0) Text(stringResource(R.string.balance_short, Money.format(o.balance)), style = MaterialTheme.typography.bodySmall, color = c.tertiary)
-                }
-            }
+            BigAmount(o.total, MaterialTheme.typography.titleLarge, color = if (o.status == OrderStatus.Void) c.onSurfaceVariant else c.onSurface)
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = c.onSurfaceVariant)
         }
     }
 }
 
 @Composable
-fun StatusChip(o: Order) {
+fun OrderStatusDot(o: Order) {
     val c = MaterialTheme.colorScheme
     when (o.status) {
-        OrderStatus.Billing -> Pill(stringResource(R.string.table_billing), c.tertiary, c.onTertiary)
-        OrderStatus.Open -> Pill(stringResource(R.string.status_open), c.secondaryContainer, c.onSecondaryContainer)
-        OrderStatus.Paid -> Pill(stringResource(R.string.status_paid), c.primaryContainer, c.onPrimaryContainer)
-        OrderStatus.Void -> Pill(stringResource(R.string.status_void), c.errorContainer, c.onErrorContainer)
+        OrderStatus.Billing -> StatusDot(stringResource(R.string.table_billing), c.tertiary, color = c.tertiary)
+        OrderStatus.Open -> StatusDot(stringResource(R.string.status_open), c.outline)
+        OrderStatus.Paid -> StatusDot(stringResource(R.string.status_paid), c.accentFill)
+        OrderStatus.Void -> StatusDot(stringResource(R.string.status_void), c.error, color = c.error)
     }
 }

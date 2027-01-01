@@ -56,8 +56,8 @@ import kotlinx.serialization.Serializable
     }
 }
 
-/** One printed line. [big] is double size, so half as many characters fit. */
-@Serializable data class Line(val text: String, val bold: Boolean = false, val big: Boolean = false, val center: Boolean = false)
+/** One printed line. [big] is double size, so half as many characters fit; [tall] is only double height. Slips wait in the queue as JSON: a new field needs a default. */
+@Serializable data class Line(val text: String, val bold: Boolean = false, val big: Boolean = false, val center: Boolean = false, val tall: Boolean = false)
 
 /** Guess for a business that has not chosen yet, English and Swahili. Shown on the settings screen, where it can be changed. */
 fun looksLikeBar(category: String): Boolean = BAR_WORDS.containsMatchIn(category)

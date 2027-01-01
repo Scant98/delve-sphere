@@ -11,6 +11,7 @@
     <string name="counter_nothing_today">No sales yet today.</string>
     <string name="counter_select_order">Select an order</string>
     <string name="back_to_orders">Back to orders</string>
+    <string name="action_open_bill">Open bill</string>
     <string name="balance_short">Balance %1$s</string>
     <string name="action_charge">Charge %1$s</string>
     <string name="action_pay">Pay %1$s</string>
@@ -20,7 +21,7 @@
     <string name="void_reason_shown">Voided. Reason: %1$s</string>
 
     <!-- Pay sheet -->
-    <string name="pay_balance_due">Balance to pay</string>
+    <string name="pay_balance_due">Left to pay</string>
     <string name="pay_already_paid">Already paid</string>
     <string name="pay_method">Payment method</string>
     <string name="pay_amount">Amount</string>
@@ -70,9 +71,9 @@
     <string name="summary_generated">Generated</string>
 
     <!-- Receipt (also the shared text) -->
-    <string name="receipt_no_label">Receipt no. %1$s</string>
-    <string name="receipt_pending">pending</string>
+    <string name="receipt_pending">number pending</string>
     <string name="receipt_receipt">Receipt</string>
+    <string name="receipt_bill">Bill</string>
     <string name="receipt_order">Order</string>
     <string name="receipt_table">Table</string>
     <string name="receipt_customer">Customer</string>
@@ -80,10 +81,15 @@
     <string name="receipt_tin">TIN</string>
     <string name="receipt_vrn">VRN</string>
     <string name="receipt_tel">Tel</string>
+    <string name="receipt_months">Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec</string>
+    <string name="receipt_qty">Qty</string>
+    <string name="receipt_item">Item</string>
+    <string name="receipt_vat">VAT %1$d%% included</string>
+    <string name="receipt_ref">ref %1$s</string>
     <string name="receipt_paid">Paid</string>
     <string name="receipt_change">Change</string>
-    <string name="receipt_balance">Balance due</string>
-    <string name="receipt_not_fiscal">Not a TRA fiscal receipt</string>
+    <string name="receipt_balance">To pay</string>
+    <string name="receipt_not_fiscal">Internal receipt, not a TRA fiscal receipt</string>
     <string name="receipt_share_subject">Receipt - %1$s</string>
     <string name="action_share_receipt">Share receipt</string>
     <string name="action_add_item">Add item</string>

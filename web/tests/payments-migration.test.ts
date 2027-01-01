@@ -21,7 +21,7 @@ test("v10 keeps every payment as it was, in order, and then takes a method of th
   migrate(db);
   assert.equal(db.prepare("PRAGMA user_version").get()!.user_version, MIGRATIONS.length);
   assert.deepEqual(rows(), before);
-  assert.deepEqual(db.prepare("SELECT name FROM sqlite_master WHERE type='index' AND tbl_name='payments' AND sql IS NOT NULL ORDER BY name").all().map((r) => r.name), ["payments_business", "payments_order"]);
+  assert.deepEqual(db.prepare("SELECT name FROM sqlite_master WHERE type='index' AND tbl_name='payments' AND sql IS NOT NULL ORDER BY name").all().map((r) => r.name), ["payments_business", "payments_order", "payments_uncounted"]);
   add("n", "crdb", 8); assert.equal(rows().length, 4);
   assert.throws(() => db.exec("UPDATE payments SET amount = 0"), /CHECK/);
   db.exec("DELETE FROM orders"); assert.equal(rows().length, 0);                  // still tied to its order

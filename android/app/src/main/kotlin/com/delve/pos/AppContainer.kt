@@ -66,7 +66,7 @@ class AppContainer(context: Context) {
     private val applier = ChangeApplier(store)
     private val flusher = OutboxFlusher(api, store, applier) { sessionStore.session.value?.accessPaused == true }
     private val engine = SyncEngine(api, store, applier, flusher, appScope, onUnauthorized = { repo.onTokenRejected() },
-        onOpen = { printing.online() }, onChange = { printing.changed(it) })
+        onOpen = { printing.online() }, onChange = { printing.changed(it) }, onSnapshot = { settings.keepTeam(it.business, it.team) })
     private val commands = OrderCommands(
         store, session = { sessionStore.session.value }, now = System::currentTimeMillis,
         newId = { UUID.randomUUID().toString() }, onEnqueued = engine::kick,

@@ -9,6 +9,7 @@ import com.delve.pos.domain.Optimistic
 import com.delve.pos.domain.Order
 import com.delve.pos.domain.PosJson
 import com.delve.pos.domain.Product
+import com.delve.pos.domain.ShiftAsk
 import com.delve.pos.domain.Snapshot
 import com.delve.pos.domain.Staff
 import com.delve.pos.domain.Table
@@ -21,6 +22,8 @@ object EntityKind {
     const val Category = "category"
     const val Product = "product"
     const val Table = "table"
+    /** A waiter's closing that waits for the cashier. */
+    const val Shift = "shift"
 }
 
 /**
@@ -37,6 +40,7 @@ class ChangeApplier(private val store: LocalStore) {
         s.categories.forEach { store.putEntity(EntityKind.Category, it.id, PosJson.encodeToString(Category.serializer(), it)) }
         s.products.forEach { store.putEntity(EntityKind.Product, it.id, PosJson.encodeToString(Product.serializer(), it)) }
         s.tables.forEach { store.putEntity(EntityKind.Table, it.id, PosJson.encodeToString(Table.serializer(), it)) }
+        s.waiting.forEach { store.putEntity(EntityKind.Shift, it.id, PosJson.encodeToString(ShiftAsk.serializer(), it)) }
         s.orders.forEach { store.putOrder(it, it.updatedAt) }
 
         // Re-apply unsynced local work (including orders that only exist locally).
@@ -60,6 +64,7 @@ class ChangeApplier(private val store: LocalStore) {
                 EntityKind.Category -> putTyped(e, EntityKind.Category, Category.serializer())
                 EntityKind.Product -> putTyped(e, EntityKind.Product, Product.serializer())
                 EntityKind.Table -> putTyped(e, EntityKind.Table, Table.serializer())
+                EntityKind.Shift -> putTyped(e, EntityKind.Shift, ShiftAsk.serializer())
                 else -> Unit // unknown entity from a newer server: ignore, but still advance seq
             }
         } catch (ex: SerializationException) {

@@ -1,13 +1,16 @@
 "use client";
-import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Fragment, useState, type ReactNode } from "react";
 import { DEFAULT_WHATSAPP, waLink } from "@/lib/store";
 import { StoreProvider, useStore, type Conn } from "./store";
-import { Button, Card, cx, ErrorState, Loading } from "./ui";
+import { Avatar } from "./sign-in";
+import { Button, cx, ErrorState, Loading, Notice } from "./ui";
 
 type Vis = { restaurant: boolean; kitchen: boolean; till: boolean; owner: boolean };
+/** The menu is longer than most screens: the page you are on is always in sight. */
+const intoView = (e: HTMLElement | null) => e?.scrollIntoView({ block: "nearest" });
+
 interface NavItem { group?: string; href: string; label: string; icon: string; show: (v: Vis) => boolean }
 const NAV: NavItem[] = [
   { href: "/home", label: "Home", icon: "M3 11l9-7 9 7M5 9.5V20h5v-6h4v6h5V9.5", show: () => true },
@@ -49,9 +52,9 @@ function Icon({ d }: { d: string }) {
 export function ConnIndicator({ conn }: { conn: Conn }) {
   const live = conn === "live";
   return (
-    <span role="status" className={cx("inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-medium", live ? "border-teal/40 text-teal-hi" : "border-warn/40 text-warn")}>
-      <span className={cx("size-2 rounded-full", live ? "bg-teal-hi" : "bg-warn")} style={live ? undefined : { animation: "pulse-dot 1.2s ease-in-out infinite" }} />
-      {live ? "Live" : conn === "connecting" ? "Connecting" : "Reconnecting"}
+    <span role="status" className={cx("inline-flex shrink-0 items-center gap-2 text-sm font-medium", live ? "text-mist" : "text-warn")}>
+      <span className={cx("size-2 rounded-full", live ? "bg-teal" : "bg-warn")} style={live ? undefined : { animation: "pulse-dot 1.2s ease-in-out infinite" }} />
+      {live ? "Online" : conn === "connecting" ? "Connecting" : "Reconnecting"}
     </span>
   );
 }
@@ -65,11 +68,11 @@ function Inner({ children }: { children: ReactNode }) {
   if (s.paused) {
     return (
       <main className="mx-auto flex min-h-dvh max-w-md flex-col items-center justify-center gap-4 p-6 text-center">
-        <Image src="/delve-mark.png" alt="DELVE" width={72} height={54} />
+        <span role="img" aria-label="DELVE" className="brand-logo h-6" />
         <h1 className="text-xl font-semibold">Your DELVE service is paused</h1>
         <p className="text-signal">Contact DELVE to turn it on again. Your data is kept, and this page opens by itself once the service is back.</p>
         <div className="flex gap-2">
-          <a href={waLink(DEFAULT_WHATSAPP, "Hello, our DELVE service is paused. How can we turn it on again?")} target="_blank" rel="noopener" className="inline-flex min-h-11 items-center rounded-xl bg-teal px-4 text-sm font-semibold text-on-accent hover:bg-teal-hi">Message DELVE</a>
+          <a href={waLink(DEFAULT_WHATSAPP, "Hello, our DELVE service is paused. How can we turn it on again?")} target="_blank" rel="noopener" className="accent-fill inline-flex min-h-11.5 items-center rounded-xl px-4 font-semibold">Message DELVE</a>
           <Button onClick={s.logout}>Sign out</Button>
         </div>
       </main>
@@ -78,7 +81,7 @@ function Inner({ children }: { children: ReactNode }) {
   if (s.forbidden) {
     return (
       <main className="mx-auto flex min-h-dvh max-w-md flex-col items-center justify-center gap-4 p-6 text-center">
-        <Image src="/delve-mark.png" alt="DELVE" width={72} height={54} />
+        <span role="img" aria-label="DELVE" className="brand-logo h-6" />
         <h1 className="text-xl font-semibold">Back-office is for owners, managers and accountants</h1>
         <p className="text-signal">{s.me?.name ? `${s.me.name} is signed in as ${s.me.role}.` : "Your role has no access."} Please sign in with an owner, manager or accountant account. Open <a className="underline" href="/my-work">My work</a> for shifts, pay and leave.</p>
         <Button variant="primary" onClick={s.logout}>Sign out</Button>
@@ -95,68 +98,59 @@ function Inner({ children }: { children: ReactNode }) {
   const vis = { restaurant: s.business.vertical === "restaurant", kitchen: s.business.modules.includes("kitchen"), till: s.me.role !== "accountant", owner: s.me.role === "owner" };
   const items = NAV.filter((n) => n.show(vis));
 
+  const here = (href: string) => path === href || path.startsWith(`${href}/`);
   const links = (
-    <nav aria-label="Main" className="flex min-h-0 flex-col gap-1 overflow-y-auto">
-      {items.map((n) => {
-        const active = path === n.href || path.startsWith(`${n.href}/`);
-        return (
-          <Fragment key={n.href}>
-          {n.group && <p className="px-3 pt-3 text-xs font-medium text-signal">{n.group}</p>}
-          <Link
-            href={n.href}
-            onClick={() => setOpen(false)}
-            aria-current={active ? "page" : undefined}
-            className={cx("flex min-h-11 shrink-0 items-center gap-3 rounded-xl px-3 text-sm font-medium transition-colors md:min-h-9", active ? "bg-teal/15 text-teal-hi" : "text-signal hover:bg-raised hover:text-mist")}
-          >
+    <nav aria-label="Main" className="no-scrollbar flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto pb-3">
+      {items.map((n) => (
+        <Fragment key={n.href}>
+          {n.group && <p className="px-3 pt-4 pb-1 text-xs text-nav-soft">{n.group}</p>}
+          <Link href={n.href} onClick={() => setOpen(false)} aria-current={here(n.href) ? "page" : undefined} ref={here(n.href) ? intoView : undefined}
+            className={cx("flex min-h-11 shrink-0 items-center gap-3 rounded-xl px-3 text-[0.9375rem] font-medium transition-colors md:pointer-fine:min-h-10", here(n.href) ? "bg-white/15 text-white" : "text-nav-soft hover:bg-white/10 hover:text-white")}>
             <Icon d={n.icon} /> {n.label}
           </Link>
-          </Fragment>
-        );
-      })}
+        </Fragment>
+      ))}
     </nav>
   );
+  const TABS = vis.till ? ["/home", "/orders", "/pos", "/live"] : ["/home", "/statements", "/money", "/reports"], tabs = TABS.map((h) => items.find((n) => n.href === h)).filter((n) => !!n);
+  const outButton = <button type="button" onClick={s.logout} className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-[0.9375rem] font-medium text-nav-soft transition-colors hover:bg-white/10 hover:text-white"><Icon d="M14 4H5v16h9M10 12h10M16 8l4 4-4 4" /> Sign out</button>;
 
   return (
-    <div className="min-h-dvh md:grid md:grid-cols-[15rem_1fr]">
-      {/* Desktop sidebar */}
-      <aside className="sticky top-0 hidden h-dvh flex-col gap-4 border-r border-line bg-surface p-4 md:flex">
-        <Image src="/delve-wordmark.png" alt="DELVE" width={887} height={539} className="brand-wordmark mx-auto h-16 w-auto" priority />
-        <div className="px-1">
-          <p className="truncate font-semibold">{s.business.name}</p>
-          <p className="text-xs text-signal">Code {s.business.code} · {s.business.vertical}</p>
-        </div>
+    <div className="min-h-dvh md:grid md:grid-cols-[14.5rem_minmax(0,1fr)]">
+      <aside className="on-nav sticky top-0 hidden h-dvh flex-col bg-nav px-2.5 pt-5 pb-2.5 md:flex">
+        <Link href="/home" aria-label="DELVE, home" className="mb-3 inline-flex min-h-8 items-center px-3"><span className="brand-logo h-4.5" /></Link>
         {links}
-        <div className="mt-auto space-y-3">
-          <ConnIndicator conn={s.conn} />
-          <p className="truncate text-xs text-signal">{s.me.name} ({s.me.role})</p>
-          <Button className="w-full" onClick={s.logout}>Sign out</Button>
-        </div>
+        <div className="border-t border-white/15 pt-2">{outButton}</div>
       </aside>
 
-      <div className="min-w-0">
-        {/* Mobile top bar */}
-        <header className="sticky top-0 z-20 flex items-center justify-between gap-3 border-b border-line bg-surface px-4 py-2 md:hidden">
-          <div className="flex min-w-0 items-center gap-3">
-            <Image src="/delve-mark.png" alt="DELVE" width={499} height={373} className="h-7 w-auto" />
-            <span className="truncate text-sm font-semibold">{s.business.name}</span>
-          </div>
-          <div className="flex items-center gap-2">
+      <div className="min-w-0 pb-20 md:pb-0 print:pb-0">
+        <header className="sticky top-0 z-20 md:px-5 md:pt-2">
+          <div className="flex min-h-14 items-center gap-3 border-b border-edge bg-surface px-4 shadow-card md:rounded-2xl md:border">
+            <span role="img" aria-label="DELVE" className="brand-logo h-3.5 shrink-0 md:hidden" />
+            <p className="min-w-0 flex-1 truncate font-semibold text-teal-hi">{s.business.name} <span className="ml-2 hidden text-sm font-normal text-signal sm:inline">Code {s.business.code}</span></p>
             <ConnIndicator conn={s.conn} />
-            <Button small variant="ghost" aria-expanded={open} aria-controls="mobile-nav" onClick={() => setOpen((o) => !o)} aria-label="Menu">
-              <svg viewBox="0 0 24 24" className="size-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d={open ? "M6 6l12 12M18 6L6 18" : "M4 7h16M4 12h16M4 17h16"} /></svg>
-            </Button>
+            <div className="flex items-center gap-2.5"><Avatar name={s.me.name} className="size-9 text-sm" /><p className="hidden text-sm leading-tight md:block"><span className="block font-semibold">{s.me.name}</span><span className="text-signal capitalize">{s.me.role}</span></p></div>
           </div>
         </header>
-        {open && (
-          <div id="mobile-nav" className="sticky top-[53px] z-10 max-h-[calc(100dvh-53px)] space-y-3 overflow-y-auto border-b border-line bg-surface p-3 md:hidden">
-            {links}
-            <Button className="w-full" onClick={s.logout}>Sign out ({s.me.name})</Button>
-          </div>
-        )}
-        <main className="mx-auto max-w-6xl p-4 md:p-6">
-          {s.error && <Card className="mb-4 border-warn/40 text-warn">{s.error}</Card>}
+        <main className="mx-auto max-w-6xl px-4 py-5 md:px-6 md:py-6">
+          {s.error && <div className="mb-4"><Notice>{s.error}</Notice></div>}
           {s.ready ? children : <Loading label="Loading your business…" />}
         </main>
+      </div>
+
+      {/* Phone: the four places used most, and everything else behind More */}
+      <div id="mobile-nav" className="md:hidden">
+        {open && <div className="on-nav fixed inset-0 z-30 flex flex-col bg-nav px-3 pt-4 pb-24"><p className="px-3 pb-1 text-sm text-nav-soft">{s.me.name}, {s.me.role}</p>{links}{outButton}</div>}
+        <nav aria-label="Most used" className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)]">
+          {tabs.map((n) => (
+            <Link key={n.href} href={n.href} onClick={() => setOpen(false)} aria-current={!open && here(n.href) ? "page" : undefined} className={cx("flex min-h-16 flex-col items-center justify-center gap-1 text-xs font-medium", !open && here(n.href) ? "text-teal-hi" : "text-signal")}>
+              <span className={cx("grid h-8 place-items-center rounded-full px-4", n.href === "/pos" ? "accent-fill" : !open && here(n.href) && "bg-tint")}><Icon d={n.icon} /></span>{n.label}
+            </Link>
+          ))}
+          <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className={cx("flex min-h-16 flex-col items-center justify-center gap-1 text-xs font-medium", open ? "text-teal-hi" : "text-signal")}>
+            <span className={cx("grid h-8 place-items-center rounded-full px-4", open && "bg-tint")}><Icon d={open ? "M6 6l12 12M18 6L6 18" : "M5 12h.01M12 12h.01M19 12h.01"} /></span>{open ? "Close" : "More"}
+          </button>
+        </nav>
       </div>
     </div>
   );

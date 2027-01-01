@@ -2,8 +2,8 @@
 import { useState } from "react";
 import { eatDate, eatStamp } from "@/lib/client";
 import type { Schedule, Shift } from "@/lib/work";
-import { FormShell, Tabs, useSubmit } from "./books/bits";
-import { Button, Card, Confirm, Empty, ErrorState, Field, Input, Loading, Modal, PageHeader, Select, Toggle } from "./ui";
+import { FormShell, SwitchRow, Tabs, useSubmit } from "./books/bits";
+import { Button, Confirm, Empty, ErrorState, Field, Input, Loading, Modal, PageHeader, Select } from "./ui";
 import { useApi } from "./use-api";
 import { LeaveDetails, ShiftTime } from "./work-bits";
 
@@ -25,25 +25,23 @@ export function SchedulePage() {
       <Button disabled={!data.people.length} variant="primary" onClick={() => setShift("new")}>Add shift</Button>
     </>} />
     <Tabs tabs={[["shifts", "Today and upcoming"], ["leave", "Leave requests (" + pending + " pending)"]]} value={tab} onChange={setTab} />
-    <Card className="divide-y divide-line">
-      {tab === "shifts" ? <>
-        {!data.shifts.length && <Empty>{data.people.length ? "No shifts scheduled." : "Add employees and link their individual logins in People & pay."}</Empty>}
-        {data.shifts.map(r => <div key={r.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
-          <div className="min-w-0"><p className="font-semibold">{names.get(r.employeeId)}</p><ShiftTime shift={r} /></div>
-          <div className="flex gap-2">
-            <Button small onClick={() => setShift(r)}>Edit</Button>
+    <div className="mt-5">
+      {tab === "shifts" ? !data.shifts.length ? <Empty>{data.people.length ? "No shifts scheduled." : "Add employees and link their individual logins in People & pay."}</Empty> : <div className="card divide-y divide-line">
+        {data.shifts.map(r => <div key={r.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 py-3 sm:px-5">
+          <div className="min-w-0"><p className="font-medium">{names.get(r.employeeId)}</p><ShiftTime shift={r} /></div>
+          <div className="-mx-3 flex">
+            <Button small variant="ghost" onClick={() => setShift(r)}>Edit</Button>
             <Button small variant="ghost" onClick={() => { s.setError(null); setRemove(r); }}>Remove</Button>
           </div>
         </div>)}
-      </> : <>
-        {!data.leave.length && <Empty>No leave requests.</Empty>}
-        {data.leave.map(r => <div key={r.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
-          <div className="min-w-0"><p className="font-semibold">{names.get(r.employeeId)}</p><LeaveDetails leave={r} /></div>
+      </div> : !data.leave.length ? <Empty>No leave requests.</Empty> : <div className="card divide-y divide-line">
+        {data.leave.map(r => <div key={r.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-5">
+          <div className="min-w-0"><p className="font-medium">{names.get(r.employeeId)}</p><LeaveDetails leave={r} /></div>
           {r.status === "pending" && (r.mine ? <span className="text-sm text-signal">Needs another manager</span> :
             <Button onClick={() => setReview(r)}>Review</Button>)}
         </div>)}
-      </>}
-    </Card>
+      </div>}
+    </div>
     {shift && <ShiftForm people={data.people} shift={shift === "new" ? undefined : shift}
       close={() => setShift(null)} done={() => { setShift(null); reload(); setTab("shifts"); }} />}
     {remove && <Confirm title="Remove shift" message={"Remove this shift for " + names.get(remove.employeeId) + "?"} action="Remove"
@@ -85,7 +83,7 @@ function Review({ request, name, close, done }: { request: Request; name: string
     <FormShell {...s} action={paid ? "Approve paid leave" : "Approve unpaid leave"} onCancel={close}
       onSubmit={() => s.submit(path, { status: "approved", paid, reply })}>
       <LeaveDetails leave={request} />
-      {request.kind !== "unpaid" && <Toggle label="Paid as normal" checked={paid} onChange={setPaid} />}
+      {request.kind !== "unpaid" && <SwitchRow label="Paid as normal" checked={paid} onChange={setPaid} />}
       <p className="text-sm text-signal">Approval creates an absence in People &amp; pay. Unpaid days reduce payroll.</p>
       <Field label="Reply to employee (optional)">{id => <Input id={id} maxLength={200} value={reply} onChange={e => setReply(e.target.value)} />}</Field>
       <Button disabled={s.busy} onClick={() => s.submit(path, { status: "declined", reply })}>Decline request</Button>

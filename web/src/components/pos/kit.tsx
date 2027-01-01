@@ -65,18 +65,26 @@ export function useRun() {
 
 // ---------- parts ----------
 export const BIG = "min-h-14 w-full text-base";
-export const PATHS = {
-  back: "M15 5l-7 7 7 7", close: "M6 6l12 12M18 6L6 18", menu: "M4 7h16M4 12h16M4 17h16", plus: "M12 5v14M5 12h14", minus: "M5 12h14", bin: "M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13",
-  cart: "M3 4h3l2.5 11h9L20 7H7M9.5 20h.01M16.5 20h.01", lock: "M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3", search: "M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4", share: "M12 15V4M8 8l4-4 4 4M5 13v7h14v-7", print: "M7 9V4h10v5M7 17H4V9h16v8h-3M7 14h10v6H7z",
+const PATHS = {
+  back: "M15 5l-7 7 7 7", next: "M9 5l7 7-7 7", plus: "M12 5v14M5 12h14", minus: "M5 12h14", bin: "M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13", check: "M5 12.5l4.5 4.5L19 7.5", out: "M14 8V5H5v14h9v-3M10 12h10M17 9l3 3-3 3",
+  cart: "M3 4h3l2.5 11h9L20 7H7M9.5 20h.01M16.5 20h.01", search: "M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4", share: "M12 15V4M8 8l4-4 4 4M5 13v7h14v-7", pay: "M3 7h18v11H3zM3 11h18M7 15h3", today: "M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6", report: "M4 20h16M7 16v-5M12 16V5M17 16v-8", lock: "M6 11h12v9H6zM9 11V8a3 3 0 0 1 6 0v3", print: "M7 9V4h10v5M7 17H4V9h16v8h-3M7 14h10v6H7z",
 };
 export const Icon = ({ d, className = "size-6" }: { d: keyof typeof PATHS; className?: string }) => (
   <svg viewBox="0 0 24 24" className={cx("shrink-0", className)} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={PATHS[d]} /></svg>
 );
 export const IconButton = ({ icon, label, onClick, className }: { icon: keyof typeof PATHS; label: string; onClick: () => void; className?: string }) => (
-  <button type="button" onClick={onClick} aria-label={label} className={cx("grid size-12 shrink-0 place-items-center rounded-xl text-signal transition-colors hover:bg-raised hover:text-mist", className)}><Icon d={icon} /></button>
+  <button type="button" onClick={onClick} aria-label={label} className={cx("grid size-12 shrink-0 touch-manipulation place-items-center rounded-xl text-mist transition hover:bg-raised active:bg-tint", className)}><Icon d={icon} /></button>
 );
-export const Chip = ({ on, children, onClick }: { on: boolean; children: ReactNode; onClick: () => void }) => (
-  <button type="button" aria-pressed={on} onClick={onClick} className={cx("min-h-12 shrink-0 rounded-xl border px-4 text-sm font-medium whitespace-nowrap transition-colors", on ? "border-teal bg-teal/20 text-teal-hi" : "border-line text-signal hover:text-mist")}>{children}</button>
+export const Chip = ({ on, children, onClick, className }: { on: boolean; children: ReactNode; onClick: () => void; className?: string }) => (
+  <button type="button" aria-pressed={on} onClick={onClick} className={cx("min-h-12 shrink-0 rounded-xl px-4 text-[0.9375rem] whitespace-nowrap transition-colors", on ? "bg-tint font-semibold text-teal-hi" : "bg-raised font-medium hover:bg-tint", className)}>{children}</button>
+);
+/** A state as a dot and a word, never by colour alone. The text colour of `className` colours both. */
+export const State = ({ className, children }: { className: string; children: ReactNode }) => (
+  <span className={cx("inline-flex items-center gap-1.5 font-medium", className)}><span className="size-2 shrink-0 rounded-full bg-current" />{children}</span>
+);
+/** A big amount: the figure counts, its currency stands small before it. Never on two lines. */
+export const Tzs = ({ n, className }: { n: number; className?: string }) => (
+  <span className={cx("tnum font-semibold whitespace-nowrap", className)}><span className="text-[0.6em] font-medium text-signal">TZS</span> {n.toLocaleString("en-US")}</span>
 );
 export const Note = ({ children }: { children: ReactNode }) => <p className="grid min-h-40 place-items-center px-6 text-center text-signal">{children}</p>;
 
@@ -100,7 +108,7 @@ export function AskText({ title, label, start = "", action, required, max = 200,
     </Modal>
   );
 }
-export const INPUT = "w-full min-h-12 rounded-xl border border-line bg-abyss px-3 text-base text-mist placeholder:text-signal/70 focus:border-teal";
+export const INPUT = "w-full min-h-12 rounded-xl border border-transparent bg-raised px-3.5 text-base text-mist placeholder:text-signal focus:border-teal focus:outline-none";
 
 /** What this business calls a payment method; the standard names follow the till's language. */
 export const useMethodName = () => { const t = useT(), b = usePos().business; return (id: string) => methodName(b, id, (x) => t(`method_${x}`)); };

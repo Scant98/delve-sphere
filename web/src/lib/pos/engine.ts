@@ -1,14 +1,15 @@
 // The web till's engine (SPEC §6, same behaviour as Android): works from what is saved on this device, queues every command,
 // sends the queue in order when there is a connection, and follows the server's change stream. No React in here, so it can be tested alone.
-import type { Business, Category, ChangeEvent, Order, OrderType, PaymentMethod, PrintAsk, PrintKind, Product, Snapshot, Staff, Table, ItemStatus } from "../types.ts";
+import { keepCrew } from "../crew.ts";
+import type { Business, Category, ChangeEvent, Mate, Order, OrderType, PaymentMethod, PrintAsk, PrintKind, Product, ShiftAsk, Snapshot, Staff, Table, ItemStatus } from "../types.ts";
 import { applyOp, check, isClosed, MAX_QTY, Rejected, requestOf, type Op, type OpItem } from "./ops.ts";
 /** A line to send: a catalogue product (productId) or a line typed at the till (productId null, with name and unitPrice). */
 type CartItem = { productId: string | null; qty: number; note?: string; name?: string; unitPrice?: number };
 
 interface Entry { op: Op; attempts: number; failed?: { code: string; message: string } }
 interface Queue { owner?: { staffId: string; businessId: string; name: string }; entries: Entry[] }
-interface Saved { me: Staff | null; signedOut: boolean; business: Business | null; staff: Staff[]; categories: Category[]; products: Product[]; tables: Table[]; orders: Order[]; /** What an Android device prints when it is asked for here. */ printer: PrintKind[] }
-const NOTHING: Saved = { me: null, signedOut: false, business: null, staff: [], categories: [], products: [], tables: [], orders: [], printer: [] };
+interface Saved { me: Staff | null; signedOut: boolean; business: Business | null; staff: Staff[]; categories: Category[]; products: Product[]; tables: Table[]; orders: Order[]; /** What an Android device prints when it is asked for here. */ printer: PrintKind[]; /** Waiters whose closing the cashier has not answered. */ waiting: ShiftAsk[] }
+const NOTHING: Saved = { me: null, signedOut: false, business: null, staff: [], categories: [], products: [], tables: [], orders: [], printer: [], waiting: [] };
 
 export interface Failed { code: string; message: string; op: Op }
 export type Conn = "connecting" | "live" | "offline";
@@ -145,8 +146,10 @@ export class PosEngine {
     const held = this.tenure, r = await this.call("POST", "/auth/login", { businessCode, username, pin }, "");
     if (held !== this.tenure) return "offline";   // another window took the till meanwhile
     if (r.status !== 200) return r.status === 0 ? "offline" : r.status === 429 ? "limited" : r.code === "suspended" ? "paused" : r.status < 500 ? "invalid" : "server";
-    const d = r.data as { staff: Staff; business: Business };
-    return this.meet(d.staff, d.business) ? "ok" : "unsent";
+    const d = r.data as { staff: Staff; business: Business; team?: Mate[] };
+    if (!this.meet(d.staff, d.business)) return "unsent";
+    keepCrew(d.business, d.team, this.d.storage);
+    return "ok";
   }
   private meet(staff: Staff, business: Business): boolean {
     const o = this.q.owner;
@@ -197,7 +200,8 @@ export class PosEngine {
     if (who.status !== 200 || snap.status !== 200) { this.emit({ conn: "offline" }); return this.later("load"); }
     const x = snap.data as Snapshot;
     this.seq = x.seq; this.wait.load = 1000;
-    this.s = { me: (who.data as { staff: Staff }).staff, signedOut: false, business: x.business, staff: x.staff, categories: x.categories, products: x.products, tables: [...x.tables].sort(byZone), orders: x.orders, printer: x.printer ?? [] };
+    this.s = { me: (who.data as { staff: Staff }).staff, signedOut: false, business: x.business, staff: x.staff, categories: x.categories, products: x.products, tables: [...x.tables].sort(byZone), orders: x.orders, printer: x.printer ?? [], waiting: x.waiting ?? [] };
+    keepCrew(x.business, x.team, this.d.storage);
     this.saveSoon(); this.emit({ paused: false, skew: x.serverTime - this.d.now() });
     this.listen(); void this.send();
   }
@@ -221,6 +225,7 @@ export class PosEngine {
     else if (e.entity === "table") this.s = { ...s, tables: list(s.tables).sort(byZone) };
     else if (e.entity === "staff") this.s = { ...s, staff: list(s.staff) };
     else if (e.entity === "printer") this.s = { ...s, printer: gone ? [] : (e.data as { kinds: PrintKind[] }).kinds };
+    else if (e.entity === "shift") this.s = { ...s, waiting: list(s.waiting) };
     else if (e.entity === "print") { if (e.action === "queued") this.asked.get(e.id)?.(); return; }
     else if (e.entity === "business" && !gone) this.s = { ...s, business: { ...s.business!, ...(e.data as Business) } };
     this.saveSoon(); this.emit();
@@ -310,6 +315,8 @@ export class PosEngine {
   }
   /** A line typed at the till, added to an open order as a draft (the waiter sends it with the rest). */
   addCustom(orderId: string, name: string, unitPrice: number) { this.run({ t: "add", orderId, items: this.items([{ productId: null, qty: 1, name, unitPrice }]) }); }
+  /** The cashier's typed line on an open bill: sent to the kitchen in the same step, like addAndSend. */
+  addCustomAndSend(orderId: string, name: string, unitPrice: number) { this.run({ t: "add", orderId, items: this.items([{ productId: null, qty: 1, name, unitPrice }]), send: { at: this.time(), skip: this.skip() } }); }
   /** One more of a product: raises the unsent line without a note, or adds a line. */
   add(orderId: string, productId: string) {
     const same = this.order(orderId)?.items.find((i) => i.productId === productId && i.status === "draft" && !i.voided && !i.note);
@@ -355,6 +362,12 @@ export class PosEngine {
   }
   /** Online only (SPEC §12). */
   attendance = (action?: "in" | "out") => (action ? this.call("POST", "/attendance/clock", { id: this.d.newId(), action }) : this.call("GET", "/attendance/me"));
+  /** Online only (SPEC §15): the day report, and closing a shift. The figures are the server's, so that every device counts the same. */
+  ask = async <T>(path: string, body?: unknown): Promise<{ data: T } | { bad: string }> => {
+    const life = this.life, a = await this.call(body === undefined ? "GET" : "POST", path, body);
+    if (a.status === 401 && life === this.life) this.expired();
+    return a.status >= 200 && a.status < 300 ? { data: a.data as T } : { bad: a.status === 0 ? "offline" : a.code };
+  };
 }
 
 export const openOrders = (l: Order[]) => l.filter((o) => !isClosed(o));

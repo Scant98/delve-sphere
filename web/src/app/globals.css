@@ -1,69 +1,119 @@
 /* Scan only src/ for classes. Scanning the project root makes Turbopack watch .next/ and data/, whose per-request writes trigger an endless reload loop. */
 @import "tailwindcss" source("../");
 
-/* DELVE palette (SPEC §9), dark-first. These are the `carbon` theme; other themes override the same tokens below. */
+/* DELVE's own look (SPEC §9): the Light theme. The dark themes below change the same tokens. */
+@font-face {
+  font-family: "Onest";
+  src: url("./brand/onest.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
 @theme {
-  --color-abyss: #00181a;
-  --color-surface: #041f21;
-  --color-raised: #0a2b2d;
-  --color-deep: #00585a;
-  --color-teal: #00989b;
-  --color-teal-hi: #19b5b8;
-  --color-mist: #dcdedd;
-  --color-signal: #99a2a1;
-  --color-warn: #d9a441;
-  --color-crit: #d27979; /* SPEC #C85C5C lightened: AA as text on every surface */
-  --color-line: #12403f;
-  --color-on-accent: #00181a;
-  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --color-abyss: #f7f9f8; /* the page */
+  --color-surface: #ffffff; /* cards */
+  --color-raised: #eaf2f0; /* fields, secondary buttons */
+  --color-tint: #d3e5e1; /* chosen */
+  --color-teal: #0c5a4c; /* fills */
+  --color-teal-hi: #0a4a3f; /* accent as text, focus */
+  --color-mist: #0a0f14; /* text */
+  --color-signal: #4a5855; /* quiet text */
+  --color-warn: #7a5200;
+  --color-crit: #a23535;
+  --color-line: #dde5e3;
+  --color-edge: transparent; /* round cards: a line in the dark themes, where a shadow does not show */
+  --color-on-accent: #ffffff;
+  --color-nav: #003b33;
+  --color-nav-soft: #c4dad5;
+  --shadow-card: 0 1px 2px rgb(0 59 51 / 0.06), 0 12px 24px -16px rgb(0 59 51 / 0.24);
+  --radius-lg: 8px;
+  --radius-xl: 10px;
+  --radius-2xl: 14px;
+  --radius-3xl: 20px;
+  --font-sans: "Onest", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
 :root {
-  color-scheme: dark;
+  color-scheme: light;
+  --accent-fill: linear-gradient(180deg, #126a5a, #0c5a4c 45%, #084a3f);
+  --logo: url("./brand/logo-ink.png");
 }
 
-/* Themes (SPEC §9). `data-theme` is set before first paint by the inline script in app/layout.tsx. */
+/* Themes. `data-theme` is set before first paint by the inline script in app/layout.tsx; without it the page is Light. */
+html[data-theme="carbon"],
+html[data-theme="deep"],
+html[data-theme="steel"] {
+  color-scheme: dark;
+  --color-teal: #19a598;
+  --color-teal-hi: #3cc2b5;
+  --color-on-accent: #00181a;
+  --color-nav-soft: #b4c4c3;
+  --shadow-card: none;
+  --accent-fill: linear-gradient(180deg, #22b3a6, #19a598);
+  --logo: url("./brand/logo-light.png");
+}
+html[data-theme="carbon"] {
+  --color-abyss: #00181a;
+  --color-surface: #041f21;
+  --color-raised: #0a2b2d;
+  --color-tint: #0e3a3b;
+  --color-line: #12403f;
+  --color-edge: #12403f;
+  --color-mist: #dcdedd;
+  --color-signal: #99a2a1;
+  --color-warn: #d9a441;
+  --color-crit: #dc9090;
+  --color-nav: #002423;
+}
 html[data-theme="deep"] {
   --color-abyss: #00383a;
   --color-surface: #004749;
   --color-raised: #00585a;
-  --color-deep: #0b7275;
+  --color-tint: #002c2e;
   --color-line: #0b7275;
+  --color-edge: #0b7275;
   --color-mist: #f1f3f2;
   --color-signal: #b4c4c3;
-  --color-teal: #19b5b8;
-  --color-teal-hi: #5ed6d8;
+  --color-teal: #3cc7bc;
+  --color-teal-hi: #7fe0d8;
   --color-warn: #e3bc72;
   --color-crit: #e7b7b7;
+  --color-nav: #002b2c;
+  --accent-fill: linear-gradient(180deg, #4fd3c8, #3cc7bc);
 }
 html[data-theme="steel"] {
   --color-abyss: #14191a;
   --color-surface: #1c2223;
   --color-raised: #262e2f;
+  --color-tint: #2f3c3a;
   --color-line: #364142;
-  --color-crit: #d58383;
+  --color-edge: #364142;
+  --color-mist: #dcdedd;
+  --color-signal: #a3acab;
+  --color-warn: #d9a441;
+  --color-crit: #df9999;
+  --color-nav: #0e1314;
 }
-html[data-theme="mist"] {
-  color-scheme: light;
-  --color-abyss: #e9ebea;
-  --color-surface: #ffffff;
-  --color-raised: #f3f5f4;
-  --color-deep: #c5cbca;
-  --color-line: #c5cbca;
-  --color-mist: #00181a;
-  --color-signal: #4f5b5a;
-  --color-teal: #007a7d;
-  --color-teal-hi: #00585a;
-  --color-on-accent: #ffffff;
-  --color-warn: #795500;
-  --color-crit: #a23535;
+
+/* The parts most screens are made of. */
+@utility card {
+  border: 1px solid var(--color-edge);
+  border-radius: var(--radius-2xl);
+  background-color: var(--color-surface);
+  box-shadow: var(--shadow-card);
 }
-/* The wordmark has light letters: give it a Carbon plate on the light theme. */
-html[data-theme="mist"] .brand-wordmark {
-  background: #00181a;
-  border-radius: 1rem;
-  padding: 0.5rem 1rem;
+@utility accent-fill {
+  background-color: var(--color-teal);
+  background-image: var(--accent-fill);
+  color: var(--color-on-accent);
+}
+@utility brand-logo {
+  display: inline-block;
+  aspect-ratio: 642 / 96;
+  background: var(--logo) center / contain no-repeat;
+}
+.on-nav {
+  --logo: url("./brand/logo-light.png");
 }
 
 html,
@@ -105,28 +155,29 @@ body {
 }
 
 dialog::backdrop {
-  background: rgb(0 10 11 / 0.72);
-}
-html[data-theme="mist"] dialog::backdrop {
-  background: rgb(0 24 26 / 0.45);
+  background: rgb(0 24 26 / 0.5);
 }
 
-/* Receipt: 80mm thermal-friendly, light paper, print-only chrome removed */
+/* Receipt (components/receipt-paper.tsx): 80 mm paper, black on white in every theme. */
 .receipt-paper {
   width: 80mm;
   max-width: 100%;
+  padding: 4mm;
+  border: 1px solid #d5dbd9;
+  border-radius: 4px;
   background: #fff;
   color: #000;
-  font-family: var(--font-mono);
-  font-size: 12px;
-  line-height: 1.35;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
 }
 
-/* The web till prints its receipt as plain text and nothing else. */
+/* The web till prints the receipt or the order slip and nothing else. */
 .pos-print { display: none; }
 /* The order slip is read from a distance in the kitchen: 24 bigger characters on a line. */
-.slip-paper { font-size: 16px; font-weight: 700; }
-@media print { .pos-app { display: none !important; } .pos-print { display: block; white-space: pre-wrap; } }
+.slip-paper { font-family: var(--font-mono); font-size: 16px; font-weight: 700; line-height: 1.35; white-space: pre-wrap; }
+@media print { .pos-app { display: none !important; } .pos-print { display: block; } }
 
 /* Paper: A4 by default, the roll for receipts. The page name sits on body: it must be a plain block for browsers to honour it. */
 @page {
@@ -151,16 +202,17 @@ html[data-theme="mist"] dialog::backdrop {
     display: none !important;
   }
   .receipt-paper {
-    width: 80mm;
-    box-shadow: none !important;
+    border: 0;
     margin: 0 !important;
-    padding: 4mm !important;
   }
 
   /* Everything else prints black on white in any theme, without the app around it. */
   html[data-theme],
   html {
     --color-abyss: #fff;
+    --color-tint: #fff;
+    --color-edge: #bbb;
+    --shadow-card: none;
     --color-surface: #fff;
     --color-raised: #fff;
     --color-line: #bbb;
@@ -235,6 +287,10 @@ html[data-theme="mist"] dialog::backdrop {
 
 .site {
   color-scheme: light;
+  --radius-lg: 0.5rem;
+  --radius-xl: 0.75rem;
+  --radius-2xl: 1rem;
+  --radius-3xl: 1.5rem;
   /* Left edge of the page column, so a full-bleed row can start in line with it. Uses % (not vw, which counts the scrollbar):
      it resolves where the variable is used, against the full-width parent. */
   --gutter: max(1.25rem, calc((100% - 76rem) / 2 + 1.25rem));

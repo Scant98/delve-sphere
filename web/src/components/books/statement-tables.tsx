@@ -153,12 +153,12 @@ export function SheetView({ sheet: s, business: b, provisional, range }: { sheet
   const heading = `sheet-${s.key}`;
   const multi = s.cols.length > 1;
   return (
-    <article aria-labelledby={heading} className={cx("statement rounded-2xl border border-line bg-surface p-4 sm:p-6", s.key !== "ppe" && "max-w-4xl")}>
-      <header className="mb-4 flex flex-wrap items-end justify-between gap-x-6 gap-y-2 border-b border-mist/70 pb-3">
+    <article aria-labelledby={heading} className={cx("statement card p-4 sm:p-6", s.key !== "ppe" && "max-w-4xl")}>
+      <header className="mb-2 flex flex-wrap items-end justify-between gap-x-6 gap-y-2 print:border-b print:border-mist print:pb-3">
         <div>
           <p className="text-sm text-signal">{b?.name}</p>
-          <h2 id={heading} className="text-xl font-semibold tracking-tight">{s.title}</h2>
-          <p className="text-sm">{s.period}</p>
+          <h2 id={heading} className="text-2xl font-medium tracking-tight print:text-xl print:font-semibold">{s.title}</h2>
+          <p className="text-sm text-signal">{s.period}</p>
         </div>
         <div className="text-xs text-signal sm:text-right">
           {(b?.tin || b?.vrn) && <p>{[b.tin && `TIN ${b.tin}`, b.vrn && `VRN ${b.vrn}`].filter(Boolean).join(" · ")}</p>}
@@ -188,7 +188,7 @@ function Row({ r, cols, multi, range }: { r: SheetRow; cols: number; multi: bool
   );
   const strong = r.kind === "sub" || r.kind === "total";
   return (
-    <tr className={cx(r.kind === "total" ? "border-b-4 border-double border-mist/70" : strong ? "" : "border-b border-line/60")}>
+    <tr className={cx(r.kind === "total" ? "border-b-4 border-double border-signal" : !strong && "border-b border-line")}>
       <th scope="row" className={cx("min-w-44 py-1.5 text-left", strong ? "font-semibold" : "font-normal", r.kind === "account" && "pl-3")}>
         {r.code ? (
           <Link href={`/journal?code=${r.code}&from=${range.from}&to=${range.to}`} className="group inline-block py-0.5">
@@ -198,7 +198,7 @@ function Row({ r, cols, multi, range }: { r: SheetRow; cols: number; multi: bool
         {r.note && <span className="ml-2 text-xs font-normal text-signal">{r.note}</span>}
       </th>
       {r.cells.map((n, i) => (
-        <td key={i} className={cx("tnum whitespace-nowrap py-1.5 pl-4 text-right", strong && "border-t border-mist/70 font-semibold", multi && i > 0 && "text-signal")}>{num(n)}</td>
+        <td key={i} className={cx("tnum whitespace-nowrap py-1.5 pl-4 text-right", strong && "border-t border-signal font-semibold", multi && i > 0 && "text-signal")}>{num(n)}</td>
       ))}
     </tr>
   );

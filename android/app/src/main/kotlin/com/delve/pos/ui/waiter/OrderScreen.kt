@@ -1,6 +1,5 @@
 package com.delve.pos.ui.waiter
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -10,13 +9,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -28,8 +23,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.delve.pos.R
 import com.delve.pos.data.PosRepository
@@ -44,8 +39,10 @@ import com.delve.pos.ui.common.Cart
 import com.delve.pos.ui.common.ComposerActions
 import com.delve.pos.ui.common.ConfirmDialog
 import com.delve.pos.ui.common.EmptyState
-import com.delve.pos.ui.common.Pill
+import com.delve.pos.ui.common.Field
 import com.delve.pos.ui.common.SaleComposer
+import com.delve.pos.ui.common.SecondaryButton
+import com.delve.pos.ui.common.StatusDot
 import com.delve.pos.ui.common.toLines
 import com.delve.pos.ui.common.totals
 import com.delve.pos.ui.print.PrintOrderButton
@@ -70,7 +67,7 @@ fun OrderScreen(repo: PosRepository, vm: WaiterViewModel, dest: WaiterDest.Order
         // Order not (yet) in Room - e.g. removed by a snapshot. Never crash: explain and offer the way back.
         Column(Modifier.fillMaxSize().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             EmptyState(stringResource(R.string.order_not_found))
-            OutlinedButton(onClick = onBack) { Text(stringResource(R.string.back_to_tables)) }
+            SecondaryButton(stringResource(R.string.back_to_tables), onBack)
         }
         return
     }
@@ -87,7 +84,7 @@ fun OrderScreen(repo: PosRepository, vm: WaiterViewModel, dest: WaiterDest.Order
     Column(Modifier.fillMaxSize()) {
         OrderTopBar(dest, o, tableName, onBack = onBack, onAnotherCheck = { vm.newOrder(dest.tableId, OrderType.DineIn) })
         SaleComposer(
-            categories = categories, products = products, lines = lines, totals = totals, vatRatePercent = biz.vatRatePercent,
+            categories = categories, products = products, lines = lines, totals = totals, vatRatePercent = o?.vatRatePercent ?: biz.vatRatePercent,
             showPrepHint = biz.vertical == Vertical.Restaurant, canVoidSent = canVoidSent && !closed, startOnCart = dest.orderId != null,
             actions = ComposerActions(
                 onAdd = { if (!closed) vm.add(it) }, onSetQty = vm::setQty, onRemove = vm::remove, onNote = vm::setNote,
@@ -96,11 +93,7 @@ fun OrderScreen(repo: PosRepository, vm: WaiterViewModel, dest: WaiterDest.Order
             ),
             header = {
                 if (o == null && dest.orderType == OrderType.Takeaway) {
-                    OutlinedTextField(
-                        value = customer, onValueChange = { vm.setCustomer(it.take(100)) }, singleLine = true,
-                        label = { Text(stringResource(R.string.customer_name_optional)) },
-                        modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp),
-                    )
+                    Field(customer, { vm.setCustomer(it.take(100)) }, stringResource(R.string.customer_name_optional), Modifier.fillMaxWidth().padding(bottom = 6.dp))
                 } else o?.customerName?.let { Text(it, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(bottom = 4.dp)) }
             },
             footer = {
@@ -113,14 +106,10 @@ fun OrderScreen(repo: PosRepository, vm: WaiterViewModel, dest: WaiterDest.Order
                     )
                     if (o != null) {
                         if (o.status == OrderStatus.Billing) {
-                            Text(stringResource(R.string.bill_waiting), color = MaterialTheme.colorScheme.tertiary, style = MaterialTheme.typography.titleSmall)
+                            Text(stringResource(R.string.bill_waiting), color = MaterialTheme.colorScheme.tertiary, style = MaterialTheme.typography.labelLarge)
                         } else {
                             val hasSent = o.items.any { !it.voided && it.status != ItemStatus.Draft }
-                            OutlinedButton(
-                                onClick = { confirmBill = true }, enabled = hasSent && drafts == 0 && !busy,
-                                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp), shape = MaterialTheme.shapes.medium,
-                                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary),
-                            ) { Text(stringResource(R.string.action_request_bill), style = MaterialTheme.typography.titleMedium) }
+                            SecondaryButton(stringResource(R.string.action_request_bill), { confirmBill = true }, Modifier.fillMaxWidth(), enabled = hasSent && drafts == 0 && !busy)
                             if (drafts > 0 && hasSent) Text(stringResource(R.string.send_before_bill), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         PrintOrderButton(o)
@@ -140,21 +129,16 @@ fun OrderScreen(repo: PosRepository, vm: WaiterViewModel, dest: WaiterDest.Order
 @Composable
 private fun OrderTopBar(dest: WaiterDest.Order, order: Order?, tableName: String?, onBack: () -> Unit, onAnotherCheck: () -> Unit) {
     val c = MaterialTheme.colorScheme
-    Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = onBack, modifier = Modifier.heightIn(min = 48.dp)) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back_to_tables)) }
+    Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(start = 4.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back_to_tables)) }
         Column(Modifier.weight(1f)) {
             val title = if (dest.orderType == OrderType.DineIn) stringResource(R.string.table_title, tableName ?: "?") else stringResource(R.string.takeaway)
             Text(
                 title + " · " + (order?.number?.takeIf { it > 0 }?.let { stringResource(R.string.order_short, it.toString()) } ?: stringResource(R.string.order_new)),
-                style = MaterialTheme.typography.titleLarge, maxLines = 1,
+                style = MaterialTheme.typography.headlineSmall, maxLines = 2, overflow = TextOverflow.Ellipsis,
             )
-        }
-        if (order != null && order.number == 0) {
-            Icon(Icons.Filled.Warning, null, Modifier.padding(end = 4.dp), tint = c.tertiary)
-            Text(stringResource(R.string.pending_sync), style = MaterialTheme.typography.labelMedium, color = c.tertiary, modifier = Modifier.padding(end = 8.dp))
-        }
-        order?.let {
-            if (it.status == OrderStatus.Billing) Pill(stringResource(R.string.table_billing), c.tertiaryContainer, c.onTertiaryContainer, Modifier.padding(end = 6.dp))
+            if (order != null && order.number == 0) StatusDot(stringResource(R.string.pending_sync), c.tertiary, color = c.tertiary)
+            else if (order?.status == OrderStatus.Billing) StatusDot(stringResource(R.string.table_billing), c.tertiary, color = c.tertiary)
         }
         if (dest.orderType == OrderType.DineIn && order != null && !order.status.isClosed) {
             TextButton(onClick = onAnotherCheck, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.action_another_check)) }

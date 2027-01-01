@@ -48,7 +48,7 @@ interface PrintTexts {
     val total: String
     val copy: String
     val testTitle: String
-    fun receipt(business: Business, order: Order, table: String?, staff: String?, columns: Int): String
+    fun receipt(business: Business, order: Order, table: String?, staff: String?, columns: Int): List<Line>
     /** What the queue calls a job. [slip]: an order slip, not a customer receipt. */
     fun title(role: PrintRole, slip: Boolean, order: Order, table: String?): String
     fun test(role: PrintRole, printer: Printer): String
@@ -193,7 +193,7 @@ class PrintCenter(
             .let { if (total) it else it.copy(createdAt = at) } // by itself: as old as the order, not as the queue
     }
     private fun receiptJob(b: Business, o: Order, table: String?, staff: String?, columns: Int, heading: String?) =
-        job(b.id, PrintRole.Receipt, texts.title(PrintRole.Receipt, false, o, table), Slips.receipt(texts.receipt(b, o, table, staff, columns), texts.total, columns, heading), columns)
+        job(b.id, PrintRole.Receipt, texts.title(PrintRole.Receipt, false, o, table), listOfNotNull(heading?.let { Line("*** $it ***", bold = true, center = true) }) + texts.receipt(b, o, table, staff, columns), columns)
     private fun job(businessId: String, role: PrintRole, title: String, lines: List<Line>, columns: Int) =
         PrintJob(businessId = businessId, role = role.name, title = title, lines = PosJson.encodeToString(ListSerializer(Line.serializer()), lines), columns = columns, createdAt = now())
 

@@ -26,18 +26,20 @@ export function TablesView() {
     <>
       <PageHeader title="Tables" sub={`${tables.length} tables`} actions={<Button variant="primary" onClick={() => setEdit({ seats: 4 })}>Add table</Button>} />
       {tables.length === 0 ? <Empty>No tables yet.</Empty> : (
-        <div className="overflow-hidden rounded-2xl border border-line bg-surface">
-          <table className="w-full text-left text-sm">
-            <thead className="border-b border-line text-signal"><tr><th scope="col" className="px-4 py-2.5 font-medium">Name</th><th scope="col" className="px-4 py-2.5 font-medium">Zone</th><th scope="col" className="px-4 py-2.5 font-medium">Seats</th><th scope="col" className="px-4 py-2.5"><span className="sr-only">Actions</span></th></tr></thead>
+        <div className="card px-4 py-1 sm:px-5">
+          <table className="w-full text-left">
+            <thead className="border-b border-line text-sm text-signal"><tr><th scope="col" className="py-2.5 pr-3 font-medium">Name</th><th scope="col" className="px-3 py-2.5 font-medium">Zone</th><th scope="col" className="px-3 py-2.5 text-right font-medium sm:pr-12">Seats</th><th scope="col"><span className="sr-only">Actions</span></th></tr></thead>
             <tbody className="divide-y divide-line">
               {tables.map((t) => (
                 <tr key={t.id}>
-                  <td className="px-4 py-2.5 font-medium">{t.name}</td>
-                  <td className="px-4 py-2.5 text-signal">{t.zone || "—"}</td>
-                  <td className="tnum px-4 py-2.5">{t.seats}</td>
-                  <td className="px-4 py-1.5 text-right whitespace-nowrap">
-                    <Button small variant="ghost" onClick={() => setEdit(t)}>Edit</Button>
-                    <Button small variant="ghost" onClick={() => setDel(t)}>Delete</Button>
+                  <td className="py-1.5 pr-3 font-medium break-words">{t.name}</td>
+                  <td className="px-3 py-1.5 break-words text-signal">{t.zone || "—"}</td>
+                  <td className="tnum px-3 py-1.5 text-right sm:pr-12">{t.seats}</td>
+                  <td className="w-px py-1.5 whitespace-nowrap">
+                    <div className="-mr-3 flex justify-end">
+                      <Button small variant="ghost" onClick={() => setEdit(t)}>Edit</Button>
+                      <Button small variant="ghost" className="text-signal" onClick={() => setDel(t)}>Delete</Button>
+                    </div>
                   </td>
                 </tr>
               ))}

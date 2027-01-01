@@ -25,14 +25,16 @@ export function BooksView() {
   return (
     <>
       {header}
-      {error && <div className="mb-4"><Notice tone="crit">{error}</Notice></div>}
-      {saved > 0 && <div className="mb-4"><Started onClose={() => setSaved(0)} /></div>}
-      <Tabs tabs={TABS} value={tab} onChange={setTab} />
-      {tab === "chart" ? <Chart info={info} reload={reload} />
-        : tab === "settings" ? <BooksSettings info={info} owner={owner} reload={reload} />
-        : !owner ? <Notice>Only the owner or the accountant can change the opening balances.</Notice>
-        : info.closedThrough ? <Notice>{fmtMonth(info.closedThrough)} is closed, so the opening balances are fixed. Reopen the closed months on Month end to change them.</Notice>
-        : <SetupForm info={info} onDone={done} />}
+      <div className="space-y-5">
+        {error && <Notice tone="crit">{error}</Notice>}
+        {saved > 0 && <Started onClose={() => setSaved(0)} />}
+        <Tabs tabs={TABS} value={tab} onChange={setTab} />
+        {tab === "chart" ? <Chart info={info} reload={reload} />
+          : tab === "settings" ? <BooksSettings info={info} owner={owner} reload={reload} />
+          : !owner ? <Notice>Only the owner or the accountant can change the opening balances.</Notice>
+          : info.closedThrough ? <Notice>{fmtMonth(info.closedThrough)} is closed, so the opening balances are fixed. Reopen the closed months on Month end to change them.</Notice>
+          : <SetupForm info={info} onDone={done} />}
+      </div>
     </>
   );
 }

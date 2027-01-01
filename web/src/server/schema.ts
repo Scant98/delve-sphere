@@ -349,4 +349,22 @@ CREATE INDEX payments_business ON payments(businessId, createdAt);
 ALTER TABLE accounts ADD COLUMN method TEXT;
 CREATE UNIQUE INDEX accounts_method ON accounts(businessId, method) WHERE method IS NOT NULL;
 `,
+  // v11: closing a shift (SPEC §15). closeId = the closing that counted a payment (cashier) or a bill (waiter); NULL = not counted yet; '' = from before closing existed.
+  `
+CREATE TABLE shift_closes (
+  id TEXT PRIMARY KEY, businessId TEXT NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
+  staffId TEXT NOT NULL, kind TEXT NOT NULL CHECK (kind IN ('waiter','cashier')),
+  status TEXT NOT NULL CHECK (status IN ('waiting','confirmed','returned','closed')),
+  since INTEGER, at INTEGER NOT NULL, byStaffId TEXT, byAt INTEGER, reply TEXT,
+  data TEXT NOT NULL                                                   -- the figures as they stood then (ShiftFigures, and the count)
+);
+CREATE INDEX shift_closes_at ON shift_closes(businessId, at);
+CREATE INDEX shift_closes_staff ON shift_closes(staffId, at);
+ALTER TABLE payments ADD COLUMN closeId TEXT;
+ALTER TABLE orders ADD COLUMN closeId TEXT;
+UPDATE payments SET closeId = '' WHERE createdAt < ((unixepoch() + 10800) / 86400 * 86400 - 10800) * 1000;
+UPDATE orders SET closeId = '' WHERE status IN ('paid','void') AND closedAt < ((unixepoch() + 10800) / 86400 * 86400 - 10800) * 1000;
+CREATE INDEX payments_uncounted ON payments(staffId) WHERE closeId IS NULL;
+CREATE INDEX orders_uncounted ON orders(staffId) WHERE closeId IS NULL;
+`,
 ];

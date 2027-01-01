@@ -1,20 +1,21 @@
 package com.delve.pos.ui.home
 
-import androidx.compose.runtime.getValue
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -29,6 +30,7 @@ import com.delve.pos.data.PosRepository
 import com.delve.pos.domain.Business
 import com.delve.pos.domain.Module
 import com.delve.pos.domain.Role
+import com.delve.pos.ui.common.PosCard
 import com.delve.pos.ui.counter.CounterScreen
 import com.delve.pos.ui.kitchen.KitchenScreen
 import com.delve.pos.ui.waiter.WaiterScreen
@@ -56,12 +58,13 @@ fun visibleModules(role: Role, business: Business): List<Module> = when (role) {
 fun ModuleHome(repo: PosRepository) {
     val session by repo.session.collectAsStateWithLifecycle()
     val business by repo.business.collectAsStateWithLifecycle(initialValue = null)
+    val team by repo.team.collectAsStateWithLifecycle()
     val staff = session?.staff ?: return
     val biz = business
     val nav = rememberNavController()
 
     if (biz == null) {
-        PosChrome(repo, title = stringResource(R.string.app_name)) {
+        PosChrome(repo, title = team?.name.orEmpty()) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     CircularProgressIndicator()
@@ -104,16 +107,15 @@ fun ModuleScreen(module: Module, repo: PosRepository) = when (module) {
 private fun ModulePicker(modules: List<Module>, onPick: (Module) -> Unit) {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         Column(Modifier.widthIn(max = 560.dp).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(stringResource(R.string.modules_title), style = MaterialTheme.typography.headlineSmall)
+            Text(stringResource(R.string.modules_title), style = MaterialTheme.typography.headlineMedium)
             modules.forEach { m ->
-                Card(
-                    onClick = { onPick(m) }, modifier = Modifier.fillMaxWidth().heightIn(min = 88.dp),
-                    shape = MaterialTheme.shapes.large,
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-                ) {
-                    Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(stringResource(m.titleRes()), style = MaterialTheme.typography.titleLarge)
-                        Text(stringResource(m.descRes()), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                PosCard(Modifier.fillMaxWidth(), onClick = { onPick(m) }, padding = 20.dp) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(stringResource(m.titleRes()), style = MaterialTheme.typography.titleLarge)
+                            Text(stringResource(m.descRes()), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }

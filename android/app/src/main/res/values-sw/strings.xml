@@ -4,10 +4,16 @@
 
     <!-- Login -->
     <string name="login_title">Ingia</string>
+    <string name="login_who">Nani anaingia?</string>
+    <string name="login_other">Mtu mwingine</string>
+    <string name="login_change">Badilisha</string>
+    <string name="login_forget">Ondoa majina haya kwenye kifaa hiki</string>
+    <string name="login_everyone">Wote</string>
+    <string name="login_team_hint">Mtu akiingia hapa mara ya kwanza, majina ya wenzako yataonekana kwenye ukurasa huu na kila mmoja ataweka PIN tu.</string>
     <string name="field_business_code">Msimbo wa biashara</string>
     <string name="field_username">Jina la mtumiaji</string>
     <string name="pin_delete">Futa tarakimu ya mwisho</string>
-    <string name="field_pin">PIN (tarakimu 4–8)</string>
+    <string name="field_pin">PIN (tarakimu 4 hadi 8)</string>
     <string name="pin_show">Onyesha</string>
     <string name="pin_hide">Ficha</string>
     <string name="action_sign_in">Ingia</string>
@@ -16,6 +22,7 @@
     <string name="field_server_url">Anwani ya seva</string>
     <string name="err_fields_required">Weka msimbo wa biashara, jina lako la mtumiaji na PIN ya tarakimu 4 hadi 8.</string>
     <string name="err_invalid_credentials">Msimbo wa biashara, jina la mtumiaji au PIN si sahihi.</string>
+    <string name="err_wrong_pin">PIN si sahihi. Jaribu tena.</string>
     <string name="err_rate_limited">Majaribio mengi kwa wakati mmoja. Subiri sekunde chache, kisha ujaribu tena.</string>
     <string name="err_offline">Seva haipatikani. Angalia mtandao wa intaneti na anwani ya seva, kisha ujaribu tena.</string>
     <string name="err_invalid_url">Anwani ya seva lazima ianze na https://</string>
@@ -38,10 +45,10 @@
     <string name="action_back">Rudi</string>
     <string name="logout_confirm_title">Toka?</string>
     <string name="logout_confirm_pending">Mabadiliko yanayosubiri kutumwa: %1$d. Yatabaki kwenye kifaa hiki na kutumwa utakapoingia tena.</string>
-    <string name="signed_in_as">%1$s · %2$s</string>
+    <string name="account_menu">Menyu yako</string>
     <string name="loading_business">Inapakia taarifa za biashara…</string>
     <string name="modules_title">Chagua sehemu ya kazi</string>
-    <string name="no_modules">Akaunti hii ni ya ofisi ya nyuma kwenye wavuti (hesabu, ripoti, mahudhurio). Ingia huko kupitia kivinjari. Kuingia au kutoka kazini, tumia kitufe cha kalenda hapo juu.</string>
+    <string name="no_modules">Akaunti hii ni ya ofisi ya nyuma kwenye wavuti (hesabu, ripoti, mahudhurio). Ingia huko kupitia kivinjari. Kuingia au kutoka kazini, gusa herufi za jina lako hapo juu.</string>
 
     <string name="module_waiter">Mhudumu</string>
     <string name="module_counter">Kaunta</string>
@@ -62,15 +69,15 @@
     <!-- Theme (per device, SPEC section 9) -->
     <string name="theme_title">Mwonekano</string>
     <string name="theme_carbon">Carbon</string>
-    <string name="theme_carbon_desc">Giza, chaguo-msingi la chapa</string>
+    <string name="theme_carbon_desc">Giza</string>
     <string name="theme_deep">Deep Teal</string>
     <string name="theme_deep_desc">Giza, rangi ya kijani-bluu</string>
     <string name="theme_steel">Steel</string>
     <string name="theme_steel_desc">Giza, kijivu</string>
-    <string name="theme_mist">Mist</string>
-    <string name="theme_mist_desc">Mwanga, kwa sehemu zenye mwanga mwingi</string>
+    <string name="theme_mist">Mwanga</string>
+    <string name="theme_mist_desc">Mwonekano wa kawaida wa DELVE</string>
     <string name="theme_system">Mfumo</string>
-    <string name="theme_system_desc">Hufuata simu: Mist mchana, Carbon kwenye hali ya giza</string>
+    <string name="theme_system_desc">Mwanga, au Carbon kifaa kikiwa kwenye hali ya giza</string>
     <!-- Clock in / out (SPEC section 12, online only) -->
     <string name="clock_title">Ingia / Toka kazini</string>
     <string name="clock_out_now">Hujaingia kazini</string>

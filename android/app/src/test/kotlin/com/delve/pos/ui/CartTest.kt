@@ -33,6 +33,13 @@ class CartTest {
         assertEquals(2, cart.size)
     }
 
+    @Test fun aProductTakenOffTheMenuDoesNotStopTheRest() {
+        var cart = Cart.add(Cart.add(emptyList(), "chips", ::key), "gone", ::key)
+        cart = Cart.addCustom(cart, "Cake", 5_000, ::key)
+        assertEquals(listOf("chips", null), Cart.sendable(cart, listOf(chips, soda)).map { it.productId })
+        assertEquals(Cart.toUi(cart, products).map { it.key }, Cart.sendable(cart, listOf(chips, soda)).map { it.key }) // what is on the screen is what is sent
+    }
+
     @Test fun setQtyBelowOneRemovesAndNoteIsTrimmed() {
         val cart = Cart.add(emptyList(), "chips", ::key)
         val k = cart.single().key

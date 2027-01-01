@@ -5,8 +5,9 @@ import type { BooksInfo, Check, CloseView } from "@/lib/books";
 import { fmtDateTime } from "@/lib/client";
 import { useStore } from "../store";
 import { useApi } from "../use-api";
+import { Status, TEXT_LINK } from "../office-bits";
 import { Badge, Button, Card, Confirm, cx, Empty, ErrorState, Field, Input, Loading, Modal, Notice, PageHeader, Select } from "../ui";
-import { BooksGate, fmtMonth, FormShell, Table, Td, Th, useSubmit } from "./bits";
+import { Act, BooksGate, fmtMonth, FormShell, Head, Sub, Table, Td, Th, useSubmit } from "./bits";
 
 // ---------- shared by People, Assets and Tax ----------
 export type Info = BooksInfo & { from: string };
@@ -15,11 +16,11 @@ export const addMonth = (m: string, n: number) => {
   return `${Math.floor(i / 12)}-${String((i % 12) + 1).padStart(2, "0")}`;
 };
 /** Newest first, from the month the books start to the current one. */
-export function MonthSelect({ info, value, onChange, label = "Month" }: { info: Info; value: string; onChange: (m: string) => void; label?: string }) {
+export function MonthSelect({ info, value, onChange }: { info: Info; value: string; onChange: (m: string) => void }) {
   const months: string[] = [];
   for (let m = info.today.slice(0, 7); m >= info.from.slice(0, 7); m = addMonth(m, -1)) months.push(m);
   if (!months.includes(value)) months.unshift(value);
-  return <div className="w-52 max-w-full"><Field label={label}>{(id) => <Select id={id} value={value} onChange={(e) => onChange(e.target.value)}>{months.map((m) => <option key={m} value={m}>{fmtMonth(m)}</option>)}</Select>}</Field></div>;
+  return <Select aria-label="Month" className="w-auto!" value={value} onChange={(e) => onChange(e.target.value)}>{months.map((m) => <option key={m} value={m}>{fmtMonth(m)}</option>)}</Select>;
 }
 /** Reverses the entry behind something; the server takes the register row out with it. */
 export function UndoEntry({ entryId, title, message, onClose, onDone }: { entryId: string; title: string; message: string; onClose: () => void; onDone: () => void }) {
@@ -42,6 +43,8 @@ const FIX: Record<string, readonly [href: string, label: string]> = {
   negative: ["/money", "Go to Money"], counted: ["/money", "Go to Money"], capital: ["/journal", "Go to Journal"], suppliers: ["/suppliers", "Go to Suppliers"],
   assets: ["/assets", "Go to Assets"], wages: ["/people", "Go to People & pay"], open_orders: ["/orders", "Go to Orders"],
 };
+
+const closedBy = (m: CloseView["months"][number]) => (m.closed && m.closedAt ? `${fmtDateTime(m.closedAt)}${m.closedBy ? ` by ${m.closedBy}` : ""}` : "–");
 
 export function MonthEndView() {
   return <BooksGate>{(info, reload) => <MonthEnd info={info} reloadBooks={reload} />}</BooksGate>;
@@ -70,19 +73,15 @@ function MonthEnd({ info, reloadBooks }: { info: Info; reloadBooks: () => void }
       {error ? <ErrorState message={error} onRetry={reload} /> : !view ? <Loading label="Checking the month…" /> : (
         <div className={cx("space-y-5", loading && "opacity-60")} aria-busy={loading}>
           <Card>
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-lg font-semibold">Checks for {fmtMonth(month)}</h2>
-              <Badge tone={view.closed ? "neutral" : fails ? "crit" : warnings.length ? "warn" : "teal"}>{view.closed ? "Closed" : `${count("pass")} of ${view.checks.length} passed`}</Badge>
-            </div>
+            <Head title={`Checks for ${fmtMonth(month)}`}><Badge tone={view.closed ? "neutral" : fails ? "crit" : warnings.length ? "warn" : "teal"}>{view.closed ? "Closed" : `${count("pass")} of ${view.checks.length} passed`}</Badge></Head>
             {view.checks.length === 0 ? <Empty>Nothing to check for this month.</Empty> : (
               <ul className="divide-y divide-line">
                 {view.checks.map((c) => {
                   const [tone, label] = STATUS[c.status], fix = FIX[c.key];
                   return (
-                    <li key={c.key} className="flex flex-col gap-1 py-3 sm:flex-row sm:items-start sm:gap-4">
-                      <span className="sm:w-28 sm:shrink-0"><Badge tone={tone}>{label}</Badge></span>
-                      <div className="min-w-0 flex-1"><p className="text-sm font-medium">{c.name}</p><p className="mt-0.5 text-sm break-words text-signal">{c.detail}</p></div>
-                      {c.status !== "pass" && fix && <Link href={fix[0]} className="inline-flex min-h-9 shrink-0 items-center text-sm font-medium text-teal-hi underline-offset-4 hover:underline">{fix[1]}</Link>}
+                    <li key={c.key} className="flex items-center gap-4 py-3">
+                      <div className="min-w-0 flex-1"><p className="font-medium">{c.name}</p><p className="mt-0.5 text-sm break-words text-signal">{c.detail}</p>{c.status !== "pass" && fix && <Link href={fix[0]} className={`${TEXT_LINK} inline-flex min-h-11 items-center text-sm`}>{fix[1]}</Link>}</div>
+                      <span className="shrink-0 sm:w-28"><Status tone={tone}>{label}</Status></span>
                     </li>
                   );
                 })}
@@ -91,28 +90,28 @@ function MonthEnd({ info, reloadBooks }: { info: Info; reloadBooks: () => void }
           </Card>
 
           <Card className="space-y-3">
-            <h2 className="text-lg font-semibold">{view.closed ? `${fmtMonth(month)} is closed` : `Close ${fmtMonth(month)}`}</h2>
-            <p className="text-sm text-signal">Closing locks the month: no sale, payment, bill or wage can be dated in it afterwards. Months close in order. Anything found later is corrected with a reversing entry in an open month, so signed statements never change.</p>
+            <h2 className="text-lg font-medium">{view.closed ? `${fmtMonth(month)} is closed` : `Close ${fmtMonth(month)}`}</h2>
+            <p className="max-w-3xl text-sm text-signal">Closing locks the month: no sale, payment, bill or wage can be dated in it afterwards. Months close in order. Anything found later is corrected with a reversing entry in an open month, so signed statements never change.</p>
             {!owner && <Notice>Only the owner or the accountant can close or reopen a month.</Notice>}
             {view.closed
               ? month === info.closedThrough
                 ? owner && <><p className="text-sm text-signal">This is the latest closed month, so it can be reopened. The reopening is kept on record.</p><Button disabled={loading} onClick={() => open("reopen")}>Reopen {fmtMonth(month)}</Button></>
                 : <p className="text-sm text-signal">Only the latest closed month can be reopened.</p>
               : <>
-                  <p className="text-sm">{fails ? `${fails} ${fails === 1 ? "check" : "checks"} to fix before this month can close.` : warnings.length ? `Ready to close. ${warnings.length} ${warnings.length === 1 ? "point" : "points"} worth a look first.` : "Every check passes."}</p>
+                  <p className="font-medium">{fails ? `${fails} ${fails === 1 ? "check" : "checks"} to fix before this month can close.` : warnings.length ? `Ready to close. ${warnings.length} ${warnings.length === 1 ? "point" : "points"} worth a look first.` : "Every check passes."}</p>
                   {owner && <Button variant="primary" disabled={fails > (salesOnly ? 1 : 0) || loading} onClick={() => open("close")}>Close {fmtMonth(month)}</Button>}
                 </>}
           </Card>
 
           <Card>
-            <h2 className="mb-2 text-lg font-semibold">Months</h2>
-            <Table caption="Months and whether they are closed" head={<><Th>Month</Th><Th>State</Th><Th>Closed</Th><Th><span className="sr-only">Open</span></Th></>}>
+            <Head title="Months" />
+            <Table caption="Months and whether they are closed" head={<><Th>Month</Th><Th>State</Th><Th wide>Closed</Th><Th><span className="sr-only">Open</span></Th></>}>
               {view.months.map((m) => (
                 <tr key={m.month} className={m.month === month ? "bg-raised" : undefined}>
-                  <Td strong={m.month === month}>{fmtMonth(m.month)}</Td>
-                  <Td><Badge tone={m.closed ? "neutral" : "teal"}>{m.closed ? "Closed" : "Open"}</Badge></Td>
-                  <Td className="whitespace-nowrap text-signal">{m.closed && m.closedAt ? `${fmtDateTime(m.closedAt)}${m.closedBy ? ` by ${m.closedBy}` : ""}` : "–"}</Td>
-                  <Td right><Button small variant="ghost" aria-label={`View ${fmtMonth(m.month)}`} disabled={m.month === month} onClick={() => setPicked(m.month)}>View</Button></Td>
+                  <Td strong={m.month === month}>{fmtMonth(m.month)}{m.closed && <Sub narrow>{closedBy(m)}</Sub>}</Td>
+                  <Td><Status tone={m.closed ? "neutral" : "teal"}>{m.closed ? "Closed" : "Open"}</Status></Td>
+                  <Td wide className="whitespace-nowrap text-signal">{closedBy(m)}</Td>
+                  <Act><Button small variant="ghost" aria-label={`View ${fmtMonth(m.month)}`} disabled={m.month === month} onClick={() => setPicked(m.month)}>View</Button></Act>
                 </tr>
               ))}
             </Table>
@@ -125,10 +124,10 @@ function MonthEnd({ info, reloadBooks }: { info: Info; reloadBooks: () => void }
           <FormShell action={`Close ${fmtMonth(month)}`} busy={s.busy} error={s.error} onCancel={() => setAsk(null)} onSubmit={() => s.submit("/books/close", { month })}>
             <p className="text-sm text-signal">Nothing more can be dated in this month. You can reopen it later if it is still the latest closed month.</p>
             {warnings.length > 0 && (
-              <div className="rounded-xl border border-warn/40 bg-warn/10 px-3 py-2 text-sm">
-                <p className="font-medium text-warn">You are closing with these open:</p>
+              <Notice>
+                <p className="font-medium">You are closing with these open:</p>
                 <ul className="mt-1 list-disc space-y-1 pl-5">{warnings.map((w) => <li key={w.key}>{w.name}: {w.detail}</li>)}</ul>
-              </div>
+              </Notice>
             )}
           </FormShell>
         </Modal>

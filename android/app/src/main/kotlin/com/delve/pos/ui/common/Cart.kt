@@ -62,6 +62,9 @@ object Cart {
         products[l.productId]?.let { LineUi(l.key, it.id, it.name, it.price, l.qty, l.note, ItemStatus.Draft) }
     }
 
+    /** What may be sent: the lines [toUi] shows. A product taken off the menu since would make the server refuse all of them, with nothing on the screen to remove. */
+    fun sendable(lines: List<CartLine>, products: List<Product>): List<CartLine> = products.mapTo(HashSet()) { it.id }.let { known -> lines.filter { it.productId == null || it.productId in known } }
+
     fun totals(lines: List<LineUi>, vatRatePercent: Int): Totals {
         val total = lines.sumOf { it.lineTotal }
         return Totals(total, Money.vat(total, vatRatePercent))

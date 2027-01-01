@@ -75,10 +75,10 @@ class OrderCommands(
     suspend fun voidItem(orderId: String, itemId: String) = updateItem(orderId, itemId, voided = true)
 
     /** The cashier's add at the end: one new line, sent to the kitchen in the same step. Never merges with an earlier line. */
-    suspend fun addItemAndSend(orderId: String, productId: String) = mutate(orderId) { order ->
+    suspend fun addItemAndSend(orderId: String, item: NewItem) = mutate(orderId) { order ->
         requireSession()
         if (order.status.isClosed) throw CommandRejected("order_closed")
-        Op.AddItems(orderId, resolve(listOf(NewItem(productId))), SendNow(now(), store.skipKitchenProductIds()))
+        Op.AddItems(orderId, resolve(listOf(item)), SendNow(now(), store.skipKitchenProductIds()))
     }
 
     suspend fun sendToKitchen(orderId: String) = mutate(orderId) { order ->

@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.delve.pos.data.CommandRejected
 import com.delve.pos.data.PayPart
 import com.delve.pos.data.PosRepository
+import com.delve.pos.domain.CountForm
 import com.delve.pos.domain.NewItem
 import com.delve.pos.domain.OrderType
 import com.delve.pos.domain.PaymentMethod
@@ -17,6 +18,7 @@ import com.delve.pos.ui.common.CommandRunner
 import com.delve.pos.ui.common.LineUi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.serialization.builtins.ListSerializer
 import java.util.UUID
 
@@ -65,16 +67,26 @@ class CounterViewModel(private val repo: PosRepository, private val saved: Saved
     /** Queued, not single-flight: two quick taps add two lines. */
     fun addAndSend(orderId: String, productId: String) = runner.queue { repo.addItemAndSend(orderId, productId) }
 
+    fun addCustomAndSend(orderId: String, name: String, price: Long) = runner.queue { repo.addCustomAndSend(orderId, name, price) }
+
+    // ---- counting the money at the end of the shift: kept while the cashier looks at another section ----
+    private val _count = MutableStateFlow(saved.get<String>(COUNT)?.let { runCatching { PosJson.decodeFromString(CountForm.serializer(), it) }.getOrNull() } ?: CountForm(UUID.randomUUID().toString()))
+    val count: StateFlow<CountForm> = _count
+    fun setCount(f: CountForm) { _count.value = f; saved[COUNT] = PosJson.encodeToString(CountForm.serializer(), f) }
+    fun newCount() = setCount(CountForm(UUID.randomUUID().toString()))
+
     // ---- quick sale cart (local until Charge) ----
     fun add(p: Product) = setCart(Cart.add(cart.value, p.id) { UUID.randomUUID().toString() })
+    fun addCustom(name: String, price: Long) = setCart(Cart.addCustom(cart.value, name, price) { UUID.randomUUID().toString() })
     fun setQty(l: LineUi, qty: Int) = setCart(Cart.setQty(cart.value, l.key, qty))
     fun remove(l: LineUi) = setCart(Cart.remove(cart.value, l.key))
     fun setNote(l: LineUi, note: String?) = setCart(Cart.setNote(cart.value, l.key, note))
 
     /** Creates the order from the cart (no table) and opens the pay sheet on it. Paying auto-sends prep items to the kitchen. */
     fun charge(retail: Boolean) {
-        val lines = cart.value
+        val held = cart.value
         runner.run {
+            val lines = Cart.sendable(held, repo.products.first())
             if (lines.isEmpty()) throw CommandRejected("empty_order")
             val type = if (retail) OrderType.Counter else saleType.value
             val order = repo.createOrder(type, null, null, null, lines.map { NewItem(it.productId, it.qty, it.note, it.customName, it.customPrice) })
@@ -98,5 +110,5 @@ class CounterViewModel(private val repo: PosRepository, private val saved: Saved
 
     private fun setCart(l: List<CartLine>) { _cart.value = l; saved[CART] = PosJson.encodeToString(ListSerializer(CartLine.serializer()), l) }
 
-    private companion object { const val DETAIL = "detail"; const val PAY = "pay"; const val TYPE = "type"; const val CART = "cart"; const val ADD = "add"; const val ADD_BACK = "addBack" }
+    private companion object { const val DETAIL = "detail"; const val PAY = "pay"; const val TYPE = "type"; const val CART = "cart"; const val ADD = "add"; const val COUNT = "count"; const val ADD_BACK = "addBack" }
 }

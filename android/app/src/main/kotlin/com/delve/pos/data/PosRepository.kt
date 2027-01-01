@@ -1,5 +1,6 @@
 package com.delve.pos.data
 
+import com.delve.pos.domain.KeptTeam
 import com.delve.pos.data.api.ApiClient
 import com.delve.pos.data.api.ApiResult
 import com.delve.pos.data.db.PosDao
@@ -10,9 +11,11 @@ import com.delve.pos.data.sync.EntityKind
 import com.delve.pos.data.sync.LocalStore
 import com.delve.pos.data.sync.NO_SEQ
 import com.delve.pos.data.sync.SyncEngine
+import com.delve.pos.domain.AnswerShift
 import com.delve.pos.domain.AttendanceMe
 import com.delve.pos.domain.Business
 import com.delve.pos.domain.ClockResult
+import com.delve.pos.domain.CloseShift
 import com.delve.pos.domain.Category
 import com.delve.pos.domain.Eat
 import com.delve.pos.domain.ItemStatus
@@ -26,7 +29,11 @@ import com.delve.pos.domain.PosJson
 import com.delve.pos.domain.Product
 import com.delve.pos.domain.Receipt
 import com.delve.pos.domain.Session
+import com.delve.pos.domain.ShiftAsk
+import com.delve.pos.domain.ShiftClose
+import com.delve.pos.domain.ShiftView
 import com.delve.pos.domain.Staff
+import com.delve.pos.domain.TillReport
 import com.delve.pos.domain.Table
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
@@ -97,6 +104,9 @@ class PosRepository(
     fun setKitchenSound(on: Boolean) = settings.setKitchenSound(on)
     val lastBusinessCode: String get() = settings.lastBusinessCode
     val lastUsername: String get() = settings.lastUsername
+    /** The people of the sign-in page on this device (survives logout). */
+    val team: StateFlow<KeptTeam?> = settings.team
+    fun forgetTeam() = settings.forgetTeam()
 
     private val _sessionExpired = MutableStateFlow(false)
     /** True after the server rejected our token (401) until the next login. */
@@ -110,6 +120,9 @@ class PosRepository(
     /** Active tables in natural order (T1, T2, T10...). */
     val tables: Flow<List<Table>> = dao.observeEntities(EntityKind.Table).decode(Table.serializer())
         .map { l -> l.filter { it.active }.sortedWith(compareBy({ it.zone ?: "" }, { naturalKey(it.name) })) }
+
+    /** Waiters whose closing the cashier has not answered. */
+    val shiftsWaiting: Flow<List<ShiftAsk>> = dao.observeEntities(EntityKind.Shift).decode(ShiftAsk.serializer())
 
     /** Orders in status `open`, newest first. */
     val ordersOpen: Flow<List<Order>> = orders(OrderStatus.Open)
@@ -150,7 +163,9 @@ class PosRepository(
     ): Order = commands.createOrder(type, tableId, customerName, note, items)
 
     suspend fun addItems(orderId: String, items: List<NewItem>) = commands.addItems(orderId, items)
-    suspend fun addItemAndSend(orderId: String, productId: String) = commands.addItemAndSend(orderId, productId)
+    suspend fun addItemAndSend(orderId: String, productId: String) = commands.addItemAndSend(orderId, NewItem(productId))
+    /** A line typed by the cashier, sent to the kitchen in the same step. */
+    suspend fun addCustomAndSend(orderId: String, name: String, price: Long) = commands.addItemAndSend(orderId, NewItem(null, customName = name, customPrice = price))
     suspend fun updateItem(orderId: String, itemId: String, qty: Int? = null, note: String? = null, voided: Boolean? = null) =
         commands.updateItem(orderId, itemId, qty, note, voided)
     suspend fun voidItem(orderId: String, itemId: String) = commands.voidItem(orderId, itemId)
@@ -169,6 +184,11 @@ class PosRepository(
 
     /** Online only (SPEC section 12): the caller's clock-in state, and clocking in / out with a fresh UUID. */
     suspend fun attendanceMe(): ApiResult<AttendanceMe> = api.attendanceMe()
+    /** Online only (SPEC section 15). */
+    suspend fun shift(): ApiResult<ShiftView> = api.shift()
+    suspend fun closeShift(b: CloseShift): ApiResult<ShiftClose> = api.closeShift(b)
+    suspend fun answerShift(id: String, confirm: Boolean, reason: String? = null): ApiResult<ShiftClose> = api.answerShift(id, AnswerShift(if (confirm) "confirm" else "return", reason))
+    suspend fun tillReport(day: String): ApiResult<TillReport> = api.tillReport(day)
     suspend fun clock(clockIn: Boolean): ApiResult<ClockResult> = api.clock(UUID.randomUUID().toString(), clockIn)
 
     // ---- session ----
@@ -193,6 +213,7 @@ class PosRepository(
                     store.setSeq(NO_SEQ) // always start from a fresh snapshot
                 }
                 settings.lastBusinessCode = code; settings.lastUsername = user; settings.lastUserKey = userKey
+                settings.keepTeam(r.value.business, r.value.team)
                 _sessionExpired.value = false
                 sessionStore.save(Session(r.value.token, r.value.staff, r.value.business.id, r.value.business.code))
                 LoginResult.Success

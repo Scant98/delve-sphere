@@ -4,13 +4,15 @@ import type { Bill, BooksInfo, Supplier, SuppliersView as View } from "@/lib/boo
 import { uuid } from "@/lib/client";
 import { formatTzs } from "@/lib/money";
 import { useApi } from "../use-api";
-import { Badge, Button, Card, Empty, ErrorState, Field, Input, Loading, Modal, Notice, PageHeader, Select, Toggle } from "../ui";
-import { BooksGate, DateField, fmtDay, FormShell, num, parseMoney, Stat, Table, Tabs, Td, Th, useSubmit } from "./bits";
+import { Amount, Figures, Status, TEXT_LINK } from "../office-bits";
+import { Button, Card, cx, Empty, ErrorState, Field, Input, Loading, Modal, Notice, PageHeader, Select } from "../ui";
+import { Act, BooksGate, DateField, fmtDay, FormShell, num, parseMoney, Row, Sub, SwitchRow, Table, Tabs, Td, Th, useSubmit } from "./bits";
 import { AccountSelect, Check, CodeSelect, DeleteDialog, firstOpenDay, GoodsLines, MoneyField, parseGoods, shiftDay, TextField, UndoDialog, VatCheck, type GoodsRow } from "./stock-parts";
 
 type Info = BooksInfo & { from: string };
 const isLate = (b: Bill, today: string) => b.owed > 0 && !!b.dueDate && b.dueDate < today;
 const billName = (b: Bill) => `${b.supplierName}, bill ${b.number}`;
+const Phone = ({ n }: { n: string }) => <a className={`${TEXT_LINK} inline-flex min-h-11 items-center`} href={`tel:${n.replace(/[^\d+]/g, "")}`}>{n}</a>;
 
 export function SuppliersView() {
   return <BooksGate>{(info, reload) => <Suppliers info={info} reloadInfo={reload} />}</BooksGate>;
@@ -42,79 +44,76 @@ function Suppliers({ info, reloadInfo }: { info: Info; reloadInfo: () => void })
   return (
     <>
       <PageHeader title="Suppliers" sub="Who you buy from, and what is owed to them" actions={<>
-        <Button variant="primary" disabled={!data.suppliers.some((s) => s.active)} onClick={() => open({ kind: "bill", supplierId: who || undefined })}>New bill</Button>
         <Button onClick={() => open({ kind: "supplier" })}>Add supplier</Button>
+        <Button variant="primary" disabled={!data.suppliers.some((s) => s.active)} onClick={() => open({ kind: "bill", supplierId: who || undefined })}>New bill</Button>
       </>} />
-      <div className="space-y-4">
+      <div className="space-y-5">
         {saved && <Notice tone="teal">{saved}</Notice>}
         {data.ledger !== data.aging.total && (
           <Notice>
             The bills here add up to {formatTzs(data.aging.total)}, but the books say {formatTzs(data.ledger)} is owed to suppliers: {formatTzs(Math.abs(data.ledger - data.aging.total))} {data.ledger > data.aging.total ? "has no bill behind it. Enter the bills that were already owed when the books started." : "more in bills than in the books. Check the opening balance for suppliers, or an opening bill entered too high."}
           </Notice>
         )}
-        <div className="grid gap-3 sm:grid-cols-2">
-          <Stat label="Owed to suppliers" value={formatTzs(data.aging.total)} />
-          <Stat label="Past its due date" value={formatTzs(overdue)} tone={overdue > 0 ? "crit" : undefined} />
-        </div>
+        <Figures items={[
+          { label: "Owed to suppliers", value: <Amount n={data.aging.total} /> },
+          { label: "Past its due date", value: <Amount n={overdue} className={overdue > 0 ? "text-crit" : undefined} /> },
+        ]} />
         <Card>
-          <h2 className="mb-2 text-sm text-signal">How old the bills are (TZS)</h2>
-          <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            {ages.map(([label, n], i) => <div key={label}><dt className="text-xs text-signal">{label}</dt><dd className={`tnum font-semibold ${n > 0 && i > 1 ? (i === 3 ? "text-crit" : "text-warn") : ""}`}>{num(n)}</dd></div>)}
+          <h2 className="mb-3 text-sm text-signal">How old the bills are (TZS)</h2>
+          <dl className="grid grid-cols-2 gap-x-4 gap-y-4 sm:grid-cols-4">
+            {ages.map(([label, n], i) => <div key={label}><dt className="text-xs text-signal">{label}</dt><dd className={cx("tnum mt-0.5 font-semibold", n > 0 && i > 1 && (i === 3 ? "text-crit" : "text-warn"))}>{num(n)}</dd></div>)}
           </dl>
         </Card>
 
-        <div>
-          <Tabs tabs={TABS} value={tab} onChange={setTab} />
-          {tab === "bills" ? (
-            <>
-              <div className="mb-3 flex flex-wrap items-center gap-2">
-                <Select aria-label="Supplier" className="w-full sm:w-60" value={who} onChange={(e) => setWho(e.target.value)}>
-                  <option value="">All suppliers</option>{data.suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-                </Select>
-                <Select aria-label="Which bills" className="w-full sm:w-44" value={unpaid ? "unpaid" : "all"} onChange={(e) => setUnpaid(e.target.value === "unpaid")}>
-                  <option value="unpaid">Still owed</option><option value="all">All bills</option>
-                </Select>
-              </div>
-              {bills.length === 0 ? <Empty>{data.suppliers.length === 0 ? "Add a supplier first, then the bills they send." : unpaid ? "Nothing is owed here." : "No bills yet."}</Empty> : (
-                <Card>
-                  <Table caption="Bills" head={<><Th>Bill</Th><Th>Date</Th><Th>Due</Th><Th right>Amount</Th><Th right>Owed, TZS</Th><Th><span className="sr-only">Actions</span></Th></>}>
-                    {bills.map((b) => (
-                      <tr key={b.id}>
-                        <Td className="min-w-44"><span className="font-medium">{b.supplierName}</span><span className="block text-xs text-signal">{b.number} · {b.opening ? "owed when the books started" : b.codeName}</span></Td>
-                        <Td className="whitespace-nowrap">{fmtDay(b.date)}</Td>
-                        <Td className="whitespace-nowrap">{b.dueDate ? fmtDay(b.dueDate) : "–"}{isLate(b, info.today) && <span className="block"><Badge tone="crit">Late</Badge></span>}</Td>
-                        <Td right>{num(b.amount)}</Td>
-                        <Td right strong>{b.owed > 0 ? num(b.owed) : <Badge tone="teal">Paid</Badge>}</Td>
-                        <Td right>
-                          {b.owed > 0 && <Button small aria-label={`Pay ${billName(b)}`} onClick={() => open({ kind: "pay", billId: b.id })}>Pay</Button>}
-                          <Button small variant="ghost" aria-label={`Details of ${billName(b)}`} onClick={() => open({ kind: "details", billId: b.id })}>Details</Button>
-                        </Td>
-                      </tr>
-                    ))}
-                  </Table>
-                </Card>
-              )}
-              {!unpaid && <p className="mt-2 text-xs text-signal">Every unpaid bill and the 100 newest paid ones.</p>}
-            </>
-          ) : data.suppliers.length === 0 ? <Empty>No suppliers yet.</Empty> : (
-            <Card>
-              <Table caption="Suppliers" head={<><Th>Supplier</Th><Th>Phone</Th><Th right>Owed</Th><Th right>Late, TZS</Th><Th><span className="sr-only">Actions</span></Th></>}>
-                {data.suppliers.map((s) => (
-                  <tr key={s.id}>
-                    <Td className="min-w-40"><span className="font-medium">{s.name}</span> {!s.active && <Badge>Retired</Badge>}{s.tin && <span className="block text-xs text-signal">TIN {s.tin}</span>}</Td>
-                    <Td className="whitespace-nowrap">{s.phone ? <a className="underline" href={`tel:${s.phone.replace(/[^\d+]/g, "")}`}>{s.phone}</a> : "–"}</Td>
-                    <Td right strong>{num(s.owed)}</Td>
-                    <Td right className={s.overdue > 0 ? "text-crit" : undefined}>{num(s.overdue)}</Td>
-                    <Td right>
-                      <Button small variant="ghost" aria-label={`Bills from ${s.name}`} onClick={() => { setWho(s.id); setUnpaid(false); setTab("bills"); }}>Bills</Button>
-                      <Button small variant="ghost" aria-label={`Edit ${s.name}`} onClick={() => open({ kind: "supplier", supplier: s })}>Edit</Button>
-                    </Td>
+        <Tabs tabs={TABS} value={tab} onChange={setTab} />
+        {tab === "bills" ? (
+          <Card>
+            <div className="mb-4 grid gap-2 sm:grid-cols-[15rem_11rem]">
+              <Select aria-label="Supplier" value={who} onChange={(e) => setWho(e.target.value)}>
+                <option value="">All suppliers</option>{data.suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+              </Select>
+              <Select aria-label="Which bills" value={unpaid ? "unpaid" : "all"} onChange={(e) => setUnpaid(e.target.value === "unpaid")}>
+                <option value="unpaid">Still owed</option><option value="all">All bills</option>
+              </Select>
+            </div>
+            {bills.length === 0 ? <Empty>{data.suppliers.length === 0 ? "Add a supplier first, then the bills they send." : unpaid ? "Nothing is owed here." : "No bills yet."}</Empty> : (
+              <Table caption="Bills" head={<><Th>Bill</Th><Th wide>Date</Th><Th wide>Due</Th><Th right wide>Amount</Th><Th right>Owed, TZS</Th><Th><span className="sr-only">Actions</span></Th></>}>
+                {bills.map((b) => (
+                  <tr key={b.id}>
+                    <Td><span className="font-medium">{b.supplierName}</span><Sub>{b.number} · {b.opening ? "owed when the books started" : b.codeName}</Sub>
+                      <Sub narrow>{fmtDay(b.date)}, for {num(b.amount)}{b.dueDate && `, due ${fmtDay(b.dueDate)}`}</Sub>{isLate(b, info.today) && <span className="lg:hidden print:hidden"><Status tone="crit">Late</Status></span>}</Td>
+                    <Td wide className="whitespace-nowrap">{fmtDay(b.date)}</Td>
+                    <Td wide className="whitespace-nowrap">{b.dueDate ? fmtDay(b.dueDate) : "–"}{isLate(b, info.today) && <span className="block"><Status tone="crit">Late</Status></span>}</Td>
+                    <Td right wide>{num(b.amount)}</Td>
+                    <Td right strong>{b.owed > 0 ? num(b.owed) : <Status tone="teal">Paid</Status>}</Td>
+                    <Act>
+                      {b.owed > 0 && <Button small className="max-sm:mr-3" aria-label={`Pay ${billName(b)}`} onClick={() => open({ kind: "pay", billId: b.id })}>Pay</Button>}
+                      <Button small variant="ghost" aria-label={`Details of ${billName(b)}`} onClick={() => open({ kind: "details", billId: b.id })}>Details</Button>
+                    </Act>
                   </tr>
                 ))}
               </Table>
-            </Card>
-          )}
-        </div>
+            )}
+            {!unpaid && <p className="mt-3 text-xs text-signal">Every unpaid bill and the 100 newest paid ones.</p>}
+          </Card>
+        ) : data.suppliers.length === 0 ? <Empty>No suppliers yet.</Empty> : (
+          <Card>
+            <Table caption="Suppliers" head={<><Th>Supplier</Th><Th wide>Phone</Th><Th right>Owed</Th><Th right>Late, TZS</Th><Th><span className="sr-only">Actions</span></Th></>}>
+              {data.suppliers.map((s) => (
+                <tr key={s.id}>
+                  <Td><span className="font-medium">{s.name}</span>{!s.active && <span className="block"><Status tone="neutral">Retired</Status></span>}{s.tin && <Sub>TIN {s.tin}</Sub>}{s.phone && <Sub narrow><Phone n={s.phone} /></Sub>}</Td>
+                  <Td wide className="whitespace-nowrap">{s.phone ? <Phone n={s.phone} /> : "–"}</Td>
+                  <Td right strong>{num(s.owed)}</Td>
+                  <Td right className={s.overdue > 0 ? "text-crit" : undefined}>{num(s.overdue)}</Td>
+                  <Act>
+                    <Button small variant="ghost" aria-label={`Bills from ${s.name}`} onClick={() => { setWho(s.id); setUnpaid(false); setTab("bills"); }}>Bills</Button>
+                    <Button small variant="ghost" aria-label={`Edit ${s.name}`} onClick={() => open({ kind: "supplier", supplier: s })}>Edit</Button>
+                  </Act>
+                </tr>
+              ))}
+            </Table>
+          </Card>
+        )}
       </div>
 
       {dialog?.kind === "supplier" && <SupplierForm supplier={dialog.supplier} onDone={done("Supplier saved.")} onClose={close} />}
@@ -144,7 +143,7 @@ function SupplierForm({ supplier, onDone, onClose }: { supplier?: Supplier; onDo
         <TextField label="Name" required max={80} value={name} onChange={setName} />
         <TextField label="Phone (optional)" type="tel" max={30} value={phone} onChange={setPhone} />
         <TextField label="TIN (optional)" max={30} value={tin} onChange={setTin} hint="On their invoices" />
-        {supplier && <div className="flex items-center justify-between gap-3 text-sm"><span>Still buying from them</span><Toggle label="Still buying from them" checked={active} onChange={setActive} /></div>}
+        {supplier && <SwitchRow label="Still buying from them" checked={active} onChange={setActive} />}
       </FormShell>
     </Modal>
   );
@@ -215,7 +214,7 @@ function PayForm({ info, bill, onDone, onClose }: { info: Info; bill: Bill; onDo
   return (
     <Modal title="Pay bill" onClose={onClose}>
       <FormShell onSubmit={submit} busy={f.busy} error={f.error} action="Save payment" onCancel={onClose}>
-        <p className="text-sm">{billName(bill)}<span className="block text-signal">{formatTzs(bill.owed)} owed of {formatTzs(bill.amount)}</span></p>
+        <p className="font-medium">{billName(bill)}<span className="block text-sm font-normal text-signal">{formatTzs(bill.owed)} owed of {formatTzs(bill.amount)}</span></p>
         <MoneyField label="Amount paid (TZS)" required value={amount} onChange={setAmount} hint={n && n < bill.owed ? `${formatTzs(bill.owed - n)} will still be owed` : undefined} />
         <AccountSelect label="Paid from" accounts={accounts} value={account} onChange={setAccount} spend={n} />
         <DateField label="Paid on" value={date} onChange={setDate} min={bill.date > first ? bill.date : first} max={info.today} />
@@ -234,13 +233,13 @@ function BillDetails({ bill: b, info, onClose, onPay, onUndo, onDelete }: { bill
   return (
     <Modal title={billName(b)} onClose={onClose}>
       <div className="space-y-4">
-        <dl className="space-y-1.5 text-sm">{rows.map(([k, v]) => <div key={k} className="flex justify-between gap-4"><dt className="text-signal">{k}</dt><dd className="tnum text-right">{v}</dd></div>)}</dl>
+        <dl className="divide-y divide-line *:py-2">{rows.map(([k, v]) => <Row key={k} label={k} strong={k === "Owed"}>{v}</Row>)}</dl>
         <div>
-          <h3 className="mb-1 text-sm font-semibold">Payments</h3>
+          <h3 className="mb-1 font-medium">Payments</h3>
           {b.payments.length === 0 ? <p className="text-sm text-signal">None yet.</p> : (
             <ul className="divide-y divide-line">{b.payments.map((p) => (
               <li key={p.id} className="flex items-center justify-between gap-3 py-1.5 text-sm">
-                <span><span className="tnum">{formatTzs(p.amount)}</span><span className="block text-xs text-signal">{fmtDay(p.date)} · {accountName(p.account)}</span></span>
+                <span><span className="tnum font-medium">{formatTzs(p.amount)}</span><Sub>{fmtDay(p.date)} · {accountName(p.account)}</Sub></span>
                 <Button small variant="ghost" aria-label={`Undo payment of ${formatTzs(p.amount)}`} onClick={() => onUndo(p.entryId, `Payment of ${formatTzs(p.amount)} on ${billName(b)}. The bill will be owed again.`)}>Undo</Button>
               </li>
             ))}</ul>

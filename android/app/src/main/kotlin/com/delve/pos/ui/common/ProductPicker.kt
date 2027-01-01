@@ -1,6 +1,5 @@
 package com.delve.pos.ui.common
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,13 +16,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -35,6 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.delve.pos.R
 import com.delve.pos.domain.Category
@@ -48,7 +44,10 @@ fun filterProducts(products: List<Product>, categoryId: String?, query: String):
     return products.filter { (categoryId == null || it.categoryId == categoryId) && (q.isEmpty() || it.name.lowercase().contains(q)) }
 }
 
-/** Search + category chips + product grid. Unavailable products are shown but disabled; [qtyOf] drives the quantity badge. */
+/**
+ * Search + category chips + product grid. Unavailable products are shown but disabled; [qtyOf] drives the quantity badge.
+ * The parts bring their own [side] padding, so chips and card shadows run on to the edge of the screen.
+ */
 @Composable
 fun ProductPicker(
     categories: List<Category>, products: List<Product>, qtyOf: Map<String, Int>, showPrepHint: Boolean,
@@ -57,29 +56,24 @@ fun ProductPicker(
     var categoryId by rememberSaveable { mutableStateOf<String?>(null) }
     var query by rememberSaveable { mutableStateOf("") }
     val shown = remember(products, categoryId, query) { filterProducts(products, categoryId, query) }
+    val side = 16.dp
 
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (onCustom != null) androidx.compose.material3.OutlinedButton(
-            onClick = onCustom, modifier = Modifier.fillMaxWidth().heightIn(min = TouchTarget), shape = MaterialTheme.shapes.medium,
-        ) { Text(stringResource(R.string.action_custom_item)) }
-        OutlinedTextField(
-            value = query, onValueChange = { query = it }, singleLine = true,
-            placeholder = { Text(stringResource(R.string.search_products)) },
-            leadingIcon = { Icon(Icons.Filled.Search, null) },
-            trailingIcon = { if (query.isNotEmpty()) IconButton(onClick = { query = "" }) { Icon(Icons.Filled.Close, stringResource(R.string.action_clear)) } },
-            modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium,
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (onCustom != null) SecondaryButton(stringResource(R.string.action_custom_item), onCustom, Modifier.padding(horizontal = side).fillMaxWidth())
+        Field(
+            query, { query = it }, stringResource(R.string.search_products), Modifier.padding(horizontal = side).fillMaxWidth(),
+            leading = { Icon(Icons.Filled.Search, null) },
+            trailing = if (query.isEmpty()) null else { { IconButton(onClick = { query = "" }) { Icon(Icons.Filled.Close, stringResource(R.string.action_clear)) } } },
         )
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(horizontal = 2.dp)) {
-            item { FilterChip(selected = categoryId == null, onClick = { categoryId = null }, label = { Text(stringResource(R.string.category_all)) }, modifier = Modifier.heightIn(min = TouchTarget)) }
-            items(categories, key = { it.id }) { c ->
-                FilterChip(selected = categoryId == c.id, onClick = { categoryId = c.id }, label = { Text(c.name) }, modifier = Modifier.heightIn(min = TouchTarget))
-            }
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(horizontal = side)) {
+            item { ChoiceChip(stringResource(R.string.category_all), categoryId == null, { categoryId = null }) }
+            items(categories, key = { it.id }) { c -> ChoiceChip(c.name, categoryId == c.id, { categoryId = c.id }) }
         }
         if (products.isEmpty()) EmptyState(stringResource(R.string.menu_empty))
         else if (shown.isEmpty()) EmptyState(stringResource(R.string.products_none_found))
         else LazyVerticalGrid(
-            columns = GridCells.Adaptive(140.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
-            contentPadding = PaddingValues(bottom = 8.dp), modifier = Modifier.fillMaxWidth().weight(1f),
+            columns = GridCells.Adaptive(140.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp),
+            contentPadding = PaddingValues(start = side, end = side, top = 2.dp, bottom = 16.dp), modifier = Modifier.fillMaxWidth().weight(1f),
         ) {
             items(shown, key = { it.id }) { p -> ProductCard(p, qtyOf[p.id] ?: 0, showPrepHint, onAdd) }
         }
@@ -89,21 +83,19 @@ fun ProductPicker(
 @Composable
 private fun ProductCard(p: Product, qty: Int, showPrepHint: Boolean, onAdd: (Product) -> Unit) {
     val c = MaterialTheme.colorScheme
-    Card(
-        modifier = Modifier.fillMaxWidth().heightIn(min = 92.dp).alpha(if (p.available) 1f else 0.45f)
-            .then(if (p.available) Modifier.clickable { onAdd(p) } else Modifier),
-        shape = MaterialTheme.shapes.medium,
-        colors = CardDefaults.cardColors(containerColor = if (qty > 0) c.primaryContainer else c.surfaceContainer),
+    PosCard(
+        Modifier.fillMaxWidth().heightIn(min = 96.dp).alpha(if (p.available) 1f else 0.5f), onClick = { onAdd(p) }, enabled = p.available,
+        selected = qty > 0, arrangement = Arrangement.SpaceBetween,
     ) {
-        Column(Modifier.padding(12.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-                Text(p.name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, maxLines = 2)
-                if (qty > 0) Pill(qty.toString(), c.accentFill, c.onPrimary, Modifier.padding(start = 6.dp))
-            }
-            Text(Money.format(p.price), style = MaterialTheme.typography.bodyLarge, color = c.primary)
+        Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), verticalAlignment = Alignment.Top) {
+            Text(p.name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (qty > 0) Pill(qty.toString(), c.accentFill, c.onPrimary, Modifier.padding(start = 6.dp))
+        }
+        Column {
+            Text(Money.format(p.price), style = MaterialTheme.typography.bodyLarge)
             when {
                 !p.available -> Text(stringResource(R.string.product_unavailable), style = MaterialTheme.typography.labelMedium, color = c.error)
-                showPrepHint && p.needsPrep -> Text(stringResource(R.string.product_needs_prep), style = MaterialTheme.typography.labelMedium, color = c.onSurfaceVariant)
+                showPrepHint && p.needsPrep -> Text(stringResource(R.string.product_needs_prep), style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
                 else -> Box {}
             }
         }

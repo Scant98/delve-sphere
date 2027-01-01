@@ -4,7 +4,7 @@ import { z } from "zod";
 import type { NextRequest } from "next/server";
 import { audit, blocked, byCode, failureKey, currentCustomer, inCustomer, registry, routeSession } from "./platform.ts";
 import { all, get, run } from "./db.ts";
-import type { Role } from "../lib/types.ts";
+import type { Mate, Role } from "../lib/types.ts";
 
 const scrypt = promisify(scryptCb) as (pw: string, salt: Buffer, len: number, o: { N: number; r: number; p: number }) => Promise<Buffer>;
 
@@ -104,7 +104,11 @@ export function clientIp(req: Request): string | null {
 const failures = (key: string, now: number) =>
   registry().prepare("SELECT COUNT(*) n FROM login_failures WHERE key = ? AND at > ?").get(key, now - WINDOW)!.n as number;
 
-export type LoginResult = { ok: true; token: string; staff: StaffRow; biz: BizRow } | { ok: false; limited: boolean; retryAfter?: number; suspended?: boolean };
+/** The sign-in boxes. Only for someone who is signed in: a business code alone must never tell who works there. */
+export const teamOf = (businessId: string) => all<Mate & Record<string, unknown>>("SELECT name, username, role FROM staff WHERE businessId = ? AND active = 1 AND role IN ('waiter', 'cashier', 'kitchen') ORDER BY name", businessId)
+  .map(({ name, username, role }): Mate => ({ name, username, role }));
+
+export type LoginResult = { ok: true; token: string; staff: StaffRow; biz: BizRow; team: Mate[] } | { ok: false; limited: boolean; retryAfter?: number; suspended?: boolean };
 
 export async function login(code: string, username: string, pin: string, ip: string | null, now = Date.now(), clockOnly = false): Promise<LoginResult> {
   const customer = byCode(code);
@@ -151,7 +155,7 @@ async function checkPin(customer: ReturnType<typeof byCode>, code: string, usern
   }
   if (blocked()) return { ok: false, limited: false, suspended: true };   // only after correct credentials: never reveals which codes exist
   audit(biz.id, "signed in");
-  return { ok: true, token: createSession(staff.id, biz.id, now, clockOnly), staff, biz };
+  return { ok: true, token: createSession(staff.id, biz.id, now, clockOnly), staff, biz, team: teamOf(biz.id) };
 }
 
 export const staffCount = (businessId: string, role: string) =>

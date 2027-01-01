@@ -5,10 +5,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
@@ -22,8 +20,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.foundation.clickable
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -36,15 +32,22 @@ import com.delve.pos.data.TableStatus
 import com.delve.pos.domain.Money
 import com.delve.pos.domain.OrderStatus
 import com.delve.pos.domain.OrderType
+import com.delve.pos.domain.Role
 import com.delve.pos.ui.common.CollectMessages
 import com.delve.pos.ui.common.ConfirmDialog
+import com.delve.pos.ui.common.PosCard
+import com.delve.pos.ui.common.SecondaryButton
+import com.delve.pos.ui.common.StatusDot
 import com.delve.pos.ui.common.rememberNowMs
+import com.delve.pos.ui.print.labelRes
+import com.delve.pos.ui.shift.WaiterShiftScreen
 
 /** Waiter module: floor (tables by zone) <-> order. Back from an order returns to the floor (asks first if unsent lines would be lost). */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun WaiterScreen(repo: PosRepository) {
-    val vm = viewModel { WaiterViewModel(repo, createSavedStateHandle()) }
+    // One per person: on a shared device nobody must find the unsent lines of the waiter before them.
+    val vm = viewModel(key = remember { "waiter-${repo.session.value?.staff?.id}" }) { WaiterViewModel(repo, createSavedStateHandle()) }
     val dest by vm.dest.collectAsStateWithLifecycle()
     val states by repo.tableStates.collectAsStateWithLifecycle(initialValue = emptyList())
     val open by repo.ordersOpen.collectAsStateWithLifecycle(initialValue = emptyList())
@@ -53,6 +56,7 @@ fun WaiterScreen(repo: PosRepository) {
     val snackbar = remember { SnackbarHostState() }
     val busy by vm.runner.busy.collectAsStateWithLifecycle()
     var pickTable by rememberSaveable { mutableStateOf<String?>(null) }
+    var closing by rememberSaveable { mutableStateOf(false) }
     var confirmLeave by rememberSaveable { mutableStateOf(false) }
     CollectMessages(vm.runner, snackbar)
 
@@ -66,7 +70,9 @@ fun WaiterScreen(repo: PosRepository) {
     ) { inner ->
         Column(Modifier.padding(inner)) {
             when (d) {
-                WaiterDest.Floor -> FloorScreen(
+                WaiterDest.Floor -> if (closing) WaiterShiftScreen(repo, onBack = { closing = false }, onOrder = { o, table -> closing = false; vm.openOrder(o.id, table, o.type) })
+                else FloorScreen(
+                    onClose = if (repo.session.value?.staff?.role == Role.Waiter) ({ closing = true }) else null,
                     states = states, loose = looseOrders(open, billing), now = now, newTakeawayEnabled = !busy,
                     onTable = { t ->
                         when {
@@ -88,26 +94,23 @@ fun WaiterScreen(repo: PosRepository) {
     if (pickTable != null && picked == null) pickTable = null
     if (picked != null && d is WaiterDest.Floor) {
         ModalBottomSheet(onDismissRequest = { pickTable = null }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-            Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(stringResource(R.string.table_checks_title, picked.table.name), style = MaterialTheme.typography.titleLarge)
                 picked.orders.sortedBy { it.createdAt }.forEach { o ->
-                    ListItem(
-                        headlineContent = { Text(stringResource(R.string.order_short, o.number.takeIf { it > 0 }?.toString() ?: "-") + " · " + Money.format(o.total)) },
-                        supportingContent = { Text(stringResource(if (o.status == OrderStatus.Billing) R.string.table_billing else R.string.table_occupied)) },
-                        modifier = Modifier.heightIn(min = 64.dp).clickable { pickTable = null; vm.openOrder(o.id, picked.table.id, OrderType.DineIn) },
-                    )
+                    val status = if (o.status == OrderStatus.Billing) TableStatus.Billing else TableStatus.Occupied
+                    PosCard(Modifier.fillMaxWidth(), onClick = { pickTable = null; vm.openOrder(o.id, picked.table.id, OrderType.DineIn) }, arrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(stringResource(R.string.order_short, o.number.takeIf { it > 0 }?.toString() ?: "-") + " · " + Money.format(o.total), style = MaterialTheme.typography.titleMedium)
+                        StatusDot(stringResource(status.labelRes()), status.dot())
+                    }
                 }
-                FilledTonalButton(
-                    onClick = { pickTable = null; vm.newOrder(picked.table.id, OrderType.DineIn) },
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
-                ) { Text(stringResource(R.string.action_another_check)) }
+                SecondaryButton(stringResource(R.string.action_another_check), { pickTable = null; vm.newOrder(picked.table.id, OrderType.DineIn) }, Modifier.fillMaxWidth())
             }
         }
     }
 
     if (confirmLeave) ConfirmDialog(
         title = stringResource(R.string.discard_cart_title), text = stringResource(R.string.discard_cart_text),
-        confirmLabel = stringResource(R.string.action_discard), onDismiss = { confirmLeave = false },
+        confirmLabel = stringResource(R.string.action_discard), danger = true, onDismiss = { confirmLeave = false },
         onConfirm = { confirmLeave = false; vm.openFloor() },
     )
 }

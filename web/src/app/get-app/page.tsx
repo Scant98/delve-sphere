@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Image from "next/image";
 import { connection } from "next/server";
 import { GetApp } from "@/components/get-app";
 
@@ -8,9 +7,9 @@ export const metadata: Metadata = { title: "Get the app", description: "DELVE PO
 export default async function Page() {
   await connection();   // the app file belongs to the running release, not to the build
   return (
-    <main className="mx-auto max-w-xl space-y-5 p-5 pb-12">
-      <Image src="/delve-wordmark.png" alt="DELVE" width={887} height={539} priority className="brand-wordmark mx-auto h-24 w-auto" />
-      <h1 className="text-center text-2xl font-semibold">Get DELVE POS</h1>
+    <main className="mx-auto max-w-xl px-4 pt-8 pb-12">
+      <span role="img" aria-label="DELVE" className="brand-logo h-6" />
+      <h1 className="mt-8 mb-5 text-[1.75rem] leading-tight font-medium tracking-tight">Get DELVE POS</h1>
       <GetApp />
     </main>
   );
