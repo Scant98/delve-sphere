@@ -1,4 +1,5 @@
 // Shop customers. Separate from POS staff and platform admins: own table, own cookie, no shared sessions.
+import { siteOnly } from "../../lib/site.ts";
 import { randomBytes, randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 import { z } from "zod";
@@ -23,7 +24,7 @@ export function customerByToken(token: string | undefined): StoreCustomer | null
 const tokenOf = (req: Request) => req.headers.get("cookie")?.match(new RegExp(`(?:^|;\\s*)${CUSTOMER_COOKIE}=([^;]+)`))?.[1];
 
 /** Is the shop taking accounts and orders here? Not on the website-only preview, whose disk is temporary. */
-export const storeOpen = () => process.env.SITE_ONLY !== "1";
+export const storeOpen = () => !siteOnly();
 type StoreCtx = Pick<Ctx, "params" | "body"> & { req: NextRequest; customer: StoreCustomer };
 /** Shop endpoints: same-origin writes, then the customer cookie (unless `open`). */
 export const storeRoute = (fn: (c: StoreCtx) => Promise<Response> | Response, open = false) => route({ public: true }, (c) => {

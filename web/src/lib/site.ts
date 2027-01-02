@@ -28,3 +28,8 @@ export const SITE_PATHS = ["/", "/hardware", "/hardware/search", "/hardware/comp
 
 /** The hardware catalogue can be browsed on the preview. Accounts, cart and orders cannot: its disk is wiped between visits. */
 export const isCataloguePage = (path: string) => /^\/hardware\/[cp]\/[\w-]+$/.test(path);
+
+/** A branch on Vercel, for looking at work before it goes live: the whole app, with demo businesses on a temporary disk. Never the website itself, and never a server of our own. */
+export const previewing = () => process.env.VERCEL_ENV === "preview";
+/** The public website alone, with the POS switched off: SITE_ONLY=1, but not on a preview. */
+export const siteOnly = () => process.env.SITE_ONLY === "1" && !previewing();
