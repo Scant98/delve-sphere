@@ -165,9 +165,9 @@ export function guestOrder(g: Guest, b: z.infer<typeof guestOrderBody>) {
   putMessage(biz, visit.id, { id: b.id, kind: "order", text: items.map((i) => `${i.qty} × ${i.name}${i.note ? ` (${i.note})` : ""}`).join(", ") }, now);
   return guestView(g);
 }
-/** The small photograph of a dish. The menu is public while guest pages are on. */
-export function guestPicture(req: NextRequest, code: string, productId: string) {
-  return here(req, code, (biz) => { const p = get<{ small: Uint8Array }>("SELECT small FROM product_pictures WHERE productId = ? AND businessId = ?", productId, biz.id); if (!p) throw notFound("Picture"); return p.small; });
+/** The photograph of a dish, large for its own page. The menu is public while guest pages are on. */
+export function guestPicture(req: NextRequest, code: string, productId: string, large = false) {
+  return here(req, code, (biz) => { const p = get<{ small: Uint8Array }>(`SELECT ${large ? "data" : "small"} small FROM product_pictures WHERE productId = ? AND businessId = ?`, productId, biz.id); if (!p) throw notFound("Picture"); return p.small; });
 }
 
 // ---------- the staff ----------

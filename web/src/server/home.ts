@@ -19,6 +19,12 @@ const list = (names: string[], max = 3) => names.length <= max ? names.join(", "
 const monthName = (m: string) => new Date(`${m}-15T00:00:00Z`).toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
 const sum = (sql: string, ...p: (string | number)[]) => get<{ s: number | null }>(sql, ...p)!.s ?? 0;
 
+/** Paid takings per day, oldest first, today last. */
+export function lastDays(biz: BizRow, count: number, now = Date.now()) {
+  const to = today(now), from = addDays(to, 1 - count), got = new Map(summary(biz, new URLSearchParams({ from, to }), now).byDay.map((d) => [d.date, d]));
+  return Array.from({ length: count }, (_, i) => { const date = addDays(from, i); return got.get(date) ?? { date, orders: 0, gross: 0 }; });
+}
+
 export function homeView(biz: BizRow, staff: StaffRow, now = Date.now()): HomeView {
   const day = today(now), cur = monthOf(day), till = staff.role === "owner" || staff.role === "manager";
   const start = eatDayStart(now), b = booksRow(biz.id), from = b.booksFrom;
@@ -115,7 +121,7 @@ export function homeView(biz: BizRow, staff: StaffRow, now = Date.now()): HomeVi
   if (till) {
     const s = summary(biz, new URLSearchParams({ from: day }), now);
     const open = get<{ c: number; v: number | null }>("SELECT COUNT(*) c, SUM(total) v FROM orders WHERE businessId = ? AND status IN ('open','billing')", biz.id)!;
-    tillView = { gross: s.gross, orders: s.orders, byMethod: s.byMethod, open: { orders: open.c, value: open.v ?? 0 }, lastWeekGross: paidBetween(start - 7 * DAY, now - 7 * DAY) };
+    tillView = { gross: s.gross, orders: s.orders, byMethod: s.byMethod, open: { orders: open.c, value: open.v ?? 0 }, lastWeekGross: paidBetween(start - 7 * DAY, now - 7 * DAY), days: lastDays(biz, 14, now) };
   }
   const month: HomeView["month"] = { month: cur, gross: paidBetween(eatDateToMs(monthStart(cur)), now + 1) };
   if (from) month.profit = statements(biz, new URLSearchParams({ to: day }), now).current.income.netProfit;

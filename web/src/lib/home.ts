@@ -9,6 +9,8 @@ export interface HomeTill {
   open: { orders: number; value: number };
   /** Paid takings on the same weekday last week, up to the same time of day. */
   lastWeekGross: number;
+  /** Paid takings of the last 14 days, oldest first, today last. Days without sales are there too. */
+  days: { date: string; orders: number; gross: number }[];
 }
 
 export interface HomeView {

@@ -65,7 +65,7 @@ describe("GET /home", () => {
     for (const t of [A.owner, A.manager]) {
       const h = ok(await api.get("/home", t));
       assert.equal(h.today, today());
-      assert.deepEqual(Object.keys(h.till).sort(), ["byMethod", "gross", "lastWeekGross", "open", "orders"]);
+      assert.deepEqual(Object.keys(h.till).sort(), ["byMethod", "days", "gross", "lastWeekGross", "open", "orders"]);
       assert.equal(h.month.month, today().slice(0, 7));
       assert.equal(typeof h.month.profit, "number");                // books are set up
     }

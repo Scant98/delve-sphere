@@ -25,7 +25,9 @@ cd ../android && export JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64
 ```
 **Platform admin (DELVE staff)**: set `ADMIN_KEY` in `.env.local`, open `/admin` — every business with its status, paid-until date, staff online and last use. Add a business, record what it paid DELVE, shut it down or turn it on, reset a staff PIN. Unpaid businesses stop by themselves one day after the paid-until date. Sales are private to each business and never shown.
 
-**Themes**: Carbon (default), Deep Teal, Steel, Mist (light) or System — from the DELVE brand palette (`SPEC.md` §9), chosen per device in Settings on web and Android.
+**Delve AI** (back office, every page; `web/src/server/assistant.ts`, `facts.ts`): ask about sales, stock, costs, staff, busy hours, voids or the next 7 days, in English or Swahili. Every figure is worked out on the server from the records; the forecast says how far off it has been. With `ANTHROPIC_API_KEY` set and switched on by the owner in Settings, Claude also answers general questions (without the business's records) and questions in between (it may look up the same figures, for the same person, through one read-only tool). A figure Claude writes that is in no record is not shown. 40 questions to Claude per business an hour.
+
+**Themes**: Delve (default: white and deep green), Carbon, Deep Teal, Steel, Mist (light) or System. Android starts in Carbon — from the DELVE brand palette (`SPEC.md` §9), chosen per device in Settings on web and Android.
 
 **Payment channels**: each business enables the modes it accepts (cash, M-Pesa, Tigo Pesa / Mixx by Yas, Airtel Money, HaloPesa, card) in Settings; every paid order shows its mode of payment in lists, detail, receipt and reports. Orders and reports export to CSV.
 
@@ -65,7 +67,7 @@ A customer created in the DELVE admin gets a one-time key instead: the owner ope
 - `web/src/server/store/supplier-costs.json` holds trade prices. It is private and git-ignored: never commit it. Without it the store starts with no supplier costs.
 
 ## Test
-`cd web && npm test` (221: API, roles incl. accountant, tenant isolation, SSE, webhooks, SSRF, Home, attendance, bank statement, and the books: ledger, statements, registers, month end) · `npm run test:start` (same against the production build) · `cd android && ./gradlew testDebugUnitTest lintDebug` (127 unit tests). Emulator evidence: `android/docs/evidence/`.
+`cd web && npm test` (two shop tests need the private `supplier-costs.json`; API, roles incl. accountant, tenant isolation, SSE, webhooks, SSRF, Home, attendance, bank statement, and the books: ledger, statements, registers, month end) · `npm run test:start` (same against the production build) · `cd android && ./gradlew testDebugUnitTest lintDebug` (127 unit tests). Emulator evidence: `android/docs/evidence/`.
 
 ## Production notes
 - [AWS VPS test deployment and recovery](deploy/vps/README.md) includes a standalone package, HTTPS proxy, systemd service and nightly SQLite backups.

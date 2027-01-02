@@ -129,7 +129,7 @@ Business code `DEMO`, restaurant, VAT 18, TIN `123-456-789` (fake). Staff (usern
 Also `PROVISION_KEY` default for dev in `.env.example` only.
 
 ## 9. Branding & UX
-DELVE palette (dark-first): Delve Teal `#00989B` (action/live), Abyss `#00181A` (base), Deep Current `#00585A`, Mist Grey `#DCDEDD`, Signal Grey `#99A2A1`; status warn `#D9A441`, critical `#D27979`; surface `#041F21`, raised `#0A2B2D`. Rounded geometry (16–20 dp), large touch targets (≥48 dp), money shown as `TZS 12,500` (grouping `,`). **Themes** (per device, chosen in Settings; web `localStorage` key `delve_theme`, Android preferences; default `carbon`; `system` = `mist` when the OS is light, else `carbon`):
+DELVE palette (dark-first): Delve Teal `#00989B` (action/live), Abyss `#00181A` (base), Deep Current `#00585A`, Mist Grey `#DCDEDD`, Signal Grey `#99A2A1`; status warn `#D9A441`, critical `#D27979`; surface `#041F21`, raised `#0A2B2D`. Rounded geometry (16–20 dp), large touch targets (≥48 dp), money shown as `TZS 12,500` (grouping `,`). **Themes** (per device, chosen in Settings; web `localStorage` key `delve_theme`, Android preferences; default `delve` on the web and `carbon` on Android; `system` = `delve` on the web or `mist` on Android when the OS is light, else `carbon`). `delve` (web): background and surface `#FFFFFF`, raised `#EEF5F2`, line `#D5E3DE`, text `#0F1F1B`, muted `#50615B`, accent `#003B33`, accent-hi `#0B5447`, on-accent `#FFFFFF`, warn `#7A5600`, critical `#A23535`, with a `#003B33` side menu and flat gold `#DDA63A` for what waits. The others:
 
 | token | `carbon` (Carbon/Abyss) | `deep` (Deep Teal) | `steel` (Steel) | `mist` (Mist, light) |
 |---|---|---|---|---|

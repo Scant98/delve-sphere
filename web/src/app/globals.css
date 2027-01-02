@@ -21,6 +21,12 @@
 
 :root {
   color-scheme: dark;
+  --chart-1: #19b5b8;
+  --chart-2: #00989b;
+  --chart-3: #5ed6d8;
+  --chart-4: #0b7275;
+  --chart-5: #9fb5b4;
+  --gold: #d9a441;
 }
 
 /* Themes (SPEC §9). `data-theme` is set before first paint by the inline script in app/layout.tsx. */
@@ -58,6 +64,47 @@ html[data-theme="mist"] {
   --color-on-accent: #ffffff;
   --color-warn: #795500;
   --color-crit: #a23535;
+}
+html[data-theme="delve"] .brand-wordmark {
+  background: #003b33;
+  border-radius: 1rem;
+  padding: 0.5rem 1rem;
+}
+/* Delve: the default. White, deep green, mint, and flat gold for what waits. Gold is never mixed with another colour. */
+html[data-theme="delve"] {
+  color-scheme: light;
+  --color-abyss: #ffffff;
+  --color-surface: #ffffff;
+  --color-raised: #eef5f2;
+  --color-deep: #cfe2dc;
+  --color-line: #d5e3de;
+  --color-mist: #0f1f1b;
+  --color-signal: #50615b;
+  --color-teal: #003b33;
+  --color-teal-hi: #0b5447;
+  --color-on-accent: #ffffff;
+  --color-warn: #7a5600;
+  --color-crit: #a23535;
+  --chart-1: #003b33;
+  --chart-2: #1f6b5d;
+  --chart-3: #4f9b89;
+  --chart-4: #93c7b8;
+  --chart-5: #cbe4dc;
+  --gold: #dda63a;
+}
+/* The rail keeps its deep green in the Delve theme: it takes light tokens for itself. */
+html[data-theme="delve"] .rail {
+  color-scheme: dark;
+  --color-surface: #003b33;
+  --color-raised: #ffffff1a;
+  --color-line: #ffffff26;
+  --color-mist: #ffffff;
+  --color-signal: #c9ddd6;
+  --color-teal: #ffffff;
+  --color-teal-hi: #ffffff;
+  --color-warn: #f0c878;
+  background: linear-gradient(180deg, #04463c, #003b33 30%, #00332c);
+  color: #fff;
 }
 /* The wordmark has light letters: give it a Carbon plate on the light theme. */
 html[data-theme="mist"] .brand-wordmark {
@@ -115,7 +162,7 @@ body {
 dialog::backdrop {
   background: rgb(0 10 11 / 0.72);
 }
-html[data-theme="mist"] dialog::backdrop {
+html:is([data-theme="mist"], [data-theme="delve"]) dialog::backdrop {
   background: rgb(0 24 26 / 0.45);
 }
 
@@ -458,6 +505,9 @@ html[data-theme="mist"] dialog::backdrop {
   html:has([data-glass]) option { background-color: var(--color-surface); color: var(--color-mist); }
   html:has([data-glass]) .fp-glass { box-shadow: inset 0 1px 0 #fff, 0 12px 32px -10px rgb(0 24 26 / 0.32); }
   html:has([data-glass]) .white .border.border-line:not(input, select, textarea, button) { box-shadow: 0 1px 2px rgb(0 24 26 / 0.05), 0 10px 22px -12px rgb(0 24 26 / 0.2); }
+  /* The Delve theme lifts its white cards off the white page with a soft green shadow. */
+  html[data-theme="delve"]:has([data-glass]) .border.border-line.bg-surface:not(input, select, textarea) { box-shadow: 0 1px 2px rgb(0 59 51 / 0.05), 0 16px 34px -20px rgb(0 59 51 / 0.34); }
+  html[data-theme="delve"]:has([data-glass]) :is(input:not([type="checkbox"], [type="radio"], [type="range"]), select, textarea) { background-color: #eef5f2; box-shadow: none; }
   /* Where the lens settles */
   html:has([data-glass]) [role="tab"] { border-radius: 14px; }
   html:has([data-glass]) [role="tab"][aria-selected="true"]:not(.fp-metal) { background-color: rgb(127 145 143 / 0.17); }

@@ -4,7 +4,8 @@ Two visual systems share one brand. The **app** (back-office web + Android POS) 
 
 ## Visual theme
 
-- **App:** a quiet, deep-teal workroom. Dark surfaces stacked by lightness (abyss → surface → raised), hairline borders, one accent (Delve Teal) for actions and "live". Status colour only for state: warn (amber) and critical (rose).
+- **App (Delve theme, the default on the web):** a white room with a deep green side menu. White cards lifted by a soft green shadow, mint behind what belongs together, flat gold only for what waits or for today, never mixed into another colour. The other themes stay as they were:
+- **App (the dark themes):** a quiet, deep-teal workroom. Dark surfaces stacked by lightness (abyss → surface → raised), hairline borders, one accent (Delve Teal) for actions and "live". Status colour only for state: warn (amber) and critical (rose).
 - **Website:** light paper and ink with the same teal family. Big real screenshots of the product, motion that explains how things work (page heroes, one scroll-pinned story), never decoration for its own sake.
 
 ## Colour
@@ -78,6 +79,18 @@ Short colour/opacity transitions in the app (state changes, live indicator pulse
 ## Don't
 
 Side-stripe accent borders, gradient text, decorative glass, hero-metric tiles, identical icon-card grids, uppercase eyebrows over every section, accounting jargon in labels.
+
+## The Delve look (`components/delve.css`, `components/bits.tsx`)
+
+- `Ring` is Delve AI: colour flows inside a clear tube while the light on the glass stays still; it turns faster while it thinks. Use it for nothing else.
+- `.lg` is a drop of glass for what floats (the clock, the AI button); `.lg-soft` is a quarter of it, for tiles. Charts are glass tubes in the theme's `--chart-1…5`, with `--gold` for today or the peak.
+- Things arrive once (`.arrive`, `Count`), then stay still. All of it stops with reduced motion.
+- Home: a welcome with DELVE's own dish photographs (restaurants only), a briefing, what is happening right now from the live stream, sales, then what needs doing.
+- Delve AI's panel is small light text on white with fruits and foods drawn faintly behind (`public/delve-food.svg`). Every answer says where its figures come from; one that looks like a judgement of a person says it is a reason to ask, not proof.
+
+## The guest's page (`/g`, `components/guest.tsx`, `guest.css`)
+
+Its own look in every theme: warm paper to sage green, near-black buttons, Instrument Sans beside Instrument Serif Italic. Dishes are upright photographs on the café's table (`public/guest`, listed in `lib/dish-photos.ts`) on a shelf of leaning cards. A page comes in from the right while the one below steps back; the phone's Back button goes one page back. Show only what DELVE knows: no cooking time before staff promise one, no allergens, no payment by phone. A business's own photograph always comes first.
 
 ## Clear glass, no borders (the app, not the public website)
 

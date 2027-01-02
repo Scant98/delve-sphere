@@ -258,3 +258,8 @@ All paths below use /api/v1. Use the existing authenticated cookie or bearer tok
 | POST /schedule/leave/:id | Owner or manager | status approved with boolean paid, or status declined. Optional reply. Unpaid leave requires paid=false. Repeated decisions return 409. |
 
 A 403 reauth_required means the caller must sign in again with the normal PIN flow. The 15-minute check covers these routes, People & pay reads and writes, absence changes, payroll posting and reversal, and account maintenance under /staff/:id. No automatic replay of edits after signing in. Other POS operations retain their usual session duration. POST /auth/login also accepts optional clockOnly=true for the shared web clock. That short-lived session permits only GET /attendance/me, POST /attendance/clock and sign-out. Normal app clients should omit clockOnly.
+
+## Delve AI
+Owner, manager and accountant.
+- `POST /api/v1/assistant` `{ question, history?: [{ role, text, general? }] }` answers as `application/x-ndjson`, one JSON object per line: `{step:"look",topic}` while something is looked up, `{step:"text",text}` with the words so far, and last `{step:"answer",answer}`. `answer` has `text` and, when useful, `figures`, `table`, `bars`, `pairs`, `source`, `go`, `links`; `claude: true` when Claude wrote it, `general: true` when it did so without the records.
+- `GET /api/v1/assistant` gives `{ offered, on }`: whether this server has a key for Claude, and whether the owner allowed it. `PUT /api/v1/assistant` `{ on }` is for the owner.

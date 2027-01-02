@@ -59,7 +59,7 @@ export async function startServer(name: string, env: Record<string, string> = {}
 export async function cleanup(srv: Server) {
   await srv.stop();
   rmSync(srv.dataDir, { recursive: true, force: true });
-  if (MODE === "dev") for (const n of ["a", "b"]) rmSync(path.join(WEB, `.next-test-${n}${SFX}`), { recursive: true, force: true });
+  if (MODE === "dev") for (const n of ["a", "b", "assistant"]) rmSync(path.join(WEB, `.next-test-${n}${SFX}`), { recursive: true, force: true });
 }
 
 // ---------- tiny API client ----------

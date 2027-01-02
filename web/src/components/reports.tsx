@@ -1,5 +1,6 @@
 "use client";
-import { useEffect, useState } from "react";
+import "./delve.css";
+import { useEffect, useState, type CSSProperties } from "react";
 import { downloadCsv, eatDate, eatDateToMs } from "@/lib/client";
 import { formatTzs, METHOD_LABEL } from "@/lib/money";
 import { useApi } from "./use-api";
@@ -60,11 +61,11 @@ export function ReportsView() {
       {error && !data ? <ErrorState message={error} onRetry={reload} /> : !data ? (valid ? <Loading /> : null) : (
         <div className={loading ? "opacity-60 transition-opacity" : "transition-opacity"} aria-busy={loading}>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-            <Card><p className="text-sm text-signal">Gross</p><p className="tnum mt-1 text-2xl font-semibold">{formatTzs(data.gross)}</p></Card>
-            <Card><p className="text-sm text-signal">Net (excl. VAT)</p><p className="tnum mt-1 text-2xl font-semibold">{formatTzs(data.net)}</p></Card>
-            <Card><p className="text-sm text-signal">VAT</p><p className="tnum mt-1 text-2xl font-semibold">{formatTzs(data.vat)}</p></Card>
-            <Card><p className="text-sm text-signal">Discounts</p><p className={cx("tnum mt-1 text-2xl font-semibold", data.discounts > 0 && "text-warn")}>{formatTzs(data.discounts)}</p></Card>
-            <Card><p className="text-sm text-signal">Orders</p><p className="tnum mt-1 text-2xl font-semibold">{data.orders}</p></Card>
+            <Card><p className="text-sm text-signal">Gross</p><p className="tnum mt-1 text-xl font-semibold whitespace-nowrap">{formatTzs(data.gross)}</p></Card>
+            <Card><p className="text-sm text-signal">Net (excl. VAT)</p><p className="tnum mt-1 text-xl font-semibold whitespace-nowrap">{formatTzs(data.net)}</p></Card>
+            <Card><p className="text-sm text-signal">VAT</p><p className="tnum mt-1 text-xl font-semibold whitespace-nowrap">{formatTzs(data.vat)}</p></Card>
+            <Card><p className="text-sm text-signal">Discounts</p><p className={cx("tnum mt-1 text-xl font-semibold whitespace-nowrap", data.discounts > 0 && "text-warn")}>{formatTzs(data.discounts)}</p></Card>
+            <Card><p className="text-sm text-signal">Orders</p><p className="tnum mt-1 text-xl font-semibold">{data.orders}</p></Card>
           </div>
           {data.orders === 0 ? <div className="mt-6"><Empty>No paid orders in this period.</Empty></div> : (
             <div className="mt-6 grid gap-4 lg:grid-cols-2">
@@ -125,12 +126,12 @@ function Days({ days }: { days: Summary["byDay"] }) {
       <ul className="flex h-44 min-w-full items-end gap-1" style={{ minWidth: days.length > 31 ? days.length * 14 : undefined }}>
         {days.map((d, i) => (
           <li key={d.date} className="group relative mx-auto flex h-full min-w-0 max-w-16 flex-1 flex-col justify-end" aria-label={`${d.date}: ${formatTzs(d.gross)}, ${d.orders} orders`} title={`${d.date}: ${formatTzs(d.gross)} · ${d.orders} orders`}>
-            <div className="flex min-h-0 flex-1 items-end"><div className="w-full rounded-t-md bg-teal transition-colors group-hover:bg-teal-hi" style={{ height: `${Math.max(d.gross ? 2 : 0, (d.gross / max) * 100)}%` }} /></div>
+            <div className="flex min-h-0 flex-1 items-end"><div className="tube mx-auto w-full max-w-12" style={{ height: `${Math.max(d.gross ? 2 : 0, (d.gross / max) * 100)}%`, background: d.gross === max ? "var(--gold)" : `var(--chart-${i % 2 ? 2 : 1})`, "--i": Math.min(i, 12) } as CSSProperties} /></div>
             <span className="mt-1 h-4 text-center text-[10px] leading-4 text-signal">{i % step === 0 ? d.date.slice(5).replace("-", "/") : ""}</span>
           </li>
         ))}
       </ul>
-      <p className="mt-1 text-xs text-signal">Peak day {formatTzs(max)}. Hover or focus a bar for details.</p>
+      <p className="mt-1 text-xs text-signal">Peak day {formatTzs(max)}. It is the gold bar. Point at a bar for details.</p>
     </div>
   );
 }

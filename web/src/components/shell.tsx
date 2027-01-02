@@ -2,8 +2,9 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Fragment, useState, type ReactNode } from "react";
+import { Fragment, useState, useSyncExternalStore, type ReactNode } from "react";
 import { DEFAULT_WHATSAPP, waLink } from "@/lib/store";
+import { Assistant } from "./assistant";
 import { StoreProvider, useStore, type Conn } from "./store";
 import { Button, Card, cx, ErrorState, Loading } from "./ui";
 
@@ -46,6 +47,10 @@ function Icon({ d }: { d: string }) {
   );
 }
 
+/** Folded or open, kept on this device. */
+const FOLD = "delve_rail", folds = new Set<() => void>();
+const fold = { sub: (f: () => void) => { folds.add(f); return () => { folds.delete(f); }; }, get: () => { try { return localStorage.getItem(FOLD) === "1"; } catch { return false; } }, set: (v: boolean) => { try { localStorage.setItem(FOLD, v ? "1" : "0"); } catch { /* this page only */ } folds.forEach((f) => f()); } };
+
 export function ConnIndicator({ conn }: { conn: Conn }) {
   const live = conn === "live";
   return (
@@ -60,6 +65,7 @@ function Inner({ children }: { children: ReactNode }) {
   const s = useStore();
   const path = usePathname();
   const [open, setOpen] = useState(false);
+  const slim = useSyncExternalStore(fold.sub, fold.get, () => false);
 
   // Replaces the whole back office, so nothing loaded earlier can still be read or exported.
   if (s.paused) {
@@ -95,18 +101,18 @@ function Inner({ children }: { children: ReactNode }) {
   const vis = { restaurant: s.business.vertical === "restaurant", kitchen: s.business.modules.includes("kitchen"), till: s.me.role !== "accountant" };
   const items = NAV.filter((n) => n.show(vis));
 
-  const links = (
-    <nav aria-label="Main" className="flex min-h-0 flex-col gap-1 overflow-y-auto">
+  const links = (small: boolean) => (
+    <nav aria-label="Main" className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto">
       {items.map((n) => {
         const active = path === n.href || path.startsWith(`${n.href}/`);
         return (
           <Fragment key={n.href}>
-          {n.group && <p className="px-3 pt-3 text-xs font-medium text-signal">{n.group}</p>}
+          {n.group && (small ? <hr className="mx-auto my-2 w-8 border-t border-line keep-line" /> : <p className="px-3 pt-3 text-xs font-medium text-signal">{n.group}</p>)}
           <Link
             href={n.href}
             onClick={() => setOpen(false)}
             aria-current={active ? "page" : undefined}
-            className={cx("flex min-h-11 shrink-0 items-center gap-3 rounded-xl px-3 text-sm font-medium transition-colors md:min-h-9", active ? "bg-teal/15 text-teal-hi" : "text-signal hover:bg-raised hover:text-mist")}
+            className={cx("flex min-h-11 shrink-0 items-center rounded-xl font-medium transition-colors", small ? "flex-col justify-center gap-1 px-1 py-2 text-center text-[0.6875rem] leading-tight" : "gap-3 px-3 text-sm md:min-h-9", active ? "text-teal-hi" : "text-signal hover:text-mist")}
           >
             <Icon d={n.icon} /> {n.label}
           </Link>
@@ -117,23 +123,27 @@ function Inner({ children }: { children: ReactNode }) {
   );
 
   return (
-    <div className="min-h-dvh md:grid md:grid-cols-[15rem_1fr]">
-      {/* Desktop sidebar */}
-      <aside className="sticky top-0 hidden h-dvh flex-col gap-4 border-r border-line bg-surface p-4 md:flex">
-        <Image src="/delve-wordmark.png" alt="DELVE" width={887} height={539} className="brand-wordmark mx-auto h-16 w-auto" priority />
-        <div className="px-1">
-          <p className="truncate font-semibold">{s.business.name}</p>
-          <p className="text-xs text-signal">Code {s.business.code} · {s.business.vertical}</p>
+    <div className="min-h-dvh md:flex">
+      {/* Desktop rail */}
+      <aside className={cx("rail sticky top-0 hidden h-dvh shrink-0 flex-col gap-3 bg-surface p-3 md:flex", slim ? "w-24" : "w-60")}>
+        <div className="flex items-center justify-between gap-2 px-1 pt-1">
+          {!slim && <Image src="/delve-letters.png" alt="DELVE" width={400} height={60} className="h-auto w-28" priority />}
+          <Button small variant="ghost" aria-pressed={slim} aria-label={slim ? "Open the menu" : "Fold the menu"} onClick={() => fold.set(!slim)} className={cx("min-h-11", slim && "mx-auto")}><Icon d={slim ? "M4 5h16v14H4zM9 5v14M13 9l3 3-3 3" : "M4 5h16v14H4zM9 5v14M16 9l-3 3 3 3"} /></Button>
         </div>
-        {links}
-        <div className="mt-auto space-y-3">
-          <ConnIndicator conn={s.conn} />
-          <p className="truncate text-xs text-signal">{s.me.name} ({s.me.role})</p>
-          <Button className="w-full" onClick={s.logout}>Sign out</Button>
-        </div>
+        {links(slim)}
+        <Button small variant="ghost" className={cx("min-h-11", slim ? "flex-col gap-1 px-1 text-[0.6875rem]" : "justify-start")} onClick={s.logout}><Icon d="M10 4H5v16h5M14 8l4 4-4 4M18 12H9" /> Sign out</Button>
       </aside>
 
-      <div className="min-w-0">
+      <div className="min-w-0 flex-1">
+        {/* Desktop bar */}
+        <header className="no-print dv-top sticky top-0 z-20 hidden px-6 pt-3 pb-3 md:block">
+          <div className="lg-soft mx-auto flex min-h-14 max-w-6xl items-center gap-4 rounded-2xl px-4">
+            <Image src="/delve-mark.png" alt="" width={499} height={373} className="h-6 w-auto" />
+            <p className="truncate font-semibold">{s.business.name}</p>
+            <p className="hidden truncate text-sm text-signal lg:block">Code {s.business.code}</p>
+            <div className="ml-auto flex items-center gap-4"><ConnIndicator conn={s.conn} /><p className="text-right text-sm leading-tight"><span className="block font-medium">{s.me.name}</span><span className="text-signal capitalize">{s.me.role}</span></p></div>
+          </div>
+        </header>
         {/* Mobile top bar */}
         <header className="sticky top-0 z-20 flex items-center justify-between gap-3 border-b border-line bg-surface px-4 py-2 md:hidden">
           <div className="flex min-w-0 items-center gap-3">
@@ -142,22 +152,23 @@ function Inner({ children }: { children: ReactNode }) {
           </div>
           <div className="flex items-center gap-2">
             <ConnIndicator conn={s.conn} />
-            <Button small variant="ghost" aria-expanded={open} aria-controls="mobile-nav" onClick={() => setOpen((o) => !o)} aria-label="Menu">
+            <Button small variant="ghost" className="min-h-11" aria-expanded={open} aria-controls="mobile-nav" onClick={() => setOpen((o) => !o)} aria-label="Menu">
               <svg viewBox="0 0 24 24" className="size-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d={open ? "M6 6l12 12M18 6L6 18" : "M4 7h16M4 12h16M4 17h16"} /></svg>
             </Button>
           </div>
         </header>
         {open && (
-          <div id="mobile-nav" className="sticky top-[53px] z-10 max-h-[calc(100dvh-53px)] space-y-3 overflow-y-auto border-b border-line bg-surface p-3 md:hidden">
-            {links}
+          <div id="mobile-nav" className="rail sticky top-[60px] z-20 max-h-[calc(100dvh-60px)] space-y-3 overflow-y-auto bg-surface p-3 md:hidden">
+            {links(false)}
             <Button className="w-full" onClick={s.logout}>Sign out ({s.me.name})</Button>
           </div>
         )}
-        <main className="mx-auto max-w-6xl p-4 md:p-6">
+        <main className="mx-auto max-w-6xl p-4 pb-28 md:px-6 md:pt-3 print:p-0">
           {s.error && <Card className="mb-4 border-warn/40 text-warn">{s.error}</Card>}
           {s.ready ? children : <Loading label="Loading your business…" />}
         </main>
       </div>
+      {s.ready && <Assistant />}
     </div>
   );
 }

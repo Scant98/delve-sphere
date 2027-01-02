@@ -396,4 +396,8 @@ CREATE TABLE issues (
 CREATE INDEX issues_recent ON issues(businessId, createdAt);
 CREATE INDEX issues_visit ON issues(visitId);
 `,
+  // v17: Delve AI. claude = the owner lets Claude (Anthropic) answer; only then do figures leave this server.
+  `
+ALTER TABLE businesses ADD COLUMN claude INTEGER NOT NULL DEFAULT 0;
+`,
 ];

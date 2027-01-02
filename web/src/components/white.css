@@ -35,3 +35,8 @@
   .fp-glass { background: #fff; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: 0 0 0 1px #6b7877, 0 12px 32px -10px rgb(0 24 26 / 0.32); }
 }
 
+
+/* In the Delve theme the white workspace and its main action are the same deep green as the rest. */
+html[data-theme="delve"] .white { --color-abyss: #ffffff; --color-raised: #eef5f2; --color-line: #d5e3de; --color-mist: #0f1f1b; --color-signal: #50615b; --color-teal: #003b33; --color-teal-hi: #0b5447; --color-warn: #7a5600; }
+html[data-theme="delve"] .fp-metal { background: linear-gradient(170deg, #0a5145, #003b33 55%, #04463c); }
+html[data-theme="delve"] .fp-metal:hover:not(:disabled) { background: linear-gradient(170deg, #0e5f52, #04463c 55%, #0a5145); }
